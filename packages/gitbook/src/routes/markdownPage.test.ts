@@ -113,6 +113,40 @@ describe('servePageMarkdown', () => {
         expect(response.status).toBe(307);
         expect(response.headers.get('Location')).toBe('/docs/new-page.md');
     });
+
+    it('redirects an existing page on a trailing-slash request instead of serving 200', async () => {
+        const context = {
+            ...createContext({
+                siteRedirect: {
+                    target: 'https://docs.example.com/docs/elsewhere',
+                    permanent: true,
+                },
+            }),
+            trailingSlash: true,
+        } as unknown as GitBookSiteContext;
+
+        const response = await servePageMarkdown(context, 'new-page');
+
+        expect(response.status).toBe(307);
+        expect(response.headers.get('Location')).toBe('/docs/new-page.md');
+    });
+
+    it('falls back to a 302 slashless redirect when a trailing-slash site redirect is rejected', async () => {
+        const context = {
+            ...createContext({
+                siteRedirect: {
+                    target: 'https://docs.example.com/docs/old-page.md',
+                    permanent: false,
+                },
+            }),
+            trailingSlash: true,
+        } as unknown as GitBookSiteContext;
+
+        const response = await servePageMarkdown(context, 'old-page');
+
+        expect(response.status).toBe(302);
+        expect(response.headers.get('Location')).toBe('/docs/old-page');
+    });
 });
 
 describe('toMarkdownDestination', () => {

@@ -4,19 +4,23 @@ import {
     type RevisionPageDocument,
     type SiteRedirect,
     SITE_REDIRECT_SOURCE_PATH_MAX_LENGTH,
-    SITE_REDIRECT_SOURCE_PATH_PATTERN,
 } from '@gitbook/api';
 
 import { type GitBookSiteContext, fetchSiteContextForSiteSpace } from '@/lib/context';
 import { getDataOrNull } from '@/lib/data';
-import { type ResolvedPagePath, resolvePageId } from '@/lib/pages';
+import { type ResolvedPagePath, getPagePath, resolvePageId } from '@/lib/pages';
 import { withLeadingSlash } from '@/lib/paths';
+import { getSiteRedirectSourceCandidates, isSameRedirectPath } from '@/lib/site-redirects';
 import {
     findSiteSpaceBy,
     findSiteSpaceByUrl,
+    getSiteSpacePagePaths,
     getSiteStructureSections,
+    resolveSiteSpaceCustomHomePage,
     resolveSiteSpacePagePath,
 } from '@/lib/sites';
+
+export { isSameRedirectPath };
 
 const MAX_PAGE_URL_REDIRECTS = 5;
 
@@ -63,6 +67,9 @@ async function resolvePage(context: GitBookSiteContext, params: PagePathParams |
     // When resolving a page, we use the lowercased pathname
     const page = resolveSiteSpacePagePath(context.siteSpace, revision.pages, pathname);
     if (page) {
+        if (context.trailingSlash) {
+            redirect(getCanonicalPagePath(context, rawPathname, page.page));
+        }
         return page;
     }
 
@@ -71,6 +78,10 @@ async function resolvePage(context: GitBookSiteContext, params: PagePathParams |
         return fallback.permanent
             ? permanentRedirect(fallback.destination)
             : redirect(fallback.destination);
+    }
+
+    if (!fallback && context.trailingSlash) {
+        redirect(context.linker.toPathForPagePath({ path: rawPathname }));
     }
 
     return fallback?.page;
@@ -103,21 +114,16 @@ export async function resolveMissingPagePath(
         return undefined;
     }
 
-    const SITE_REDIRECT_SOURCE_PATH_REGEX = new RegExp(SITE_REDIRECT_SOURCE_PATH_PATTERN);
     const redirectPathname = withLeadingSlash(rawPathname);
     // If a page can't be found, we try with the API, in case we have a redirect at site level.
-    const redirectSources = new Set(
-        [
-            // Test the pathname relative to the root
-            // For example hello/world -> section/variant/hello/world
-            linker.toRelativePathInSite(linker.toPathInSpace(redirectPathname)),
-            // Test the pathname relative to the content/space
-            // For example hello/world -> /hello/world
-            redirectPathname,
-        ]
-            .map(toSiteRedirectSourceCandidate)
-            .filter((source) => SITE_REDIRECT_SOURCE_PATH_REGEX.test(source))
-    );
+    const redirectSources = getSiteRedirectSourceCandidates([
+        // Test the pathname relative to the root
+        // For example hello/world -> section/variant/hello/world
+        linker.toRelativePathInSite(linker.toPathInSpace(redirectPathname)),
+        // Test the pathname relative to the content/space
+        // For example hello/world -> /hello/world
+        redirectPathname,
+    ]);
 
     const currentPath = linker.toPathInSpace(redirectPathname);
     let currentPathWithDefaultVariant: string | null = null;
@@ -228,39 +234,26 @@ export async function resolveSitePageFromURL(
     return null;
 }
 
-export function isSameRedirectPath(currentPath: string, destination: string): boolean {
-    if (!destination.startsWith('/') || destination.startsWith('//')) {
-        return false;
-    }
-
-    const destinationPathname = new URL(destination, 'https://gitbook.invalid').pathname;
-    return (
-        normalizeRedirectPathname(currentPath) === normalizeRedirectPathname(destinationPathname)
+function getCanonicalPagePath(
+    context: GitBookSiteContext,
+    rawPathname: string,
+    page: RevisionPageDocument
+): string {
+    const customHomePage = resolveSiteSpaceCustomHomePage(
+        context.siteSpace,
+        context.revision.pages
     );
-}
-
-/**
- * Transform a pathname into a candidate source for site redirect matching.
- * The pathname is already percent-encoded, so each segment is decoded before being encoded
- * again: redirect sources store special characters percent-encoded exactly once.
- */
-function toSiteRedirectSourceCandidate(pathname: string): string {
-    const normalized = withLeadingSlash(pathname);
-    return withLeadingSlash(
-        normalized
-            .slice(1)
-            .split('/')
-            .map((segment) => encodeURIComponent(safeDecodeURIComponent(segment)))
-            .join('/')
-    );
-}
-
-function safeDecodeURIComponent(segment: string): string {
-    try {
-        return decodeURIComponent(segment);
-    } catch {
-        return segment;
+    let expectedPagePaths = [getPagePath(context.revision.pages, page)];
+    if (customHomePage) {
+        expectedPagePaths = getSiteSpacePagePaths(context.siteSpace, context.revision.pages, page);
     }
+    if (expectedPagePaths.includes(rawPathname)) {
+        return context.linker.toPathForPagePath({ path: rawPathname });
+    }
+    return context.linker.toPathForPage({
+        pages: context.revision.pages,
+        page,
+    });
 }
 
 async function isRedirectDestinationAccessible(
@@ -306,15 +299,6 @@ async function isRedirectDestinationAccessible(
             return Boolean(resolvePageId(targetRevision.pages, destination.pageId));
         }
     }
-}
-
-function normalizeRedirectPathname(pathname: string): string {
-    const normalized = pathname
-        .split('/')
-        .filter(Boolean)
-        .map((segment) => safeDecodeURIComponent(segment).toLowerCase())
-        .join('/');
-    return `/${normalized}`;
 }
 
 /**

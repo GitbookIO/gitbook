@@ -6,8 +6,12 @@ import type { GitBookSiteContext } from '@/lib/context';
 
 mock.module('server-only', () => ({}));
 
-const { getLowercasePathnameRedirect, resolveMissingPagePath, resolveSitePageFromURL } =
-    await import('./fetch');
+const {
+    fetchPageData,
+    getLowercasePathnameRedirect,
+    resolveMissingPagePath,
+    resolveSitePageFromURL,
+} = await import('./fetch');
 const { normalizeURL } = await import('@/lib/data/urls');
 const { createLinker } = await import('@/lib/links');
 
@@ -347,6 +351,81 @@ describe('resolveMissingPagePath', () => {
         const context = createRedirectContext({});
 
         expect(await resolveMissingPagePath(context, 'old')).toBeUndefined();
+    });
+
+    it('redirects a trailing-slash request directly to the site redirect destination', async () => {
+        const context = {
+            ...createRedirectContext({
+                siteRedirect: { target: 'https://docs.example.com/new', permanent: true },
+            }),
+            trailingSlash: true,
+        } as unknown as GitBookSiteContext;
+
+        let caught: unknown;
+        try {
+            await fetchPageData(context, { pathname: 'old' });
+        } catch (error) {
+            caught = error;
+        }
+        expect((caught as { digest?: string })?.digest).toContain('NEXT_REDIRECT;replace;/new;308');
+    });
+
+    it('keeps page precedence over a stale site redirect on a trailing-slash request', async () => {
+        const context = {
+            ...createRedirectContext({
+                siteRedirect: {
+                    source: '/readme',
+                    target: 'https://docs.example.com/elsewhere',
+                    permanent: true,
+                },
+            }),
+            linker: createLinker({
+                host: 'docs.example.com',
+                siteBasePath: '/',
+                spaceBasePath: '/',
+            }),
+            trailingSlash: true,
+        } as unknown as GitBookSiteContext;
+
+        let caught: unknown;
+        try {
+            await fetchPageData(context, { pathname: 'readme' });
+        } catch (error) {
+            caught = error;
+        }
+        expect((caught as { digest?: string })?.digest).toContain('NEXT_REDIRECT;replace;/;307');
+    });
+
+    it('redirects to the slashless URL when the renderer rejects a trailing-slash site redirect', async () => {
+        const context = {
+            ...createRedirectContext({
+                contextId: 'adaptive-ctx',
+                siteRedirect: {
+                    source: '/old',
+                    target: 'https://docs.example.com/hidden',
+                    permanent: true,
+                    destination: {
+                        kind: 'site-page',
+                        siteSpaceId: 'site-space-hidden',
+                        pageId: 'hidden-page',
+                    },
+                },
+            }),
+            linker: createLinker({
+                host: 'docs.example.com',
+                siteBasePath: '/',
+                spaceBasePath: '/',
+            }),
+            trailingSlash: true,
+        } as unknown as GitBookSiteContext;
+
+        let caught: unknown;
+        try {
+            await fetchPageData(context, { pathname: 'old' });
+        } catch (error) {
+            caught = error;
+        }
+        expect((caught as { digest?: string })?.digest).toContain('NEXT_REDIRECT;replace;/old;307');
     });
 });
 

@@ -41,7 +41,7 @@ describe('getURLLookup', () => {
 describe('normalizeRequestURL', () => {
     it('does not redirect a normalized URL', () => {
         const url = new URL('https://docs.mycompany.com/hello');
-        expect(normalizeRequestURL(url, 'url-host')).toEqual({ isNormalized: true });
+        expect(normalizeRequestURL(url, 'url-host')).toEqual({ status: 'normalized' });
     });
 
     it('redirects a non-normalized URL to the normalized one', () => {
@@ -59,7 +59,7 @@ describe('normalizeRequestURL', () => {
         const url = new URL(
             'https://proxy.gitbook.site/sites/site_abc/getting-started/quickstar%74'
         );
-        expect(normalizeRequestURL(url, 'url-host')).toEqual({ isNormalized: false });
+        expect(normalizeRequestURL(url, 'url-host')).toEqual({ status: 'deferred-proxy' });
     });
 
     it('redirects a non-normalized proxied URL in url mode', () => {
@@ -71,6 +71,32 @@ describe('normalizeRequestURL', () => {
         expect((result as Response).headers.get('location')).toBe(
             'https://proxy.gitbook.site/sites/site_abc/quickstart'
         );
+    });
+
+    it('defers trailing-slash-only URLs when requested', () => {
+        const result = normalizeRequestURL(
+            new URL('https://docs.mycompany.com/hello/world/?foo=bar'),
+            'url-host',
+            { deferTrailingSlash: true }
+        );
+        expect(result).toEqual({
+            status: 'trailing-slash',
+            normalizedURL: new URL('https://docs.mycompany.com/hello/world?foo=bar'),
+        });
+    });
+
+    it.each([
+        'https://docs.mycompany.com/hello//',
+        'https://docs.mycompany.com/hello/tes%74/',
+        'https://docs.mycompany.com/~gitbook/image/',
+        'https://docs.mycompany.com/docs/~gitbook/mcp/',
+        'https://docs.mycompany.com/robots.txt/',
+        'https://docs.mycompany.com/docs/robots.txt/',
+        'https://docs.mycompany.com/.well-known/oauth-protected-resource/~gitbook/mcp/auth/',
+    ])('does not defer trailing slash for %s', (url) => {
+        const result = normalizeRequestURL(new URL(url), 'url-host', { deferTrailingSlash: true });
+        expect(result).toBeInstanceOf(Response);
+        expect((result as Response).status).toBe(302);
     });
 
     it.each([

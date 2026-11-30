@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { RequestCookiesAdapter } from 'next/dist/server/web/spec-extension/adapters/request-cookies';
 import * as nextHeaders from 'next/headers';
 import { NextRequest } from 'next/server';
+import rison from 'rison';
 
 import { middleware } from './middleware';
 import { getVisitorAuthBasePath } from '@/lib/data/visitor';
@@ -278,5 +279,412 @@ describe('Site OAuth consent middleware', () => {
                 url: new URL(forwardedURL!),
             })
         ).toMatchObject({ source: 'visitor-auth-cookie', token: 'visitor-jwt' });
+    });
+});
+
+describe('Trailing-slash site redirect middleware', () => {
+    async function runMiddleware(request: NextRequest) {
+        const cookiesSpy = spyOn(nextHeaders, 'cookies').mockResolvedValue(
+            RequestCookiesAdapter.seal(request.cookies)
+        );
+        try {
+            return await middleware(request);
+        } finally {
+            cookiesSpy.mockRestore();
+        }
+    }
+
+    function decodeRewriteSiteData(response: Response): Record<string, unknown> {
+        const rewrite = response.headers.get('x-middleware-rewrite');
+        expect(rewrite).not.toBeNull();
+        const segments = new URL(rewrite!).pathname.split('/').filter(Boolean);
+        return rison.decode(decodeURIComponent(segments[4]!)) as Record<string, unknown>;
+    }
+
+    it.each(['GET', 'HEAD'] as const)(
+        'rewrites %s trailing-slash request when a site redirect matches',
+        async (method) => {
+            const path = '/documentation/web/guides/customizing-ui';
+            const url = new URL(`https://docs.example.com${path}/`);
+            fetchSpy
+                .mockResolvedValueOnce(
+                    Response.json({
+                        site: 'site_1',
+                        siteSpace: 'variant',
+                        space: 'space_1',
+                        organization: 'org_1',
+                        apiToken: 'content-token',
+                        pathname: path,
+                        basePath: '/',
+                        siteBasePath: '/',
+                        canonicalUrl: `https://docs.example.com${path}`,
+                        complete: true,
+                    })
+                )
+                .mockResolvedValueOnce(
+                    Response.json({
+                        target: 'https://docs.example.com/web/ui-customization/ui-customization',
+                        redirect: { permanent: true },
+                    })
+                );
+
+            const request = new NextRequest(
+                `https://origin.example.com/url/docs.example.com${path}`,
+                {
+                    method,
+                    headers: { 'x-gitbook-url': url.toString() },
+                }
+            );
+            const response = await runMiddleware(request);
+
+            expect(response.headers.get('location')).toBeNull();
+            const rewrite = response.headers.get('x-middleware-rewrite');
+            expect(rewrite).not.toBeNull();
+            expect(new URL(rewrite!).pathname).toEndWith(
+                encodeURIComponent('documentation/web/guides/customizing-ui')
+            );
+            expect(decodeRewriteSiteData(response).trailingSlash).toBe(true);
+            expect(fetchSpy).toHaveBeenCalledTimes(2);
+            const redirectLookupURL = new URL(String(fetchSpy.mock.calls[1]?.[0]));
+            expect(redirectLookupURL.pathname).toBe('/v1/orgs/org_1/sites/site_1/redirect');
+            expect(redirectLookupURL.searchParams.get('source')).toBe(path);
+        }
+    );
+
+    it('falls back to a 302 redirect preserving query params when no site redirect matches', async () => {
+        const path = '/getting-started';
+        const url = new URL(`https://docs.example.com${path}/?utm_source=docs`);
+        fetchSpy
+            .mockResolvedValueOnce(
+                Response.json({
+                    site: 'site_1',
+                    siteSpace: 'variant',
+                    space: 'space_1',
+                    organization: 'org_1',
+                    apiToken: 'content-token',
+                    pathname: path,
+                    basePath: '/',
+                    siteBasePath: '/',
+                    canonicalUrl: `https://docs.example.com${path}`,
+                    complete: true,
+                })
+            )
+            .mockResolvedValueOnce(
+                Response.json({ error: { message: 'Site redirect not found' } }, { status: 404 })
+            );
+
+        const request = new NextRequest(
+            `https://origin.example.com/url/docs.example.com${path}?utm_source=docs`,
+            {
+                headers: { 'x-gitbook-url': url.toString() },
+            }
+        );
+        const response = await runMiddleware(request);
+
+        expect(response.status).toBe(302);
+        expect(response.headers.get('location')).toBe(
+            `https://docs.example.com${path}?utm_source=docs`
+        );
+    });
+
+    it('falls back to the public canonical URL on a proxied site when no site redirect matches', async () => {
+        const proxyURL = new URL('https://proxy.gitbook.site/sites/site_1/getting-started/?a=1');
+        fetchSpy
+            .mockResolvedValueOnce(
+                Response.json({
+                    site: 'site_1',
+                    siteSpace: 'variant',
+                    space: 'space_1',
+                    organization: 'org_1',
+                    apiToken: 'content-token',
+                    pathname: '/getting-started',
+                    basePath: '/docs/',
+                    siteBasePath: '/docs/',
+                    canonicalUrl: 'https://customer.example.com/docs/getting-started',
+                    complete: true,
+                })
+            )
+            .mockResolvedValueOnce(
+                Response.json({ error: { message: 'Site redirect not found' } }, { status: 404 })
+            );
+
+        const request = new NextRequest('https://origin.example.com/ignored?a=1', {
+            headers: { 'x-gitbook-url': proxyURL.toString() },
+        });
+        const response = await runMiddleware(request);
+
+        expect(response.status).toBe(307);
+        expect(response.headers.get('location')).toBe(
+            'https://customer.example.com/docs/getting-started?a=1'
+        );
+    });
+
+    it('fails open to a 302 redirect when the site redirect lookup errors', async () => {
+        const path = '/getting-started';
+        fetchSpy
+            .mockResolvedValueOnce(
+                Response.json({
+                    site: 'site_1',
+                    siteSpace: 'variant',
+                    space: 'space_1',
+                    organization: 'org_1',
+                    apiToken: 'content-token',
+                    pathname: path,
+                    basePath: '/',
+                    siteBasePath: '/',
+                    canonicalUrl: `https://docs.example.com${path}`,
+                    complete: true,
+                })
+            )
+            .mockRejectedValueOnce(new TypeError('Upstream unreachable'));
+
+        const request = new NextRequest(`https://origin.example.com/url/docs.example.com${path}`, {
+            headers: { 'x-gitbook-url': `https://docs.example.com${path}/` },
+        });
+        const response = await runMiddleware(request);
+
+        expect(response.status).toBe(302);
+        expect(response.headers.get('location')).toBe(`https://docs.example.com${path}`);
+    });
+
+    it('checks both site-relative and space-relative sources for a section trailing-slash URL', async () => {
+        const url = new URL('https://docs.example.com/docs/v2/old-page/');
+        fetchSpy
+            .mockResolvedValueOnce(
+                Response.json({
+                    site: 'site_1',
+                    siteSpace: 'variant',
+                    space: 'space_1',
+                    organization: 'org_1',
+                    apiToken: 'content-token',
+                    pathname: '/old-page',
+                    basePath: '/docs/v2/',
+                    siteBasePath: '/docs/',
+                    canonicalUrl: 'https://docs.example.com/docs/v2/old-page',
+                    complete: true,
+                })
+            )
+            .mockImplementation(async (input) => {
+                const lookupURL = new URL(String(input));
+                if (lookupURL.searchParams.get('source') === '/v2/old-page') {
+                    return Response.json({
+                        target: 'https://docs.example.com/docs/v2/new-page',
+                        redirect: { permanent: true },
+                    });
+                }
+                return Response.json({ error: { message: 'Not found' } }, { status: 404 });
+            });
+
+        const request = new NextRequest(
+            'https://origin.example.com/url/docs.example.com/docs/v2/old-page',
+            {
+                headers: { 'x-gitbook-url': url.toString() },
+            }
+        );
+        const response = await runMiddleware(request);
+
+        expect(response.headers.get('location')).toBeNull();
+        expect(decodeRewriteSiteData(response).trailingSlash).toBe(true);
+        const queriedSources = fetchSpy.mock.calls
+            .slice(1)
+            .map(([callURL]) => new URL(String(callURL)).searchParams.get('source'));
+        expect(queriedSources).toEqual(['/v2/old-page', '/old-page']);
+    });
+
+    it('does not defer trailing-slash normalization for POST requests', async () => {
+        const request = new NextRequest('https://origin.example.com/url/docs.example.com/old', {
+            method: 'POST',
+            headers: { 'x-gitbook-url': 'https://docs.example.com/old/' },
+        });
+        const response = await runMiddleware(request);
+
+        expect(response.status).toBe(302);
+        expect(response.headers.get('location')).toBe('https://docs.example.com/old');
+        expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('rewrites trailing-slash markdown requests when a site redirect matches', async () => {
+        const path = '/old-page';
+        fetchSpy
+            .mockResolvedValueOnce(
+                Response.json({
+                    site: 'site_1',
+                    siteSpace: 'variant',
+                    space: 'space_1',
+                    organization: 'org_1',
+                    apiToken: 'content-token',
+                    pathname: path,
+                    basePath: '/',
+                    siteBasePath: '/',
+                    canonicalUrl: `https://docs.example.com${path}`,
+                    complete: true,
+                })
+            )
+            .mockResolvedValueOnce(
+                Response.json({
+                    target: 'https://docs.example.com/new-page',
+                    redirect: { permanent: true },
+                })
+            );
+
+        const request = new NextRequest(`https://origin.example.com/url/docs.example.com${path}`, {
+            headers: {
+                'x-gitbook-url': `https://docs.example.com${path}/`,
+                accept: 'text/markdown',
+            },
+        });
+        const response = await runMiddleware(request);
+
+        const rewrite = response.headers.get('x-middleware-rewrite');
+        expect(rewrite).not.toBeNull();
+        expect(new URL(rewrite!).pathname).toEndWith('/~gitbook/markdown/old-page');
+        expect(decodeRewriteSiteData(response).trailingSlash).toBe(true);
+    });
+
+    it('falls back to 302 when the initial published content lookup fails', async () => {
+        const path = '/page';
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({ error: { message: 'Service unavailable' } }, { status: 503 })
+        );
+
+        const request = new NextRequest(`https://origin.example.com/url/docs.example.com${path}`, {
+            headers: { 'x-gitbook-url': `https://docs.example.com${path}/` },
+        });
+        const response = await runMiddleware(request);
+
+        expect(response.status).toBe(302);
+        expect(response.headers.get('location')).toBe(`https://docs.example.com${path}`);
+    });
+
+    it('falls back to 302 preserving query params when the matched site redirect is a self-redirect', async () => {
+        const path = '/old';
+        fetchSpy
+            .mockResolvedValueOnce(
+                Response.json({
+                    site: 'site_1',
+                    siteSpace: 'variant',
+                    space: 'space_1',
+                    organization: 'org_1',
+                    apiToken: 'content-token',
+                    pathname: path,
+                    basePath: '/',
+                    siteBasePath: '/',
+                    canonicalUrl: `https://docs.example.com${path}`,
+                    complete: true,
+                })
+            )
+            .mockResolvedValueOnce(
+                Response.json({
+                    target: `https://docs.example.com${path}`,
+                    redirect: { permanent: true },
+                })
+            );
+
+        const request = new NextRequest(
+            `https://origin.example.com/url/docs.example.com${path}?utm_source=docs`,
+            {
+                headers: {
+                    'x-gitbook-url': `https://docs.example.com${path}/?utm_source=docs`,
+                    accept: 'text/markdown',
+                },
+            }
+        );
+        const response = await runMiddleware(request);
+
+        expect(response.status).toBe(302);
+        expect(response.headers.get('location')).toBe(
+            `https://docs.example.com${path}?utm_source=docs`
+        );
+    });
+
+    it('keeps trailing-slash site redirects with query params on the static route so HTTP 308 headers are returned', async () => {
+        const path = '/old-page';
+        fetchSpy
+            .mockResolvedValueOnce(
+                Response.json({
+                    site: 'site_1',
+                    siteSpace: 'variant',
+                    space: 'space_1',
+                    organization: 'org_1',
+                    apiToken: 'content-token',
+                    pathname: path,
+                    basePath: '/',
+                    siteBasePath: '/',
+                    canonicalUrl: `https://docs.example.com${path}`,
+                    complete: true,
+                })
+            )
+            .mockResolvedValueOnce(
+                Response.json({
+                    target: 'https://docs.example.com/new-page',
+                    redirect: { permanent: true },
+                })
+            );
+
+        const request = new NextRequest(
+            `https://origin.example.com/url/docs.example.com${path}?utm_source=docs`,
+            {
+                headers: {
+                    'x-gitbook-url': `https://docs.example.com${path}/?utm_source=docs`,
+                },
+            }
+        );
+        const response = await runMiddleware(request);
+
+        expect(response.headers.get('x-gitbook-route-type')).toBe('static');
+        expect(decodeRewriteSiteData(response).trailingSlash).toBe(true);
+    });
+
+    it('resolves as soon as one candidate matches without waiting on a stalled sibling lookup', async () => {
+        let siblingAborted = false;
+        fetchSpy
+            .mockResolvedValueOnce(
+                Response.json({
+                    site: 'site_1',
+                    siteSpace: 'variant',
+                    space: 'space_1',
+                    organization: 'org_1',
+                    apiToken: 'content-token',
+                    pathname: '/old-page',
+                    basePath: '/docs/v2/',
+                    siteBasePath: '/docs/',
+                    canonicalUrl: 'https://docs.example.com/docs/v2/old-page',
+                    complete: true,
+                })
+            )
+            .mockImplementation((input, init) => {
+                const lookupURL = new URL(String(input));
+                if (lookupURL.searchParams.get('source') === '/v2/old-page') {
+                    return Promise.resolve(
+                        Response.json({
+                            target: 'https://docs.example.com/docs/v2/new-page',
+                            redirect: { permanent: true },
+                        })
+                    );
+                }
+                return new Promise<Response>((_resolve, reject) => {
+                    init?.signal?.addEventListener(
+                        'abort',
+                        () => {
+                            siblingAborted = true;
+                            reject(new DOMException('Aborted', 'AbortError'));
+                        },
+                        { once: true }
+                    );
+                });
+            });
+
+        const startedAt = performance.now();
+        const request = new NextRequest(
+            'https://origin.example.com/url/docs.example.com/docs/v2/old-page',
+            {
+                headers: { 'x-gitbook-url': 'https://docs.example.com/docs/v2/old-page/' },
+            }
+        );
+        const response = await runMiddleware(request);
+
+        expect(performance.now() - startedAt).toBeLessThan(500);
+        expect(siblingAborted).toBe(true);
+        expect(decodeRewriteSiteData(response).trailingSlash).toBe(true);
     });
 });

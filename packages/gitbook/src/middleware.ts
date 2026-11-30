@@ -10,6 +10,8 @@ import {
     ContentType,
     CustomizationDefaultThemeMode,
     CustomizationThemeMode,
+    GitBookAPIError,
+    SITE_REDIRECT_SOURCE_PATH_MAX_LENGTH,
     SiteInsightsDisplayContext,
     type SiteInsightsEventLocation,
     SiteInsightsLLMSVariant,
@@ -36,6 +38,7 @@ import {
     getVisitorAuthBasePath,
     lookupPublishedContentByUrl,
     normalizeRequestURL,
+    normalizeURL,
     throwIfDataError,
 } from '@/lib/data';
 import {
@@ -57,7 +60,12 @@ import {
     isOAuthProtectedResourceMetadataRequestForAuthEndpoint,
     isOAuthProtectedResourceRequest,
 } from '@/lib/oauth-protected';
-import { hasRevisionSelector, removeLeadingSlash, removeTrailingSlash } from '@/lib/paths';
+import {
+    hasRevisionSelector,
+    removeLeadingSlash,
+    removeTrailingSlash,
+    withLeadingSlash,
+} from '@/lib/paths';
 import {
     getPreviewCookieResponse,
     getPreviewRequestIdentifier,
@@ -65,11 +73,17 @@ import {
     parsePreviewCustomizationCookie,
     serializePreviewCustomizationCookie,
 } from '@/lib/preview';
+import { isProxyRequest } from '@/lib/proxy';
 import {
     DISALLOW_ALL_ROBOTS_TXT_LINES,
     createRobotsTxtResponse,
     isRobotsTxtRequest,
 } from '@/lib/robots';
+import {
+    getSiteRedirectSourceCandidates,
+    getSiteRelativeRedirectPath,
+    isSameSiteRedirectTarget,
+} from '@/lib/site-redirects';
 import {
     UPDATES_FILTER_SEARCH_PARAM,
     UPDATES_PAGE_SEARCH_PARAM,
@@ -105,6 +119,7 @@ const DIRECT_SEARCH_ID = /^[a-zA-Z0-9_-]+$/;
 const DIRECT_SEARCH_PASS =
     /^[a-zA-Z0-9_-]+\.\.[a-zA-Z0-9_-]{16}\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]{22}$/;
 const DIRECT_SEARCH_TIMEOUT_MS = 5_000;
+const SITE_REDIRECT_CHECK_TIMEOUT_MS = 2_000;
 
 export async function middleware(request: NextRequest) {
     try {
@@ -302,18 +317,13 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
     }
 
     // Normalize URL after extracting the URL from the request to make sure the client is redirected to the proper one
-    const normalization = normalizeRequestURL(siteRequestURL, mode);
+    const canDeferTrailingSlash = request.method === 'GET' || request.method === 'HEAD';
+    const normalization = normalizeRequestURL(siteRequestURL, mode, {
+        deferTrailingSlash: canDeferTrailingSlash,
+    });
     if (normalization instanceof Response) {
-        const location = normalization.headers.get('location');
-        if (location && hasRevisionSelector(new URL(location).pathname)) {
-            return NextResponse.redirect(location, {
-                status: normalization.status,
-                headers: { 'x-robots-tag': REVISION_ROBOTS_TAG },
-            });
-        }
-        return normalization;
+        return withRevisionRobotsHeader(normalization);
     }
-    const isNormalizedURL = normalization.isNormalized;
 
     const imagesContextId = getImageResizingContextId(siteRequestURL);
     /**
@@ -339,7 +349,11 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
     }
 
     // We want to filter hostnames that contains a port here as this is likely a malicious request.
-    if (shouldFilterMaliciousRequests(siteRequestURL)) {
+    let urlToFilter = siteRequestURL;
+    if (normalization.status === 'trailing-slash') {
+        urlToFilter = normalization.normalizedURL;
+    }
+    if (shouldFilterMaliciousRequests(urlToFilter)) {
         return new Response('Invalid request', {
             status: 400,
             headers: { 'content-type': 'text/plain' },
@@ -404,6 +418,14 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
             !isOAuthProtectedResourceMetadataRequest(siteRequestURL)
         ) {
             return createOAuthProtectedResourceUnauthResponse({ siteRequestURL, urlMode: mode });
+        }
+
+        if (
+            lookup.error &&
+            normalization.status === 'trailing-slash' &&
+            !(mode !== 'url' && isProxyRequest(siteRequestURL))
+        ) {
+            return createTrailingSlashRedirect(normalization.normalizedURL);
         }
 
         const siteURLData = throwIfDataError(lookup);
@@ -531,8 +553,9 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         // on the redirect response.
         //
         const normalizedVisitorURL = normalizeVisitorURL(incomingURL);
+        const hasVisitorParamsToClean = normalizedVisitorURL.toString() !== incomingURL.toString();
         if (
-            (!isNormalizedURL || normalizedVisitorURL.toString() !== incomingURL.toString()) &&
+            (hasVisitorParamsToClean || normalization.status === 'deferred-proxy') &&
             !isRevalidationRequest(request.headers)
         ) {
             if (visitorToken?.source === 'url') {
@@ -546,10 +569,11 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
                 );
             }
 
-            return writeResponseCookies(
-                NextResponse.redirect(normalizedVisitorURL.toString()),
-                cookies
-            );
+            let redirectURL = normalizedVisitorURL;
+            if (normalization.status === 'trailing-slash' && mode === 'url') {
+                redirectURL = normalizeURL(normalizedVisitorURL);
+            }
+            return writeResponseCookies(NextResponse.redirect(redirectURL.toString()), cookies);
         }
 
         if (isSearchPrewarmRequest(siteURLData)) {
@@ -558,6 +582,38 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
 
         if (isSearchPassRequest(siteURLData)) {
             return await serveSearchPass(request, siteURLData, visitorToken?.token);
+        }
+
+        const {
+            pathname,
+            routeType: routeTypeFromPathname,
+            events,
+            isAiAgent,
+            askVisitorAgent,
+            siteRedirectPathname,
+        } = encodePathInSiteContent(siteURLData, request);
+
+        let trailingSlash: true | undefined;
+        if (normalization.status === 'trailing-slash' && !isRevalidationRequest(request.headers)) {
+            let matchedSiteRedirect = false;
+            if (siteRedirectPathname !== undefined) {
+                matchedSiteRedirect = await hasMatchingSiteRedirect(
+                    siteURLData,
+                    siteRedirectPathname,
+                    siteCanonicalURL,
+                    pathname.startsWith('~gitbook/markdown/')
+                );
+            }
+            if (!matchedSiteRedirect) {
+                if (mode !== 'url' && isProxyRequest(siteRequestURL)) {
+                    return writeResponseCookies(
+                        NextResponse.redirect(normalizedVisitorURL.toString()),
+                        cookies
+                    );
+                }
+                return createTrailingSlashRedirect(normalization.normalizedURL);
+            }
+            trailingSlash = true;
         }
 
         //
@@ -595,6 +651,7 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
                 requestURL.searchParams.get('displayAgentInstructions') === 'false'
                     ? false
                     : undefined,
+            trailingSlash,
         };
 
         const requestHeaders = new Headers(request.headers);
@@ -668,13 +725,6 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         requestHeaders.set('origin', request.nextUrl.origin);
 
         const siteURLWithoutProtocol = `${siteCanonicalURL.host}${siteURLData.basePath}`;
-        const {
-            pathname,
-            routeType: routeTypeFromPathname,
-            events,
-            isAiAgent,
-            askVisitorAgent,
-        } = encodePathInSiteContent(siteURLData, request);
         routeType = routeTypeFromPathname ?? routeType;
         // Only set for markdown routes, so it becomes part of their static cache key.
         stableSiteURLData.isAiAgent = isAiAgent;
@@ -1076,6 +1126,132 @@ async function serveSearchPass(
     );
 }
 
+function withRevisionRobotsHeader(response: Response): Response {
+    const location = response.headers.get('location');
+    if (location && hasRevisionSelector(new URL(location).pathname)) {
+        return NextResponse.redirect(location, {
+            status: response.status,
+            headers: { 'x-robots-tag': REVISION_ROBOTS_TAG },
+        });
+    }
+    return response;
+}
+
+function createTrailingSlashRedirect(normalizedURL: URL): NextResponse {
+    const headers: Record<string, string> = {};
+    if (hasRevisionSelector(normalizedURL.pathname)) {
+        headers['x-robots-tag'] = REVISION_ROBOTS_TAG;
+    }
+    return NextResponse.redirect(normalizedURL.toString(), {
+        status: 302,
+        headers,
+    });
+}
+
+async function hasMatchingSiteRedirect(
+    siteURLData: PublishedSiteContent,
+    pathname: string,
+    siteCanonicalURL: URL,
+    isMarkdownRoute: boolean
+): Promise<boolean> {
+    if (pathname.length >= SITE_REDIRECT_SOURCE_PATH_MAX_LENGTH) {
+        return false;
+    }
+
+    const candidates = getSiteRedirectSourceCandidates([
+        getSiteRelativeRedirectPath({
+            siteBasePath: siteURLData.siteBasePath,
+            spaceBasePath: siteURLData.basePath,
+            pathname,
+        }),
+        withLeadingSlash(pathname),
+    ]);
+    if (candidates.length === 0) {
+        return false;
+    }
+
+    const api = apiClient({ apiToken: siteURLData.apiToken ?? null });
+    const controller = new AbortController();
+    let timedOut = false;
+    let settledMatch = false;
+    const timeout = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+    }, SITE_REDIRECT_CHECK_TIMEOUT_MS);
+
+    try {
+        return await new Promise<boolean>((resolve) => {
+            let remaining = candidates.length;
+            const finish = (matched: boolean) => {
+                if (settledMatch) {
+                    return;
+                }
+                if (matched) {
+                    settledMatch = true;
+                    controller.abort();
+                    resolve(true);
+                    return;
+                }
+                remaining -= 1;
+                if (remaining === 0) {
+                    resolve(false);
+                }
+            };
+
+            for (const source of candidates) {
+                void api.orgs
+                    .getSiteRedirectBySource(
+                        siteURLData.organization,
+                        siteURLData.site,
+                        {
+                            shareKey: siteURLData.shareKey,
+                            source,
+                        },
+                        {
+                            signal: controller.signal,
+                        }
+                    )
+                    .then((res) => {
+                        const isUsableRedirect =
+                            Boolean(res.data?.target) &&
+                            !isSameSiteRedirectTarget(siteCanonicalURL, res.data.target, {
+                                markdown: isMarkdownRoute,
+                            });
+                        finish(isUsableRedirect);
+                    })
+                    .catch((error) => {
+                        if (settledMatch) {
+                            return;
+                        }
+                        if (error instanceof GitBookAPIError && error.code === 404) {
+                            finish(false);
+                            return;
+                        }
+                        let reason = 'error';
+                        if (timedOut) {
+                            reason = 'timeout';
+                        }
+                        let status: number | undefined;
+                        if (error instanceof GitBookAPIError) {
+                            status = error.code;
+                        }
+                        getLogger()
+                            .subLogger('trailingSlashRedirect')
+                            .warn('Site redirect lookup failed', {
+                                reason,
+                                status,
+                                organizationId: siteURLData.organization,
+                                siteId: siteURLData.site,
+                            });
+                        finish(false);
+                    });
+            }
+        });
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
 /**
  * Encode path in a site content.
  * Special paths are not encoded and passed to be handled by the route handlers.
@@ -1091,6 +1267,8 @@ function encodePathInSiteContent(
     isAiAgent?: boolean;
     /** Only set for the ask route, where the API classifies the asker from these headers. */
     askVisitorAgent?: AskVisitorAgent;
+    /** Page pathname when the route resolves site redirects (page and markdown page routes). */
+    siteRedirectPathname?: string;
 } {
     let pathname = removeLeadingSlash(removeTrailingSlash(siteURLData.pathname));
 
@@ -1220,6 +1398,10 @@ function encodePathInSiteContent(
                 const markdownSource = Object.values(SiteInsightsMarkdownSource).find(
                     (source) => source === searchParams.get('markdownSource')
                 );
+                let siteRedirectPathname: string | undefined;
+                if (typeof ask !== 'string') {
+                    siteRedirectPathname = pagePathWithoutMD;
+                }
                 return {
                     pathname:
                         typeof ask === 'string'
@@ -1232,6 +1414,7 @@ function encodePathInSiteContent(
                     isAiAgent: isAiAgent || undefined,
                     askVisitorAgent:
                         typeof ask === 'string' ? getAskVisitorAgent(request.headers) : undefined,
+                    siteRedirectPathname,
                     // TODO: track pageId / spaceId when possible
                     // We don't do it at the moment as we can't easily extract it from the URL.
                     events: ask
@@ -1256,7 +1439,10 @@ function encodePathInSiteContent(
                           ],
                 };
             }
-            return { pathname: encodeUpdatesPagePath(pathname, request) };
+            return {
+                pathname: encodeUpdatesPagePath(pathname, request),
+                siteRedirectPathname: pathname,
+            };
         }
     }
 }

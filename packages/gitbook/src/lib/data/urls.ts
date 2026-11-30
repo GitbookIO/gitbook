@@ -1,5 +1,12 @@
+import { isGitBookInternalPath } from '../paths';
 import { isProxyRequest, isProxyRootRequest } from '../proxy';
+import { isRobotsTxtRequest } from '../robots';
 import { DataFetcherError, getExposableError } from './errors';
+
+export type RequestURLNormalization =
+    | { status: 'normalized' }
+    | { status: 'deferred-proxy' }
+    | { status: 'trailing-slash'; normalizedURL: URL };
 
 /**
  * For a given GitBook URL, return the URL to resolve with the API.
@@ -16,8 +23,12 @@ export function getURLLookup(input: URL): string | null {
  */
 export function normalizeRequestURL(
     url: URL,
-    mode: 'url' | 'url-host'
-): Response | { isNormalized: boolean } {
+    mode: 'url' | 'url-host',
+    options?: {
+        /** Defer trailing-slash-only redirects so site redirects can match in one hop. */
+        deferTrailingSlash?: boolean;
+    }
+): Response | RequestURLNormalization {
     let normalizedURL: URL;
     try {
         normalizedURL = normalizeURL(url);
@@ -26,13 +37,32 @@ export function normalizeRequestURL(
         return new Response(sanitized.message, { status: sanitized.code });
     }
 
-    const isNormalized = normalizedURL.toString() === url.toString();
-    // A proxied site's public URL is only known after the lookup, which redirects to the canonical URL.
-    if (!isNormalized && !(mode !== 'url' && isProxyRequest(url))) {
-        return Response.redirect(normalizedURL.toString(), 302);
+    if (normalizedURL.toString() === url.toString()) {
+        return { status: 'normalized' };
     }
 
-    return { isNormalized };
+    if (options?.deferTrailingSlash && isTrailingSlashOnly(url, normalizedURL)) {
+        if (!isGitBookInternalPath(normalizedURL.pathname) && !isRobotsTxtRequest(normalizedURL)) {
+            return { status: 'trailing-slash', normalizedURL };
+        }
+    }
+
+    // A proxied site's public URL is only known after the lookup, which redirects to the canonical URL.
+    if (mode !== 'url' && isProxyRequest(url)) {
+        return { status: 'deferred-proxy' };
+    }
+
+    return Response.redirect(normalizedURL.toString(), 302);
+}
+
+function isTrailingSlashOnly(url: URL, normalizedURL: URL): boolean {
+    if (url.pathname.length <= 1 || !url.pathname.endsWith('/')) {
+        return false;
+    }
+
+    const withoutTrailingSlash = new URL(url);
+    withoutTrailingSlash.pathname = url.pathname.slice(0, -1);
+    return withoutTrailingSlash.toString() === normalizedURL.toString();
 }
 
 /**

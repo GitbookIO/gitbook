@@ -58,11 +58,31 @@ export async function servePageMarkdown(baseContext: GitBookSiteContext, pagePat
                 );
             }
 
+            if (baseContext.trailingSlash) {
+                return new Response(null, {
+                    status: 302,
+                    headers: {
+                        Location: baseContext.linker.toPathForPagePath({ path: pagePath }),
+                        Vary: 'Accept',
+                    },
+                });
+            }
+
             // Generates a markdown body for missing pages. Return this with a 200 status (not 404) because agents discard 404 response bodies.=
             return {
                 markdown: renderNotFoundMarkdown(context, pagePath),
                 robots: 'noindex, nofollow',
             };
+        }
+
+        if (baseContext.trailingSlash) {
+            return markdownRedirect(
+                context.linker.toPathForPage({
+                    pages: context.revision.pages,
+                    page: pageLookup.page,
+                }),
+                false
+            );
         }
 
         const robots = getMarkdownRobots(context, pageLookup);

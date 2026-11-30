@@ -123,6 +123,11 @@ export type SiteURLData = Pick<
      * Only set for the ask route, which is static and can't read the request headers.
      */
     askVisitorAgent?: AskVisitorAgent;
+
+    /**
+     * Whether the incoming request had a trailing slash deferred for single-hop site redirects.
+     */
+    trailingSlash?: boolean;
 };
 
 /**
@@ -242,6 +247,9 @@ export type GitBookSiteContext = GitBookSpaceContext & {
 
     /** Whether the request comes from a detected AI agent. Only set for markdown routes. */
     isAiAgent?: boolean;
+
+    /** Whether the incoming request had a trailing slash deferred for single-hop site redirects. */
+    trailingSlash?: boolean;
 };
 
 /**
@@ -331,6 +339,7 @@ export async function fetchSiteContextByURLLookup(
         preview: data.preview ?? false,
         displayAgentInstructions: data.displayAgentInstructions,
         isAiAgent: data.isAiAgent,
+        trailingSlash: data.trailingSlash,
     });
 }
 
@@ -356,6 +365,7 @@ export async function fetchSiteContextByIds(
         preview: boolean;
         displayAgentInstructions?: boolean;
         isAiAgent?: boolean;
+        trailingSlash?: boolean;
     }
 ): Promise<GitBookSiteContext> {
     const { dataFetcher } = baseContext;
@@ -512,6 +522,7 @@ export async function fetchSiteContextByIds(
         preview: ids.preview,
         displayAgentInstructions: ids.displayAgentInstructions,
         isAiAgent: ids.isAiAgent,
+        trailingSlash: ids.trailingSlash,
     };
 }
 
