@@ -158,8 +158,6 @@ export function ScrollSectionsList({ sections }: { sections: DocumentSection[] }
                                 section.depth > 2
                                     ? 'sidebar-list-line:pl-9'
                                     : 'sidebar-list-line:pl-6',
-                                'opacity-8',
-                                'contrast-more:opacity-11',
 
                                 'sidebar-list-default:rounded-l-none!',
                                 'sidebar-list-default:border-l',

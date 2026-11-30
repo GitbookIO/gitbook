@@ -11,11 +11,7 @@ export function ToggleChevron(props: {
     orientation?: 'down-to-up' | 'right-to-down'; // The direction of the chevron when open.
     className?: ClassValue;
 }) {
-    const {
-        open,
-        orientation = 'down-to-up',
-        className = 'opacity-6 group-hover/dropdown:opacity-11',
-    } = props;
+    const { open, orientation = 'down-to-up', className } = props;
 
     const classes = {
         'down-to-up': {

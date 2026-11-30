@@ -53,10 +53,7 @@ export function PageLinkItem(props: { page: ClientTOCPageLink }) {
                             'place-self-start',
                             'shrink-0',
                             'text-current',
-                            'transition-all',
-                            'opacity-6',
-                            'group-hover/toclink:opacity-11',
-                            'contrast-more:opacity-11'
+                            'transition-all'
                         )}
                     />
                 ) : null}
