@@ -280,3 +280,59 @@ describe('Site OAuth consent middleware', () => {
         ).toMatchObject({ source: 'visitor-auth-cookie', token: 'visitor-jwt' });
     });
 });
+
+describe('Trailing-slash normalization middleware', () => {
+    it.each(['GET', 'HEAD'])(
+        'returns 308 with bounded cache-control for %s without calling the API',
+        async (method) => {
+            const request = new NextRequest('https://origin.example.com/ignored', {
+                method,
+                headers: {
+                    'x-gitbook-url': 'https://docs.example.com/old-page/',
+                    'x-gitbook-url-signature': 'internal',
+                },
+            });
+            const response = await middleware(request);
+
+            expect(fetchSpy).not.toHaveBeenCalled();
+            expect(response.status).toBe(308);
+            expect(response.headers.get('location')).toBe('https://docs.example.com/old-page');
+            expect(response.headers.get('cache-control')).toBe('private, max-age=86400');
+        }
+    );
+
+    it('keeps 302 for POST trailing-slash requests', async () => {
+        const request = new NextRequest('https://origin.example.com/ignored', {
+            method: 'POST',
+            headers: {
+                'x-gitbook-url': 'https://docs.example.com/old-page/',
+                'x-gitbook-url-signature': 'internal',
+            },
+        });
+        const response = await middleware(request);
+
+        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(response.status).toBe(302);
+        expect(response.headers.get('location')).toBe('https://docs.example.com/old-page');
+        expect(response.headers.get('cache-control')).toBeNull();
+    });
+
+    it('preserves cache-control and adds x-robots-tag on trailing-slash revision URLs', async () => {
+        const request = new NextRequest('https://origin.example.com/ignored', {
+            method: 'GET',
+            headers: {
+                'x-gitbook-url': 'https://docs.example.com/~/revisions/rev_1/old-page/',
+                'x-gitbook-url-signature': 'internal',
+            },
+        });
+        const response = await middleware(request);
+
+        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(response.status).toBe(308);
+        expect(response.headers.get('location')).toBe(
+            'https://docs.example.com/~/revisions/rev_1/old-page'
+        );
+        expect(response.headers.get('cache-control')).toBe('private, max-age=86400');
+        expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+    });
+});
