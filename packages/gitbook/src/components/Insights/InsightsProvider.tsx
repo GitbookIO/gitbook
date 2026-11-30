@@ -170,13 +170,10 @@ export function InsightsProvider(props: InsightsProviderProps) {
                 pageContext: ctx ?? previous?.pageContext,
                 url: previous?.url ?? window.location.href,
                 previousUrl: previous ? previous.previousUrl : lastUrl,
-                events: [
-                    ...(previous?.events ?? []),
-                    {
-                        ...event,
-                        timestamp: new Date().toISOString(),
-                    },
-                ],
+                events: appendInsightsEvent(previous?.events ?? [], {
+                    ...event,
+                    timestamp: new Date().toISOString(),
+                }),
                 context: currentContent,
             };
 
@@ -299,7 +296,11 @@ function transformEvents(input: {
         displayContext: input.pageContext.displayContext,
     };
 
-    return input.events.map((partialEvent) => {
+    return input.events.flatMap((partialEvent) => {
+        if (isSearchTypeQueryEvent(partialEvent) && !isTrackableSearchQuery(partialEvent.query)) {
+            return [];
+        }
+
         // @ts-expect-error: Partial event
         const event: api.SiteInsightsEvent = {
             ...partialEvent,
@@ -307,6 +308,47 @@ function transformEvents(input: {
             location,
         };
 
-        return event;
+        return [event];
     });
+}
+
+function isSearchTypeQueryEvent(
+    event: TrackEventInput<InsightsEventName>
+): event is TrackEventInput<'search_type_query'> {
+    return (
+        event.type === 'search_type_query' && 'query' in event && typeof event.query === 'string'
+    );
+}
+
+function normalizeSearchQuery(query: string): string {
+    return query.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function isTrackableSearchQuery(query: string): boolean {
+    const trimmed = query.trim();
+    if (!trimmed) {
+        return false;
+    }
+    if (trimmed.length === 1 && trimmed.charCodeAt(0) < 128) {
+        return false;
+    }
+    return true;
+}
+
+/** Replace the previous pending search query when the next one extends or backspaces it. */
+function appendInsightsEvent(
+    events: TrackEventInput<InsightsEventName>[],
+    nextEvent: TrackEventInput<InsightsEventName>
+): TrackEventInput<InsightsEventName>[] {
+    if (isSearchTypeQueryEvent(nextEvent)) {
+        const last = events[events.length - 1];
+        if (last && isSearchTypeQueryEvent(last)) {
+            const prevQuery = normalizeSearchQuery(last.query);
+            const nextQuery = normalizeSearchQuery(nextEvent.query);
+            if (nextQuery.startsWith(prevQuery) || prevQuery.startsWith(nextQuery)) {
+                return [...events.slice(0, -1), nextEvent];
+            }
+        }
+    }
+    return [...events, nextEvent];
 }
