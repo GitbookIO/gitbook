@@ -119,7 +119,7 @@ const DIRECT_SEARCH_ID = /^[a-zA-Z0-9_-]+$/;
 const DIRECT_SEARCH_PASS =
     /^[a-zA-Z0-9_-]+\.\.[a-zA-Z0-9_-]{16}\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]{22}$/;
 const DIRECT_SEARCH_TIMEOUT_MS = 5_000;
-const SITE_REDIRECT_CHECK_TIMEOUT_MS = 2_000;
+const SITE_REDIRECT_CHECK_TIMEOUT_MS = 500;
 
 export async function middleware(request: NextRequest) {
     try {
