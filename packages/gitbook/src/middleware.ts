@@ -302,13 +302,15 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
     }
 
     // Normalize URL after extracting the URL from the request to make sure the client is redirected to the proper one
-    const normalization = normalizeRequestURL(siteRequestURL, mode);
+    const normalization = normalizeRequestURL(siteRequestURL, mode, request.method);
     if (normalization instanceof Response) {
         const location = normalization.headers.get('location');
         if (location && hasRevisionSelector(new URL(location).pathname)) {
+            const headers = new Headers(normalization.headers);
+            headers.set('x-robots-tag', REVISION_ROBOTS_TAG);
             return NextResponse.redirect(location, {
                 status: normalization.status,
-                headers: { 'x-robots-tag': REVISION_ROBOTS_TAG },
+                headers,
             });
         }
         return normalization;
