@@ -165,11 +165,7 @@ function Toggler(props: {
     return (
         <Button
             icon={
-                <ToggleChevron
-                    open={isOpen}
-                    orientation="right-to-down"
-                    className="m-0! size-3! opacity-6 group-hover:opacity-11"
-                />
+                <ToggleChevron open={isOpen} orientation="right-to-down" className="m-0! size-3!" />
             }
             onClick={(event) => {
                 event.preventDefault();

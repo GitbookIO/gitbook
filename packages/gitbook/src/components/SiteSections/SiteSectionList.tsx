@@ -125,11 +125,9 @@ export function SiteSectionListItem(props: {
                 )}
             >
                 {item.icon ? (
-                    <SectionIcon icon={item.icon as IconName} isActive={isActive} />
+                    <SectionIcon icon={item.icon as IconName} />
                 ) : (
-                    <span className={tcls('text-sm opacity-8', isActive && 'opacity-10')}>
-                        {item.title.substring(0, 2)}
-                    </span>
+                    <span className="text-sm">{item.title.substring(0, 2)}</span>
                 )}
             </div>
             {item.title}
@@ -180,11 +178,9 @@ export function SiteSectionGroupItem(props: {
                     )}
                 >
                     {group.icon ? (
-                        <SectionIcon icon={group.icon as IconName} isActive={isActiveGroup} />
+                        <SectionIcon icon={group.icon as IconName} />
                     ) : (
-                        <span className={`text-sm opacity-8 ${isActiveGroup && 'opacity-10'}`}>
-                            {group.title.substring(0, 2)}
-                        </span>
+                        <span className="text-sm">{group.title.substring(0, 2)}</span>
                     )}
                 </div>
                 {group.title}
@@ -212,16 +208,7 @@ export function SiteSectionGroupItem(props: {
                     <ToggleChevron
                         open={isOpen}
                         orientation="right-to-down"
-                        className={tcls(
-                            'shrink-0',
-                            'size-3',
-                            'm-1',
-                            'transition-opacity',
-                            'text-current',
-                            'opacity-6',
-                            'group-hover:opacity-11',
-                            'contrast-more:opacity-11'
-                        )}
+                        className={tcls('shrink-0', 'size-3', 'm-1', 'text-current')}
                     />
                 </span>
             </button>

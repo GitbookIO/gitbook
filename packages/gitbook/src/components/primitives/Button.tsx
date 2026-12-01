@@ -37,7 +37,7 @@ export const variantClasses = {
         'contrast-more:text-contrast-primary-solid',
         'disabled:border-primary-2',
         'disabled:bg-primary-subtle',
-        'disabled:text-primary/8',
+        'disabled:text-primary',
     ],
     blank: [
         'bg-transparent',
@@ -53,8 +53,8 @@ export const variantClasses = {
         'aria-expanded:bg-tint-hover',
         'aria-expanded:text-tint-strong',
         'contrast-more:bg-tint-subtle',
-        'disabled:text-tint/8',
-        'disabled:bg-transparent',
+        'disabled:text-tint',
+        'disabled:bg-tint-subtle',
     ],
     secondary: [
         'bg-tint',
@@ -65,7 +65,7 @@ export const variantClasses = {
         'hover:not-disabled:text-tint',
         'contrast-more:bg-tint-subtle',
         'disabled:bg-transparent',
-        'disabled:text-tint/8',
+        'disabled:text-tint',
     ],
     header: [
         'bg-tint-base text-tint',

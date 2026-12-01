@@ -33,7 +33,7 @@ const SECONDARY_COLOR_CLASSES = tcls(
     'hover:not-disabled:depth-flat:bg-secondary-hover',
     'hover:not-disabled:text-secondary',
     'contrast-more:bg-secondary-subtle',
-    'disabled:text-secondary/8',
+    'disabled:text-secondary',
     'border-secondary',
     'hover:border-secondary-hover',
     'disabled:border-secondary',

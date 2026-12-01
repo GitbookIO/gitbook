@@ -9,7 +9,7 @@ export const ToCItemBaseStyles = [
 export const ToCLinkItemStyles = [
     'group/toclink toclink relative transition-colors',
     ToCItemBaseStyles,
-    'text-balance font-normal text-sm text-tint-strong/7 hover:bg-tint-hover hover:text-tint-strong contrast-more:text-tint-strong',
+    'text-balance font-normal text-sm text-tint hover:bg-tint-hover hover:text-tint-strong contrast-more:text-tint-strong',
     'contrast-more:hover:text-tint-strong contrast-more:hover:ring-1 contrast-more:hover:ring-tint-12',
 ];
 

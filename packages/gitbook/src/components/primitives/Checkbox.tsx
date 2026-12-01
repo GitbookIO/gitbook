@@ -25,7 +25,7 @@ export function Checkbox({ className, size = 'medium', ...props }: CheckboxProps
                 'circular-corners:rounded-md',
                 'straight-corners:rounded-none',
                 'ring-1',
-                'ring-tint-12/4',
+                'ring-tint-11',
                 'ring-inset',
                 'flex',
                 'items-center',

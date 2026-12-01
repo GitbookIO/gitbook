@@ -210,7 +210,7 @@ const SectionTab = React.forwardRef(function SectionTab(
             size="small"
             variant="blank"
             {...rest}
-            icon={icon ? <SectionIcon isActive={isActive} icon={icon} /> : null}
+            icon={icon ? <SectionIcon icon={icon} /> : null}
             label={title}
             trailing={isGroup ? <ToggleChevron /> : null}
             active={isActive}
@@ -375,7 +375,7 @@ function SectionGroupTile(props: {
                                         : 'text-tint-strong group-hover/section-tile:bg-tint-base'
                                 )}
                             >
-                                <SectionIcon isActive={isActive} icon={icon as IconName} />
+                                <SectionIcon icon={icon as IconName} />
                             </div>
                         )}
                         <div className="flex min-w-0 flex-col gap-0.5">
@@ -406,9 +406,7 @@ function SectionGroupTile(props: {
             )}
         >
             <div className="mb-1 mt-2 flex min-w-0 gap-2 px-2.5 font-heading text-xs font-semibold text-tint-subtle">
-                {icon && (
-                    <SectionIcon className="mt-0.5" isActive={false} icon={icon as IconName} />
-                )}
+                {icon && <SectionIcon className="mt-0.5" icon={icon as IconName} />}
                 <span className="min-w-0 flex-1 whitespace-normal">{title}</span>
             </div>
             <ul
