@@ -1,3 +1,5 @@
+'use client';
+
 import type { OpenAPIV3 } from '@gitbook/openapi-parser';
 
 import { type CodeSampleGenerator, codeSampleGenerators, parseHostAndPath } from './code-samples';
@@ -8,17 +10,21 @@ import {
     OpenAPIMediaTypeExamplesSelector,
 } from './OpenAPICodeSampleInteractive';
 import { OpenAPICodeSampleBody } from './OpenAPICodeSampleSelector';
+import { useSelectState } from './OpenAPISelect';
 import { ScalarApiButton } from './ScalarApiButton';
 import { stringifyOpenAPI } from './stringifyOpenAPI';
-import type { OpenAPIOperationData } from './types';
+import type { OpenAPIOperationData, OpenAPIServerWithCustomProperties } from './types';
 import { mergeHeaders } from './util/headers';
 import {
     extractOrigin,
     getAllServerOrigins,
     getDefaultServerURL,
+    getServersStateKey,
     hasValidServerHost,
+    interpolateServerURL,
 } from './util/server';
 import {
+    PREFILL_CUSTOM_PROPERTY,
     resolvePrefillCodePlaceholderFromSecurityScheme,
     resolveURLWithPrefillCodePlaceholdersFromServer,
 } from './util/tryit-prefill';
@@ -46,7 +52,41 @@ export function OpenAPICodeSample(props: { data: OpenAPIOperationData; context: 
         return null;
     }
 
-    const samples = customCodeSamples ?? generateCodeSamples(props);
+    if (customCodeSamples) {
+        if (customCodeSamples.length === 0) {
+            return null;
+        }
+
+        return (
+            <OpenAPICodeSampleBody
+                context={getOpenAPIClientContext(context)}
+                data={data}
+                items={customCodeSamples}
+                selectIcon={context.icons.chevronDown}
+            />
+        );
+    }
+
+    return <OpenAPIGeneratedCodeSample data={data} context={context} />;
+}
+
+function OpenAPIGeneratedCodeSample(props: {
+    data: OpenAPIOperationData;
+    context: OpenAPIContext;
+}) {
+    const { data, context } = props;
+    const defaultServerUrl = getDefaultServerURL(data.servers);
+    const { key: selectedServerKey } = useSelectState(
+        getServersStateKey(data.servers),
+        defaultServerUrl
+    );
+
+    const selectedServer =
+        data.servers.find(
+            (server) => Boolean(server.url) && interpolateServerURL(server) === selectedServerKey
+        ) ?? data.servers[0];
+
+    const samples = generateCodeSamples({ data, context, server: selectedServer });
 
     if (samples.length === 0) {
         return null;
@@ -65,8 +105,12 @@ export function OpenAPICodeSample(props: { data: OpenAPIOperationData; context: 
 /**
  * Generate code samples for the operation.
  */
-function generateCodeSamples(props: { data: OpenAPIOperationData; context: OpenAPIContext }) {
-    const { data, context } = props;
+function generateCodeSamples(props: {
+    data: OpenAPIOperationData;
+    context: OpenAPIContext;
+    server?: OpenAPIServerWithCustomProperties;
+}) {
+    const { data, context, server } = props;
 
     const searchParams = new URLSearchParams();
     const headersObject: { [k: string]: string } = {};
@@ -105,15 +149,18 @@ function generateCodeSamples(props: { data: OpenAPIOperationData; context: OpenA
         ? data.operation.requestBody
         : undefined;
 
-    const defaultServerUrl = getDefaultServerURL(data.servers);
-    let serverUrlPath = defaultServerUrl ? parseHostAndPath(defaultServerUrl).path : '';
-    serverUrlPath = serverUrlPath === '/' ? '' : serverUrlPath;
-    const serverUrl = data.servers[0]
-        ? resolveURLWithPrefillCodePlaceholdersFromServer(data.servers[0], defaultServerUrl)
-        : defaultServerUrl;
-    const serverUrlOrigin = serverUrl.replaceAll(serverUrlPath, '');
-    const path =
-        serverUrlPath + data.path + (searchParams.size ? `?${searchParams.toString()}` : '');
+    const serverUrlParts = resolveServerUrlParts(server);
+    const operationPath = data.path + (searchParams.size ? `?${searchParams.toString()}` : '');
+    const pathWithServer = serverUrlParts.path + operationPath;
+    const getCodeSampleUrl = (generator: CodeSampleGenerator) => {
+        if (serverUrlParts.prefillUrl) {
+            if (generator.id === 'http') {
+                return { origin: serverUrlParts.prefillUrl, path: pathWithServer };
+            }
+            return { origin: serverUrlParts.prefillUrl, path: operationPath };
+        }
+        return { origin: serverUrlParts.origin, path: pathWithServer };
+    };
 
     const genericHeaders = {
         ...getSecurityHeaders({
@@ -129,11 +176,12 @@ function generateCodeSamples(props: { data: OpenAPIOperationData; context: OpenA
                 const mediaTypeHeaders = mergeHeaders(genericHeaders, {
                     'Content-Type': mediaType,
                 });
+                const url = getCodeSampleUrl(generator);
                 return {
                     mediaType,
                     element: context.renderCodeBlock({
                         code: generator.generate({
-                            url: { origin: serverUrlOrigin, path },
+                            url,
                             method: data.method,
                             body: undefined,
                             headers: mediaTypeHeaders,
@@ -146,7 +194,7 @@ function generateCodeSamples(props: { data: OpenAPIOperationData; context: OpenA
                         example,
                         element: context.renderCodeBlock({
                             code: generator.generate({
-                                url: { origin: serverUrlOrigin, path },
+                                url,
                                 method: data.method,
                                 body: example.value,
                                 headers: mediaTypeHeaders,
@@ -183,7 +231,7 @@ function generateCodeSamples(props: { data: OpenAPIOperationData; context: OpenA
             label: generator.label,
             body: context.renderCodeBlock({
                 code: generator.generate({
-                    url: { origin: serverUrlOrigin, path },
+                    url: getCodeSampleUrl(generator),
                     method: data.method,
                     body: undefined,
                     headers: genericHeaders,
@@ -296,7 +344,7 @@ function getCustomCodeSamples(props: { data: OpenAPIOperationData; context: Open
               body: React.ReactNode;
           }[] = null;
 
-    CUSTOM_CODE_SAMPLES_KEYS.forEach((key) => {
+    for (const key of CUSTOM_CODE_SAMPLES_KEYS) {
         const customSamples = data.operation[key];
         if (customSamples && Array.isArray(customSamples)) {
             customCodeSamples = customSamples
@@ -315,7 +363,7 @@ function getCustomCodeSamples(props: { data: OpenAPIOperationData; context: Open
                     ),
                 }));
         }
-    });
+    }
 
     return customCodeSamples;
 }
@@ -401,4 +449,50 @@ export function getSecurityHeaders(args: {
 
 function validateHttpMethod(method: string): method is OpenAPIV3.HttpMethods {
     return ['get', 'post', 'put', 'delete', 'patch', 'head', 'options', 'trace'].includes(method);
+}
+
+function hasServerPrefill(server: OpenAPIServerWithCustomProperties): boolean {
+    if (server[PREFILL_CUSTOM_PROPERTY]) {
+        return true;
+    }
+
+    if (!server.variables) {
+        return false;
+    }
+
+    return Object.values(server.variables).some((variable) =>
+        Boolean(variable[PREFILL_CUSTOM_PROPERTY])
+    );
+}
+
+function resolveServerUrlParts(server: OpenAPIServerWithCustomProperties | undefined): {
+    origin: string;
+    path: string;
+    prefillUrl: string | null;
+} {
+    if (!server) {
+        return { origin: '', path: '', prefillUrl: null };
+    }
+
+    const interpolatedUrl = interpolateServerURL(server);
+    let serverUrlPath = '';
+    const parsedPath = parseHostAndPath(interpolatedUrl).path;
+    if (parsedPath && parsedPath !== '/') {
+        if (interpolatedUrl.endsWith(parsedPath)) {
+            serverUrlPath = parsedPath;
+        } else {
+            const decodedPath = decodeURI(parsedPath);
+            if (interpolatedUrl.endsWith(decodedPath)) {
+                serverUrlPath = decodedPath;
+            }
+        }
+    }
+
+    const origin = interpolatedUrl.slice(0, interpolatedUrl.length - serverUrlPath.length);
+    let prefillUrl: string | null = null;
+    if (hasServerPrefill(server)) {
+        prefillUrl = resolveURLWithPrefillCodePlaceholdersFromServer(server, interpolatedUrl);
+    }
+
+    return { origin, path: serverUrlPath, prefillUrl };
 }
