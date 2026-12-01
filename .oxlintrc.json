@@ -66,6 +66,15 @@
         "use-isnan": "error",
         "valid-typeof": "error"
     },
+    "overrides": [
+        {
+            "files": ["packages/gitbook/src/**"],
+            "jsPlugins": ["./scripts/oxlint-caching-plugin.mjs"],
+            "rules": {
+                "gitbook-cache/no-unbounded-permanent-redirect": "warn"
+            }
+        }
+    ],
     "ignorePatterns": [
         "**/node_modules/**",
         "**/dist/**",

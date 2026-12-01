@@ -1,5 +1,9 @@
 # AGENTS Instructions
 
+## Public repository
+
+This repository is public. Never disclose information from outside this repository in code, comments, documentation, tests, commit messages, or pull request descriptions. That includes internal services, private endpoints or routes, infrastructure details from private repositories, and customer names or URLs.
+
 ## Commands
 
 ```bash
@@ -78,6 +82,12 @@ It does not count when:
 When it counts:
 1. Warn the engineer before the PR is opened: "This changes customers' live sites. Have the support and sales leads agreed the rollout and announcement?"
 2. Suggest a flag or staged rollout if there isn't one, so it can ship dark and be turned on after the notice goes out.
+
+## Caching and redirects
+
+- **Always use the provided API endpoint from env.** Route API calls through the configured API endpoint rather than hardcoding or bypassing it.
+- **Keep `middleware.ts` light.** Do not add published-content or redirect API lookups to every request in middleware when a cheap URL normalization or downstream route can handle it.
+- **Bound `Cache-Control` on GitBook-generated permanent redirects (`301`/`308`).** For our own redirects (such as trailing-slash normalization), set an explicit bounded `Cache-Control` (for example `private, max-age=86400`, or `private, no-store` when query parameters are present) so browsers and CDNs do not cache redirect loops indefinitely. Do not add a `Cache-Control` cap to user-defined permanent redirects, since that lifetime is the user's choice. Warned for `Response`/`NextResponse` constructors by Oxlint (`gitbook-cache/no-unbounded-permanent-redirect`).
 
 ## Bumping Next.js or OpenNext
 
