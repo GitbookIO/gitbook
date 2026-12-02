@@ -56,7 +56,10 @@ export function ClientCodeBlock(props: ClientBlockProps) {
         () => plainHighlight(block, inlines, { evaluateInlineExpression, themes }),
         [block, inlines, evaluateInlineExpression, themes]
     );
-    const [theme, setTheme] = useState<null | HighlightTheme>(null);
+    const [highlighted, setHighlighted] = useState<{
+        block: DocumentBlockCode;
+        theme: HighlightTheme;
+    } | null>(null);
     const [highlighting, setHighlighting] = useState(false);
 
     // Preload the highlighter when the block is mounted.
@@ -120,7 +123,7 @@ export function ClientCodeBlock(props: ClientBlockProps) {
                                 return;
                             }
 
-                            setTheme(theme);
+                            setHighlighted({ block, theme });
                             setHighlighting(false);
                         }
                     );
@@ -133,12 +136,17 @@ export function ClientCodeBlock(props: ClientBlockProps) {
         }
 
         // Otherwise if the block is not in viewport, we reset to the plain lines
-        setTheme(null);
+        setHighlighted(null);
     }, [isInViewport, block, inlines, evaluateInlineExpression, themes, staticAssetsURL]);
+
+    let activeTheme = plainTheme;
+    if (highlighted && highlighted.block === block) {
+        activeTheme = highlighted.theme;
+    }
 
     const expandable = block.data.expandable;
 
-    const numberOfLinesOfCode = theme?.lines.length ?? plainTheme.lines.length;
+    const numberOfLinesOfCode = activeTheme.lines.length;
     const collapsedLineCount =
         block.data.collapsedLineCount || CODE_BLOCK_DEFAULT_COLLAPSED_LINE_COUNT;
     const isExpandable = Boolean(
@@ -153,7 +161,7 @@ export function ClientCodeBlock(props: ClientBlockProps) {
             aria-busy={highlighting}
             block={block}
             style={style}
-            theme={theme ?? plainTheme}
+            theme={activeTheme}
             id={codeBlockBodyId}
             isPrint={mode === 'print'}
             embedded={embedded}
@@ -163,7 +171,7 @@ export function ClientCodeBlock(props: ClientBlockProps) {
 
     return isExpandable ? (
         <CodeBlockExpandable
-            theme={theme ?? plainTheme}
+            theme={activeTheme}
             controls={codeBlockBodyId}
             collapsedLineCount={collapsedLineCount}
             style={style}
