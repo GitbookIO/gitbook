@@ -5,11 +5,13 @@ import { z } from 'zod';
 
 import {
     AgentFeedbackSource,
+    RevisionPageType,
     SiteInsightsDisplayContext,
     type SiteSpace,
     type SiteStructure,
 } from '@gitbook/api';
 
+import { getPageMarkdownForMcp } from './pageSections';
 import type { SearchSiteContentScope } from '@/components/Search/search-types';
 import { resolveSitePageFromURL } from '@/components/SitePage/fetch';
 import { isAIEnabled } from '@/components/utils/isAIChatEnabled';
@@ -22,8 +24,8 @@ import {
 import { submitAgentFeedback } from '@/lib/agentFeedback/server';
 import { renderAskSourcesMarkdown, streamSiteAskAnswer } from '@/lib/ask';
 import { getAskVisitorAgent } from '@/lib/ask-visitor';
-import type { GitBookSiteContext } from '@/lib/context';
-import { getExposableError, throwIfDataError } from '@/lib/data';
+import { type GitBookSiteContext, fetchSiteContextForSiteSpace } from '@/lib/context';
+import { getExposableError, getPageDocument, throwIfDataError } from '@/lib/data';
 import { getLogger } from '@/lib/logger';
 import { fromPageMarkdown, getMarkdownForPageInSpace, toPageMarkdown } from '@/lib/markdownPage';
 import { joinPathWithBaseURL } from '@/lib/paths';
@@ -69,11 +71,12 @@ export function createSiteMcpTools(
     const examplePageURL = siteUrl ? joinPathWithBaseURL(siteUrl, 'getting-started') : undefined;
     const endpointLanguage = normalizeLanguage(context.siteSpace.space.language);
     const siteLanguages = getSiteSpaceLanguages(listAllSiteSpaces(context.structure));
+    const aiEnabled = isAIEnabled(context.customization.ai.mode);
 
     const tools: SiteMcpTool[] = [
         defineTool({
             name: 'searchDocumentation',
-            description: `Search across the documentation to find relevant information, code examples, API references, and guides. Use this tool when you need to answer questions about ${site.title}, find specific documentation, understand how features work, or locate implementation details. The search returns contextual content with titles and direct links to the documentation pages.`,
+            description: `Search across the documentation to find relevant information, code examples, API references, and guides. Use this tool when you need to answer questions about ${site.title}, find specific documentation, understand how features work, or locate implementation details. It is a keyword search: query with the words the documentation would use, such as a feature, setting, option, function or error message, rather than a full question. Each result links to its best-matching section; pass that link to \`getPage\` to read the section.${aiEnabled ? ' To get a direct answer to a question in natural language, use `askQuestion`.' : ''}`,
             inputSchema: {
                 query: z.string(),
                 ...languageArgument(siteLanguages, endpointLanguage),
@@ -147,24 +150,30 @@ export function createSiteMcpTools(
                         }
 
                         return result.pages.map((pageResult) => {
-                            const pageURL = linker.toAbsoluteURL(
-                                linker.toLinkForContent(
-                                    joinPathWithBaseURL(spaceURL, pageResult.path)
-                                )
-                            );
-
                             // The search API returns sections ordered highest-score-first, so
                             // the first section with a body is the best-scoring preview.
-                            const body = (pageResult.sections ?? []).find(
+                            const section = (pageResult.sections ?? []).find(
                                 (section) => section.body
-                            )?.body;
+                            );
+                            // A page-level match comes with an arbitrary section: link the page.
+                            const matchedSection =
+                                section?.resultType !== 'page' ? section : undefined;
+                            const url = linker.toAbsoluteURL(
+                                linker.toLinkForContent(
+                                    joinPathWithBaseURL(
+                                        spaceURL,
+                                        matchedSection?.path ?? pageResult.path
+                                    )
+                                )
+                            );
 
                             return {
                                 type: 'text',
                                 text: [
                                     `Title: ${pageResult.title}`,
-                                    `Link: ${pageURL}`,
-                                    body ? `Content: ${body}` : '',
+                                    matchedSection?.title ? `Section: ${matchedSection.title}` : '',
+                                    `Link: ${url}`,
+                                    section ? `Content: ${section.body}` : '',
                                 ]
                                     .filter(Boolean)
                                     .join('\n'),
@@ -177,7 +186,7 @@ export function createSiteMcpTools(
 
         defineTool({
             name: 'getPage',
-            description: `Fetch the full markdown content of a specific documentation page from ${site.title}. Use this when you have a page URL and want to read its content. Accepts full URLs (e.g. ${examplePageURL}). Since \`searchDocumentation\` returns partial content, use \`getPage\` to retrieve the complete page when you need more details. The content includes links you can follow to navigate to related pages.`,
+            description: `Fetch the full markdown content of a specific documentation page from ${site.title}. Use this when you have a page URL and want to read its content. Accepts full URLs (e.g. ${examplePageURL}). Since \`searchDocumentation\` returns partial content, use \`getPage\` to retrieve the complete page when you need more details. A URL with a #anchor, like the section links \`searchDocumentation\` returns, returns only that section. A very long page returns its outline, with a link to each section, and its start. The content includes links you can follow to navigate to related pages.`,
             inputSchema: {
                 url: z
                     .string()
@@ -213,11 +222,18 @@ export function createSiteMcpTools(
                         };
                     }
 
-                    const markdown = await getMarkdownForPageInSpace(
-                        context,
-                        resolved.siteSpace,
-                        resolved.page
-                    );
+                    const { page, siteSpace } = resolved;
+                    const markdown = await getPageMarkdownForMcp({
+                        markdown: await getMarkdownForPageInSpace(context, siteSpace, page),
+                        url,
+                        getDocument: async () =>
+                            page.type === RevisionPageType.Document
+                                ? getPageDocument(
+                                      await fetchSiteContextForSiteSpace(context, siteSpace),
+                                      page
+                                  )
+                                : null,
+                    });
 
                     trackMcpEvent({
                         organizationId: context.organizationId,
@@ -250,7 +266,7 @@ export function createSiteMcpTools(
 
     // Only expose the answer tool when the site has AI enabled, since it relies on
     // the same AI search backend that powers the site's "ask a question" experience.
-    if (isAIEnabled(context.customization.ai.mode)) {
+    if (aiEnabled) {
         tools.push(
             defineTool({
                 name: 'askQuestion',
