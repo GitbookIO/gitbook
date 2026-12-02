@@ -9,8 +9,13 @@ export const VISITOR_SELECT_COOKIE_MAX_AGE = 365 * 24 * 60 * 60;
  */
 export const VISITOR_SELECT_PARAM_PREFIX = 'gitbook.select.';
 
-/** Most choices kept for a visitor, so the cookie stays far below the browser's 4 KB limit. */
+/** Most choices kept for a visitor. */
 export const MAX_VISITOR_SELECT_CHOICES = 20;
+/**
+ * Longest URL-encoded cookie value kept, leaving room for the name within the 4,096 bytes browsers
+ * accept for a cookie's name and value.
+ */
+export const MAX_VISITOR_SELECT_COOKIE_BYTES = 4000;
 /** Longest slug kept for a choice. */
 export const MAX_VISITOR_SELECT_SLUG_LENGTH = 128;
 

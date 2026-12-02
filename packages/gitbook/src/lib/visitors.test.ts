@@ -1113,6 +1113,26 @@ describe('getVisitorSelectData', () => {
         expect(choices.latest).toBe('value');
     });
 
+    it('keeps the most recent choices that fit in the encoded cookie', () => {
+        const slug = '版'.repeat(64);
+        const saved = Object.fromEntries(
+            Array.from({ length: 7 }, (_, index) => [`key${index}`, slug])
+        );
+        const { choicesToSave } = getVisitorSelectData({
+            cookies: [selectCookie(saved)],
+            headers: headers(),
+            url: new URL(`https://example.com/docs/page?gitbook.select.latest=${slug}`),
+        });
+        const cookie = getVisitorSelectResponseCookie({
+            siteBasePath: '/docs',
+            choices: choicesToSave ?? {},
+            headers: headers(),
+        });
+        expect(encodeURIComponent(cookie.value).length).toBeLessThanOrEqual(4000);
+        expect(choicesToSave?.key0).toBeUndefined();
+        expect(choicesToSave?.latest).toBe(slug);
+    });
+
     it('ignores choices on revalidation requests', () => {
         expect(
             getVisitorSelectData({

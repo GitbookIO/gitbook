@@ -19,6 +19,7 @@ import {
 } from './visitor-country';
 import {
     MAX_VISITOR_SELECT_CHOICES,
+    MAX_VISITOR_SELECT_COOKIE_BYTES,
     MAX_VISITOR_SELECT_SLUG_LENGTH,
     VISITOR_SELECT_COOKIE,
     VISITOR_SELECT_COOKIE_MAX_AGE,
@@ -974,15 +975,25 @@ function parseVisitorSelectChoices(value: string): VisitorSelectChoices {
 }
 
 /**
- * Keep the {@link MAX_VISITOR_SELECT_CHOICES} most recent choices: the last-inserted keys.
+ * Keep the most recent choices, the last-inserted keys, that fit in the cookie: at most
+ * {@link MAX_VISITOR_SELECT_CHOICES}, within {@link MAX_VISITOR_SELECT_COOKIE_BYTES} once encoded.
  */
 function capVisitorSelectChoices(choices: VisitorSelectChoices): VisitorSelectChoices {
     const entries = Object.entries(choices);
-    if (entries.length <= MAX_VISITOR_SELECT_CHOICES) {
+    let start = Math.max(0, entries.length - MAX_VISITOR_SELECT_CHOICES);
+    // The cookie value is URL-encoded: a CJK character of a slug takes 9 bytes.
+    while (
+        start < entries.length &&
+        encodeURIComponent(JSON.stringify(Object.fromEntries(entries.slice(start)))).length >
+            MAX_VISITOR_SELECT_COOKIE_BYTES
+    ) {
+        start++;
+    }
+    if (start === 0) {
         return choices;
     }
     const kept: VisitorSelectChoices = Object.create(null);
-    for (const [key, slug] of entries.slice(-MAX_VISITOR_SELECT_CHOICES)) {
+    for (const [key, slug] of entries.slice(start)) {
         kept[key] = slug;
     }
     return kept;
