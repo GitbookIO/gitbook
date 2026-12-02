@@ -24,6 +24,17 @@ describe('getAskVisitorAgent', () => {
         const agent = getAskVisitorAgent(new Headers({ 'user-agent': 'a'.repeat(2000) }));
         expect(agent.userAgent).toHaveLength(512);
     });
+
+    it('should strip percent characters and omit headers that become empty', () => {
+        const agent = getAskVisitorAgent(
+            new Headers({
+                'user-agent': 'x%27),apiToken:%27notajwt',
+                'signature-agent': '%%%',
+            })
+        );
+        expect(agent).toEqual({ userAgent: 'x27),apiToken:27notajwt' });
+        expect('signatureAgent' in agent).toBe(false);
+    });
 });
 
 describe('getAskForwardedHeaders', () => {

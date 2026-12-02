@@ -38,13 +38,22 @@ const getStaticSiteContextCached = cache((mode: string, siteURL: string, siteDat
     resolveStaticSiteContext({ mode, siteURL, siteData })
 );
 
+function assertSiteAPIToken(siteURLData: SiteURLData): string {
+    if (typeof siteURLData.apiToken !== 'string' || !siteURLData.apiToken) {
+        forbidden();
+    }
+
+    return siteURLData.apiToken;
+}
+
 async function resolveStaticSiteContext(params: RouteLayoutParams) {
     const siteURL = getSiteURLFromParams(params);
     const siteURLData = getSiteURLDataFromParams(params);
+    const apiToken = assertSiteAPIToken(siteURLData);
 
     // For static routes, we check the expiration of the JWT token
     // as the route might be revalidated after expiration
-    const decoded = jwtDecode<SiteAPIToken & { exp: number }>(siteURLData.apiToken);
+    const decoded = jwtDecode<SiteAPIToken & { exp: number }>(apiToken);
     if (decoded.exp && decoded.exp < Date.now() / 1000 + 120) {
         forbidden();
     }
@@ -79,6 +88,7 @@ const getDynamicSiteContextCached = cache((mode: string, siteURL: string, siteDa
 async function resolveDynamicSiteContext(params: RouteLayoutParams) {
     const siteURL = getSiteURLFromParams(params);
     const siteURLData = getSiteURLDataFromParams(params);
+    assertSiteAPIToken(siteURLData);
 
     const context = await fetchSiteContextByURLLookup(
         getBaseContext({
