@@ -6,10 +6,21 @@ import { type ContentRef, SiteInsightsLinkPosition } from '@gitbook/api';
 
 import type { PickerSelectOption } from './resolveOptions';
 import { useAdaptiveVisitorAsync } from '@/components/Adaptive';
-import { Button, DropdownMenu, DropdownMenuItem, ToggleChevron } from '@/components/primitives';
+import {
+    Button,
+    DropdownMenu,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    ToggleChevron,
+} from '@/components/primitives';
 import { useResolvedSlug, useSelect } from '@/components/Select';
 import { tString, useLanguage } from '@/intl/client';
-import { SELECT_DEFAULT_ATTR, SELECT_OPTION_ATTR, selectSetClassName } from '@/lib/select';
+import {
+    SELECT_DEFAULT_ATTR,
+    SELECT_OPTION_ATTR,
+    selectSetClassName,
+    selectStore,
+} from '@/lib/select';
 import { type ClassValue, tcls } from '@/lib/tailwind';
 import { getVisitorSelectURL } from '@/lib/visitor-select';
 
@@ -50,8 +61,9 @@ export function LinkPicker(props: {
 }
 
 /**
- * A picker selecting a slug, so every tab and picker offering it follows. With a `selectKey`, the
- * choice is also saved as the visitor's `selectKey` claim and the page reloads to adapt to it.
+ * A picker selecting a slug, so every tab, filter and picker offering it follows. With a
+ * `selectKey`, the choice is also saved as the visitor's `selectKey` claim: choosing in the picker
+ * reloads the page to adapt to it, and a change made elsewhere is saved in the background.
  */
 export function SelectPicker(props: {
     label: string | undefined;
@@ -61,25 +73,49 @@ export function SelectPicker(props: {
 }) {
     const { label, selectKey, options, className } = props;
     const language = useLanguage();
-    const { activate } = useSelect();
+    const { activate, deactivate } = useSelect();
     const slugs = options.map((option) => option.slug);
-    const placeholder = tString(language, 'picker_placeholder');
-    // Without a key, nothing chosen shows the first option, as a tab group shows its first tab.
-    const resolved = useResolvedSlug(slugs, selectKey ? null : (slugs[0] ?? null));
+    const slugsKey = slugs.join(',');
+    const resolved = useResolvedSlug(slugs);
     const claimed = useVisitorChoice(selectKey);
-    const claimedOption = claimed ? options.find((option) => option.slug === claimed) : undefined;
+    // The slug the visitor's saved choice holds, so only a real change is saved.
+    const saved = React.useRef<string | null>(null);
 
-    // The claim is what the content adapted to, so tabs and other pickers start from it.
     React.useEffect(() => {
-        if (claimedOption) {
-            activate(claimedOption.slug);
+        if (!selectKey || claimed === undefined) {
+            return;
         }
-    }, [claimedOption, activate]);
+        const candidates = slugsKey.split(',');
+        const claimedSlug = claimed && candidates.includes(claimed) ? claimed : null;
+        saved.current = claimedSlug;
+        // The claim is what the content adapted to, so tabs and other pickers start from it.
+        if (claimedSlug) {
+            activate(claimedSlug);
+        }
+        // A choice changed elsewhere, such as a cleared filter, is saved too, so it lasts.
+        return selectStore.subscribe(() => {
+            const live = selectStore.resolveActiveSlug(candidates);
+            if (live !== saved.current) {
+                saved.current = live;
+                saveVisitorChoice(selectKey, live ?? '');
+            }
+        });
+    }, [selectKey, claimed, slugsKey, activate]);
 
-    const choose = (slug: string) => {
-        activate(slug);
+    const choose = (slug: string | null) => {
+        // Reloading saves it, so the store change below mustn't save it again.
+        saved.current = slug;
+        if (slug) {
+            activate(slug);
+        } else {
+            for (const candidate of slugs) {
+                deactivate(candidate);
+            }
+        }
         if (selectKey && slug !== claimed) {
-            window.location.assign(getVisitorSelectURL(window.location.href, selectKey, slug));
+            window.location.assign(
+                getVisitorSelectURL(window.location.href, selectKey, slug ?? '')
+            );
         }
     };
 
@@ -88,47 +124,36 @@ export function SelectPicker(props: {
             label={label}
             className={className}
             current={
-                claimed === undefined ? (
-                    // Until claims load, or on a site without adaptive content, the store's choice
-                    // shows through the CSS so the label is right before hydration.
-                    <span className={selectSetClassName(slugs)}>
-                        {selectKey ? (
-                            <span {...{ [SELECT_OPTION_ATTR]: '', [SELECT_DEFAULT_ATTR]: '' }}>
-                                {placeholder}
-                            </span>
-                        ) : null}
-                        {options.map((option, index) => (
-                            <span
-                                key={option.slug}
-                                {...{
-                                    [SELECT_OPTION_ATTR]: option.slug,
-                                    ...(!selectKey && index === 0
-                                        ? { [SELECT_DEFAULT_ATTR]: '' }
-                                        : {}),
-                                }}
-                            >
-                                {option.label}
-                            </span>
-                        ))}
+                // The store's choice shows through the CSS, so the label is right before hydration.
+                <span className={selectSetClassName(slugs)}>
+                    <span {...{ [SELECT_OPTION_ATTR]: '', [SELECT_DEFAULT_ATTR]: '' }}>
+                        {tString(language, 'picker_placeholder')}
                     </span>
-                ) : (
-                    (claimedOption?.label ?? placeholder)
-                )
+                    {options.map((option) => (
+                        <span key={option.slug} {...{ [SELECT_OPTION_ATTR]: option.slug }}>
+                            {option.label}
+                        </span>
+                    ))}
+                </span>
             }
         >
-            {options.map((option) => {
-                const active =
-                    claimed === undefined ? option.slug === resolved : option === claimedOption;
-                return (
-                    <DropdownMenuItem
-                        key={option.slug}
-                        active={active}
-                        onClick={() => choose(option.slug)}
-                    >
-                        {option.label}
+            {options.map((option) => (
+                <DropdownMenuItem
+                    key={option.slug}
+                    active={option.slug === resolved}
+                    onClick={() => choose(option.slug)}
+                >
+                    {option.label}
+                </DropdownMenuItem>
+            ))}
+            {resolved ? (
+                <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => choose(null)}>
+                        {tString(language, 'table_clear_selection')}
                     </DropdownMenuItem>
-                );
-            })}
+                </>
+            ) : null}
         </PickerFrame>
     );
 }
@@ -185,4 +210,16 @@ function useVisitorChoice(selectKey: string | undefined): string | null | undefi
     }, [selectKey, loadClaims]);
 
     return choice;
+}
+
+/**
+ * Save the visitor's choice for `key` without leaving the page: the middleware saves the param in
+ * the visitor's cookie as it redirects, and the redirect itself isn't followed. An empty slug clears
+ * the choice.
+ */
+function saveVisitorChoice(key: string, slug: string) {
+    fetch(getVisitorSelectURL(window.location.href, key, slug), {
+        redirect: 'manual',
+        cache: 'no-store',
+    }).catch(() => {});
 }
