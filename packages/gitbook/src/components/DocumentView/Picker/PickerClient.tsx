@@ -102,13 +102,21 @@ export function SelectPicker(props: {
     }, [selectKey, claimed, slugsKey]);
 
     const choose = (slug: string | null) => {
-        // Reloading saves it, so the store change below mustn't save it again.
+        // Saved below, so the store change mustn't save it again.
+        const previous = saved.current;
         saved.current = slug;
         selectStore.selectInGroup(slugs, slug);
-        if (selectKey && slug !== claimed) {
+        if (!selectKey) {
+            return;
+        }
+        if (slug !== claimed) {
+            // Reloading saves it and adapts the content.
             window.location.assign(
                 getVisitorSelectURL(window.location.href, selectKey, slug ?? '')
             );
+        } else if (slug !== previous) {
+            // Back to what the content adapted to, after a change elsewhere saved another choice.
+            saveVisitorChoice(selectKey, slug ?? '');
         }
     };
 
