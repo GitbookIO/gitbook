@@ -316,6 +316,8 @@ export function getVisitorToken({
     }
 }
 
+const RESERVED_CLAIM_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 /**
  * Get the visitor unsigned/public claims for the request. They can either be in `visitor.` query
  * parameters or stored in special `gitbook-visitor-public-*` cookies.
@@ -340,9 +342,14 @@ export function getVisitorUnsignedClaims(args: {
     for (const cookie of cookies) {
         if (cookie.name.startsWith(VISITOR_UNSIGNED_CLAIMS_PREFIX)) {
             try {
-                const parsed = JSON.parse(cookie.value);
-                if (typeof parsed === 'object' && parsed !== null) {
-                    Object.assign(claims, parsed);
+                const parsed: unknown = JSON.parse(cookie.value);
+                if (isClaimPrimitiveObject(parsed)) {
+                    for (const [key, value] of Object.entries(parsed)) {
+                        if (isReservedClaimKey(key)) {
+                            continue;
+                        }
+                        claims[key] = sanitizeClaimValue(value);
+                    }
                 }
             } catch {
                 console.warn(`Invalid JSON in unsigned claim cookie "${cookie.name}"`);
@@ -372,6 +379,10 @@ function setVisitorClaimByPath(
     value: ClaimPrimitive
 ): void {
     const keys = keyPath.split('.');
+    if (keys.some(isReservedClaimKey)) {
+        return;
+    }
+
     let current = claims;
 
     for (let index = 0; index < keys.length; index++) {
@@ -380,7 +391,7 @@ function setVisitorClaimByPath(
         if (index === keys.length - 1) {
             current[key] = value;
         } else {
-            if (!(key in current) || !isClaimPrimitiveObject(current[key])) {
+            if (!Object.hasOwn(current, key) || !isClaimPrimitiveObject(current[key])) {
                 current[key] = {};
             }
 
@@ -389,8 +400,31 @@ function setVisitorClaimByPath(
     }
 }
 
+function isReservedClaimKey(key: string): boolean {
+    return RESERVED_CLAIM_KEYS.has(key);
+}
+
 function isClaimPrimitiveObject(value: unknown): value is Record<string, ClaimPrimitive> {
-    return typeof value === 'object' && value !== null;
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function sanitizeClaimValue(value: unknown): ClaimPrimitive {
+    if (Array.isArray(value)) {
+        return value.map((item) => sanitizeClaimValue(item));
+    }
+
+    if (isClaimPrimitiveObject(value)) {
+        const sanitized: Record<string, ClaimPrimitive> = {};
+        for (const [key, entry] of Object.entries(value)) {
+            if (isReservedClaimKey(key)) {
+                continue;
+            }
+            sanitized[key] = sanitizeClaimValue(entry);
+        }
+        return sanitized;
+    }
+
+    return value as ClaimPrimitive;
 }
 
 /**
@@ -419,9 +453,9 @@ function parseVisitorQueryParamValue(value: string): ClaimPrimitive {
     }
 
     try {
-        const parsed = JSON.parse(value);
+        const parsed: unknown = JSON.parse(value);
         if (typeof parsed === 'object' && parsed !== null) {
-            return parsed;
+            return sanitizeClaimValue(parsed);
         }
     } catch {}
 

@@ -1,9 +1,9 @@
 import { headers } from 'next/headers';
-import rison from 'rison';
 
 import type { SiteCustomizationSettings } from '@gitbook/api';
 
 import { MiddlewareHeaders } from '@/lib/middleware';
+import { decodeRisonObject } from '@/lib/rison';
 
 /**
  * Selects the customization settings from the x-gitbook-customization header if present,
@@ -19,7 +19,7 @@ export async function getDynamicCustomizationSettings(
         try {
             // We need to decode it first as it is URL encoded, then decode the Rison object
             const unencoded = decodeURIComponent(extend);
-            const parsedSettings = rison.decode_object<SiteCustomizationSettings>(unencoded);
+            const parsedSettings = decodeRisonObject<SiteCustomizationSettings>(unencoded);
 
             return parsedSettings;
         } catch (_error) {}
@@ -33,7 +33,7 @@ export async function getDynamicCustomizationSettings(
  */
 export function validateSerializedCustomization(raw: string): boolean {
     try {
-        rison.decode_object(raw);
+        decodeRisonObject(raw);
         return true;
     } catch {
         return false;

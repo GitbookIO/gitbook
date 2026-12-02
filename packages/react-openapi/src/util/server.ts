@@ -1,5 +1,7 @@
 import type { OpenAPIV3 } from '@gitbook/openapi-parser';
 
+import { createStateKey } from '../utils';
+
 /**
  * Get the default URL for the server.
  */
@@ -11,6 +13,16 @@ export function getDefaultServerURL(servers: OpenAPIV3.ServerObject[]): string {
     }
 
     return interpolateServerURL(server);
+}
+
+/**
+ * Build the store key for the selected server, scoped to the spec's server list.
+ */
+export function getServersStateKey(servers: OpenAPIV3.ServerObject[]): string {
+    const keys = servers
+        .filter((server): server is OpenAPIV3.ServerObject & { url: string } => Boolean(server.url))
+        .map((server) => interpolateServerURL(server));
+    return createStateKey('servers', keys.join(' '));
 }
 
 /**
