@@ -119,6 +119,10 @@ const languageDefinitions = {
         metadata: { locale: 'fi', language: 'Suomi', flag: '🇫🇮' },
         load: () => import('./fi').then((module) => module.fi),
     },
+    is: {
+        metadata: { locale: 'is', language: 'Íslenska', flag: '🇮🇸' },
+        load: () => import('./is').then((module) => module.is),
+    },
     el: {
         metadata: { locale: 'el', language: 'Ελληνικά', flag: '🇬🇷' },
         load: () => import('./el').then((module) => module.el),

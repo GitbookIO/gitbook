@@ -5,9 +5,21 @@ import { checkIsValidLocale } from '@gitbook/react-openapi';
 
 import { es } from './es';
 import { fr } from './fr';
-import { isAvailableLanguage, languages, loadLanguage } from './index';
+import { isAvailableLanguage, languageLocales, languages, loadLanguage } from './index';
 
 describe('API translation language parity', () => {
+    it('loads a valid translation bundle for every registered language', async () => {
+        for (const locale of languageLocales) {
+            expect(isAvailableLanguage(locale)).toBe(true);
+
+            const language = await loadLanguage(locale);
+            expect(language).not.toBeNull();
+            expect(language.locale).toBe(locale);
+            expect(language.language).toBe(languages[locale].language);
+            expect(language.flag).toBe(languages[locale].flag);
+        }
+    });
+
     it('loads a valid translation bundle for every API translation language', async () => {
         for (const locale of TRANSLATION_LANGUAGE_ENUM) {
             expect(isAvailableLanguage(locale)).toBe(true);
