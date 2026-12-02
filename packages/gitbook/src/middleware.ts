@@ -124,7 +124,13 @@ export async function middleware(request: NextRequest) {
 
         const siteResponse = await serveSiteRoutes(requestURL, request, siteURL);
         return (
-            siteResponse ?? (await serveSpacePDFRoutes(requestURL, request)) ?? NextResponse.next()
+            siteResponse ??
+            (await serveSpacePDFRoutes(requestURL, request)) ??
+            NextResponse.next({
+                request: {
+                    headers: createSanitizedRequestHeaders(request.headers),
+                },
+            })
         );
     } catch (error) {
         return serveErrorResponse(error as Error);
@@ -600,7 +606,7 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
                     : undefined,
         };
 
-        const requestHeaders = new Headers(request.headers);
+        const requestHeaders = createSanitizedRequestHeaders(request.headers);
         requestHeaders.set(MiddlewareHeaders.RouteType, routeType);
         requestHeaders.set(MiddlewareHeaders.URLMode, mode);
         requestHeaders.set(
@@ -620,33 +626,39 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         // Preview/test deployments opt in via GITBOOK_ALLOW_CUSTOMIZATION_OVERRIDE to drive it in e2e.
         const allowCustomizationOverride =
             siteURLData.preview || process.env.GITBOOK_ALLOW_CUSTOMIZATION_OVERRIDE === 'true';
-        const customizationCookie = request.cookies.get(MiddlewareHeaders.Customization);
-        const customization =
-            siteRequestURL.searchParams.get('customization') ??
-            (customizationCookie
-                ? parsePreviewCustomizationCookie(customizationCookie.value, siteURLData.siteSpace)
-                : undefined);
-        if (
-            allowCustomizationOverride &&
-            customization &&
-            validateSerializedCustomization(customization)
-        ) {
-            routeType = 'dynamic';
-            // We need to encode the customization headers, otherwise it will fail for some customization values containing non ASCII chars on vercel.
-            requestHeaders.set(MiddlewareHeaders.Customization, encodeURIComponent(customization));
-            if (siteURLData.preview) {
-                cookies.push(
-                    getPreviewCookieResponse({
-                        name: MiddlewareHeaders.Customization,
-                        value: serializePreviewCustomizationCookie({
-                            customization,
-                            siteSpace: siteURLData.siteSpace,
-                        }),
-                        mode,
-                        siteRequestURL,
-                        siteURLData,
-                    })
+        if (allowCustomizationOverride) {
+            const customizationCookie = request.cookies.get(MiddlewareHeaders.Customization);
+            const customizationParam = siteRequestURL.searchParams.get('customization');
+            let customization: string | undefined;
+            if (customizationParam !== null) {
+                customization = customizationParam;
+            } else if (customizationCookie) {
+                customization = parsePreviewCustomizationCookie(
+                    customizationCookie.value,
+                    siteURLData.siteSpace
                 );
+            }
+            if (customization && validateSerializedCustomization(customization)) {
+                routeType = 'dynamic';
+                // We need to encode the customization headers, otherwise it will fail for some customization values containing non ASCII chars on vercel.
+                requestHeaders.set(
+                    MiddlewareHeaders.Customization,
+                    encodeURIComponent(customization)
+                );
+                if (siteURLData.preview) {
+                    cookies.push(
+                        getPreviewCookieResponse({
+                            name: MiddlewareHeaders.Customization,
+                            value: serializePreviewCustomizationCookie({
+                                customization,
+                                siteSpace: siteURLData.siteSpace,
+                            }),
+                            mode,
+                            siteRequestURL,
+                            siteURLData,
+                        })
+                    );
+                }
             }
         }
         const theme =
@@ -859,10 +871,12 @@ async function serveSpacePDFRoutes(requestURL: URL, request: NextRequest) {
             if (!apiToken) {
                 throw new DataFetcherError('Missing API token', 400);
             }
+            const requestHeaders = createSanitizedRequestHeaders(request.headers);
+            requestHeaders.set(MiddlewareHeaders.APIToken, apiToken);
             // Handle the rest with the router default logic
             return NextResponse.next({
-                headers: {
-                    [MiddlewareHeaders.APIToken]: apiToken,
+                request: {
+                    headers: requestHeaders,
                 },
             });
         },
@@ -1279,6 +1293,17 @@ function encodeUpdatesPagePath(path: string | undefined, request: Request): stri
 
 function encodePagePath(path: string | undefined): string {
     return encodeURIComponent(path || '/');
+}
+
+/**
+ * Clone incoming request headers without any internal middleware-owned headers.
+ */
+function createSanitizedRequestHeaders(headers: Headers): Headers {
+    const sanitized = new Headers(headers);
+    for (const header of Object.values(MiddlewareHeaders)) {
+        sanitized.delete(header);
+    }
+    return sanitized;
 }
 
 /**
