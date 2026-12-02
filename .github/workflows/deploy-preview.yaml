@@ -145,7 +145,8 @@ jobs:
         runs-on: ubuntu-latest
         name: Visual Testing v2
         needs: deploy-v2-vercel
-        if: ${{ !cancelled() && needs.deploy-v2-vercel.result == 'success' }}
+        # Skip on forks so PR head test code never receives the project-wide bypass secret.
+        if: ${{ !cancelled() && needs.deploy-v2-vercel.result == 'success' && !(github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.fork) }}
         timeout-minutes: 15
         steps:
             - name: Checkout
@@ -165,6 +166,7 @@ jobs:
                   SITE_BASE_URL: ${{ needs.deploy-v2-vercel.outputs.deployment-url }}/url/
                   ARGOS_TOKEN: ${{ secrets.ARGOS_TOKEN }}
                   ARGOS_BUILD_NAME: v2-vercel
+                  VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     visual-testing-v2-cloudflare:
         runs-on: ubuntu-latest
         name: Visual Testing v2 (Cloudflare)
@@ -193,7 +195,7 @@ jobs:
         runs-on: ubuntu-latest
         name: Visual Testing Customers v2
         needs: deploy-v2-vercel
-        if: ${{ !cancelled() && needs.deploy-v2-vercel.result == 'success' }}
+        if: ${{ !cancelled() && needs.deploy-v2-vercel.result == 'success' && !(github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.fork) }}
         timeout-minutes: 30
         steps:
             - name: Checkout
@@ -213,6 +215,7 @@ jobs:
                   SITE_BASE_URL: ${{ needs.deploy-v2-vercel.outputs.deployment-url }}/url/
                   ARGOS_TOKEN: ${{ secrets.ARGOS_TOKEN }}
                   ARGOS_BUILD_NAME: customers-v2-vercel
+                  VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
 
             # Style recalc depends on the client bundle, not the host, so this runs here only and
             # not in the Cloudflare job. Kept out of `e2e-customers`, which is a visual suite.
@@ -223,6 +226,7 @@ jobs:
               env:
                   BASE_URL: ${{ needs.deploy-v2-vercel.outputs.deployment-url }}
                   SITE_BASE_URL: ${{ needs.deploy-v2-vercel.outputs.deployment-url }}/url/
+                  VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
 
             # Runs on failure too: a blown style budget is exactly when the numbers are worth seeing.
             - name: Build style invalidation report
@@ -289,7 +293,7 @@ jobs:
         runs-on: ubuntu-latest
         name: Browserless Testing v2 (Vercel)
         needs: deploy-v2-vercel
-        if: ${{ !cancelled() && needs.deploy-v2-vercel.result == 'success' }}
+        if: ${{ !cancelled() && needs.deploy-v2-vercel.result == 'success' && !(github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.fork) }}
         steps:
             - name: Checkout
               uses: actions/checkout@v4
@@ -306,6 +310,7 @@ jobs:
               env:
                   BASE_URL: ${{needs.deploy-v2-vercel.outputs.deployment-url}}
                   SITE_BASE_URL: ${{ needs.deploy-v2-vercel.outputs.deployment-url }}/url/
+                  VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     # browserless-testing-v2-cloudflare:
     #     runs-on: ubuntu-latest
     #     name: Browserless Testing v2 (Cloudflare)
