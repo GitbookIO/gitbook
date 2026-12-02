@@ -2733,7 +2733,7 @@ const testCases: TestsCase[] = [
                     await page.waitForURL(
                         (url) =>
                             url.toString() ===
-                            'https://gitbook-open-e2e-sites.gitbook.io/sections/sections-4/basics/editor'
+                            'https://gitbook-open-e2e-sites.gitbook.io/sections/sections-1/basics/editor'
                     );
                     await expect(
                         page.getByRole('heading', { level: 1, name: 'Editor' })
