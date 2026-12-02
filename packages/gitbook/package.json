@@ -137,7 +137,7 @@
         "e2e-customers": "playwright test e2e/customers.spec.ts --project=chromium",
         "e2e-style-perf": "playwright test e2e/style-perf.spec.ts --project=chromium --reporter=list",
         "unit": "bun run generate:assets && bun test {src,packages,openNext} --preload ./tests/preload-bun.ts",
-        "e2e-browserless": "bun test ./tests/",
+        "e2e-browserless": "bun test ./tests/ --preload ./tests/preload-browserless.ts",
         "typecheck": "tsc --noEmit"
     },
     "browserslist": [

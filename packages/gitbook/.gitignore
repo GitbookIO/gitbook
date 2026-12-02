@@ -28,6 +28,7 @@ screenshots/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+/playwright/.auth/
 
 # Generated public files
 /public/~gitbook/static/*
