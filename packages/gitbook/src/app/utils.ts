@@ -1,13 +1,13 @@
 import { jwtDecode } from 'jwt-decode';
 import { forbidden, notFound } from 'next/navigation';
 import { cache } from 'react';
-import rison from 'rison';
 
 import type { SiteAPIToken } from '@gitbook/api';
 
 import { getVisitorAuthClaims, getVisitorAuthClaimsFromToken } from '@/lib/adaptive';
 import { type SiteURLData, fetchSiteContextByURLLookup, getBaseContext } from '@/lib/context';
 import { getDynamicCustomizationSettings } from '@/lib/customization';
+import { decodeRison } from '@/lib/rison';
 
 export type RouteParamMode = 'url-host' | 'url';
 
@@ -143,7 +143,7 @@ function getModeFromParams(mode: string): RouteParamMode {
 export function getSiteURLDataFromParams(params: RouteLayoutParams): SiteURLData {
     try {
         const decoded = decodeURIComponent(params.siteData);
-        return rison.decode(decoded);
+        return decodeRison<SiteURLData>(decoded);
     } catch (error) {
         console.error(
             `Returning 404 after failing to decode site data ${params.siteData}: ${error}`
