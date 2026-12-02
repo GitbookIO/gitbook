@@ -336,3 +336,38 @@ describe('Trailing-slash normalization middleware', () => {
         expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
     });
 });
+
+describe('Prototype safety in middleware', () => {
+    it('does not crash when a page pathname matches an Object.prototype key', async () => {
+        const url = new URL('https://docs.example.com/toString');
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({
+                site: 'site',
+                siteSpace: 'variant',
+                space: 'space',
+                organization: 'org',
+                apiToken: 'content-token',
+                pathname: 'toString',
+                basePath: '',
+                siteBasePath: '',
+                canonicalUrl: url.toString(),
+                complete: true,
+            })
+        );
+
+        const request = new NextRequest(url, { headers: { 'x-forwarded-host': url.host } });
+        const cookiesSpy = spyOn(nextHeaders, 'cookies').mockResolvedValue(
+            RequestCookiesAdapter.seal(request.cookies)
+        );
+        let response;
+        try {
+            response = await middleware(request);
+        } finally {
+            cookiesSpy.mockRestore();
+        }
+
+        const rewrite = response.headers.get('x-middleware-rewrite');
+        expect(rewrite).not.toBeNull();
+        expect(new URL(rewrite!).pathname).toEndWith('/toString');
+    });
+});

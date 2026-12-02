@@ -567,6 +567,55 @@ describe('getVisitorUnsignedClaims', () => {
             },
         });
     });
+
+    it('should ignore query params with reserved prototype keys without mutating Object.prototype', () => {
+        try {
+            const url = new URL(
+                'https://example.com/?visitor.__proto__.polluted=1&visitor.constructor.prototype.polluted=1&visitor.a.__proto__.polluted=1&visitor.a.prototype.polluted=1&visitor.user.plan=pro'
+            );
+
+            const claims = getVisitorUnsignedClaims({ cookies: [], url });
+
+            expect(Object.hasOwn(Object.prototype, 'polluted')).toBe(false);
+            expect(Object.getPrototypeOf(claims.all)).toBe(Object.prototype);
+            expect(Object.getPrototypeOf(claims.fromVisitorParams)).toBe(Object.prototype);
+            expect(claims.all).toStrictEqual({ user: { plan: 'pro' } });
+            expect(claims.fromVisitorParams).toStrictEqual({ user: { plan: 'pro' } });
+        } finally {
+            delete (Object.prototype as Record<string, unknown>).polluted;
+        }
+    });
+
+    it('should strip reserved keys from public cookie JSON and query JSON values', () => {
+        try {
+            const cookies = [
+                {
+                    name: 'gitbook-visitor-public',
+                    value: '{"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}},"role":"admin","nested":{"prototype":{"x":1},"items":[{"__proto__":{"polluted":true},"id":1}]}}',
+                },
+            ];
+            const url = new URL(
+                `https://example.com/?visitor.profile=${encodeURIComponent('{"__proto__":{"polluted":true},"constructor":{"x":1},"tier":"pro"}')}`
+            );
+
+            const claims = getVisitorUnsignedClaims({ cookies, url });
+
+            expect(Object.hasOwn(Object.prototype, 'polluted')).toBe(false);
+            expect(Object.getPrototypeOf(claims.all)).toBe(Object.prototype);
+            expect(Object.getPrototypeOf(claims.all.profile)).toBe(Object.prototype);
+            expect('polluted' in claims.all).toBe(false);
+            expect(claims.all).toStrictEqual({
+                role: 'admin',
+                nested: { items: [{ id: 1 }] },
+                profile: { tier: 'pro' },
+            });
+            expect(claims.fromVisitorParams).toStrictEqual({
+                profile: { tier: 'pro' },
+            });
+        } finally {
+            delete (Object.prototype as Record<string, unknown>).polluted;
+        }
+    });
 });
 
 describe('normalizeVisitorURL', () => {

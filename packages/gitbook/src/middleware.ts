@@ -10,6 +10,7 @@ import {
     ContentType,
     CustomizationDefaultThemeMode,
     CustomizationThemeMode,
+    type PublishedContentRedirect,
     SiteInsightsDisplayContext,
     type SiteInsightsEventLocation,
     SiteInsightsLLMSVariant,
@@ -420,7 +421,7 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         //
         // Handle redirects
         //
-        if ('redirect' in siteURLData) {
+        if (isPublishedContentRedirect(siteURLData)) {
             /**
              * When it is an unauthenticated request to an OAuth protected resources (like MCP) in an authenticated sites
              * we handle it through an OAuth Protected Resource flow (RFC 9728).
@@ -1155,7 +1156,9 @@ function encodePathInSiteContent(
         };
     }
 
-    pathname = PATH_ALIASES[pathname] || pathname;
+    if (Object.hasOwn(PATH_ALIASES, pathname)) {
+        pathname = PATH_ALIASES[pathname]!;
+    }
     switch (pathname) {
         case '~gitbook/embed':
         case '~gitbook/embed/assistant':
@@ -1377,19 +1380,25 @@ function acceptsMarkdown(request: Request): boolean {
     return htmlIndex === -1 || markdownIndex < htmlIndex;
 }
 
+function isPublishedContentRedirect(
+    data: PublishedSiteContent | PublishedContentRedirect
+): data is PublishedContentRedirect {
+    return Object.hasOwn(data, 'redirect');
+}
+
 /**
  * The revision, change request or site revision a URL previews: at most one of them.
  */
 function getPreviewedContent(
     content: PublishedSiteContent
 ): Pick<SiteURLData, 'revision' | 'changeRequest' | 'siteRevision'> {
-    if ('revision' in content) {
+    if (Object.hasOwn(content, 'revision') && 'revision' in content) {
         return { revision: content.revision };
     }
-    if ('changeRequest' in content) {
+    if (Object.hasOwn(content, 'changeRequest') && 'changeRequest' in content) {
         return { changeRequest: content.changeRequest };
     }
-    if ('siteRevision' in content) {
+    if (Object.hasOwn(content, 'siteRevision') && 'siteRevision' in content) {
         return { siteRevision: content.siteRevision };
     }
     return {};
