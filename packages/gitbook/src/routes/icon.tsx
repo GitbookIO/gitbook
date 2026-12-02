@@ -169,7 +169,7 @@ function getOptions(inputUrl: string): {
     const themeParam = url.searchParams.get('theme') ?? 'light';
     const borderParam = url.searchParams.get('border') !== 'false';
 
-    if (!SIZES[sizeParam] || !['light', 'dark'].includes(themeParam)) {
+    if (!Object.hasOwn(SIZES, sizeParam) || !['light', 'dark'].includes(themeParam)) {
         notFound();
     }
 
