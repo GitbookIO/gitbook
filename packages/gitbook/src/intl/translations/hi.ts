@@ -218,4 +218,5 @@ export const hi: TranslationLanguage = {
     country_picker_search: 'देश खोजें',
     country_picker_no_results: 'कोई देश नहीं मिला',
     country_picker_other: 'अन्य',
+    picker_placeholder: 'चुनें…',
 };

@@ -62,7 +62,13 @@ export function InlineButton(props: InlineProps<api.DocumentInlineButton>) {
         // to the plain disabled button below.
         const selectAction = context.mode !== 'print' ? getSelectAction(inline.data) : null;
         if (selectAction) {
-            return <SelectActionButton value={selectAction.value} buttonProps={buttonProps} />;
+            return (
+                <SelectActionButton
+                    value={selectAction.value}
+                    selectKey={selectAction.key}
+                    buttonProps={buttonProps}
+                />
+            );
         }
 
         // In print/PDF mode, skip interactive action buttons (AI/search providers are not mounted).

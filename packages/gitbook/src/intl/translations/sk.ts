@@ -220,4 +220,5 @@ export const sk: TranslationLanguage = {
     country_picker_search: 'Hľadať krajinu',
     country_picker_no_results: 'Nenašla sa žiadna krajina',
     country_picker_other: 'Ostatné',
+    picker_placeholder: 'Vyberte…',
 };

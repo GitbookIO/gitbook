@@ -12,7 +12,19 @@ describe('getSelectAction', () => {
         expect(getSelectAction(data({ action: { action: 'select', slug: 'Python' } }))).toEqual({
             action: 'select',
             value: 'Python',
+            key: undefined,
         });
+    });
+
+    it('returns the visitor choice key, ignoring an invalid one', () => {
+        expect(
+            getSelectAction(data({ action: { action: 'select', slug: 'saas', key: 'edition' } }))
+                ?.key
+        ).toBe('edition');
+        expect(
+            getSelectAction(data({ action: { action: 'select', slug: 'saas', key: '__proto__' } }))
+                ?.key
+        ).toBeUndefined();
     });
 
     it('returns null for ask/search actions', () => {

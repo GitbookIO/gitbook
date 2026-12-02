@@ -220,4 +220,5 @@ export const no: TranslationLanguage = {
     country_picker_search: 'Søk etter land',
     country_picker_no_results: 'Fant ingen land',
     country_picker_other: 'Andre',
+    picker_placeholder: 'Velg…',
 };

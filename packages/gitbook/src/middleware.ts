@@ -84,6 +84,8 @@ import {
     getVisitorCountryData,
     getVisitorCountryResponseCookie,
     getVisitorData,
+    getVisitorSelectData,
+    getVisitorSelectResponseCookie,
     getVisitorType,
     isRevalidationRequest,
     normalizeVisitorURL,
@@ -366,10 +368,16 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
     //
     // Detect and extract the visitor authentication token from the request
     //
+    const visitorSelect = getVisitorSelectData({
+        cookies: request.cookies.getAll(),
+        headers: request.headers,
+        url: siteRequestURL,
+    });
     const { visitorToken, unsignedClaims, visitorParamsCookie } = getVisitorData({
         cookies: request.cookies.getAll(),
         headers: request.headers,
         url: siteRequestURL,
+        selectChoices: visitorSelect.choices,
     });
 
     //
@@ -498,6 +506,16 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
                     // Proxied requests can't read back a cookie scoped to the resolved base path.
                     siteBasePath: getVisitorAuthBasePath(siteRequestURL, siteURLData),
                     country: visitorCountry.choiceFromParam.country,
+                    headers: request.headers,
+                })
+            );
+        }
+
+        if (visitorSelect.choicesToSave) {
+            cookies.push(
+                getVisitorSelectResponseCookie({
+                    siteBasePath: getVisitorAuthBasePath(siteRequestURL, siteURLData),
+                    choices: visitorSelect.choicesToSave,
                     headers: request.headers,
                 })
             );

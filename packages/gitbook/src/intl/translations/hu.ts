@@ -221,4 +221,5 @@ export const hu: TranslationLanguage = {
     country_picker_search: 'Ország keresése',
     country_picker_no_results: 'Nincs találat',
     country_picker_other: 'Egyéb',
+    picker_placeholder: 'Válasszon…',
 };

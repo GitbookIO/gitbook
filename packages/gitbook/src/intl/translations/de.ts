@@ -224,4 +224,5 @@ export const de: TranslationLanguage = {
     country_picker_search: 'Land suchen',
     country_picker_no_results: 'Keine Länder gefunden',
     country_picker_other: 'Andere',
+    picker_placeholder: 'Auswählen…',
 };

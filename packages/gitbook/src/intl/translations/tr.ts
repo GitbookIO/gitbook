@@ -218,4 +218,5 @@ export const tr: TranslationLanguage = {
     country_picker_search: 'Ülke ara',
     country_picker_no_results: 'Ülke bulunamadı',
     country_picker_other: 'Diğer',
+    picker_placeholder: 'Seçin…',
 };

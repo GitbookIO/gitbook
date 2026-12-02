@@ -218,4 +218,5 @@ export const ko: TranslationLanguage = {
     country_picker_search: '국가 검색',
     country_picker_no_results: '국가를 찾을 수 없습니다',
     country_picker_other: '기타',
+    picker_placeholder: '선택…',
 };

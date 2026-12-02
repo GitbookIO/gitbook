@@ -13,6 +13,9 @@ import {
     getVisitorCountryCookieName,
     getVisitorCountryData,
     getVisitorCountryResponseCookie,
+    getVisitorSelectCookieName,
+    getVisitorSelectData,
+    getVisitorSelectResponseCookie,
     getVisitorToken,
     getVisitorType,
     getVisitorUnsignedClaims,
@@ -638,6 +641,11 @@ describe('normalizeVisitorURL', () => {
         expect(normalizeVisitorURL(url).toString()).toBe('https://docs.example.com/');
     });
 
+    it('should strip the gitbook.select.* params', () => {
+        const url = new URL('https://docs.example.com/page?gitbook.select.edition=saas&q=a');
+        expect(normalizeVisitorURL(url).toString()).toBe('https://docs.example.com/page?q=a');
+    });
+
     it('should leave other params like q or ask untouched', () => {
         const url1 = new URL('https://docs.example.com/?q=search');
         expect(normalizeVisitorURL(url1).toString()).toBe('https://docs.example.com/?q=search');
@@ -976,5 +984,125 @@ describe('serveVisitorCountryRequest', () => {
 
         expect(response.headers.get('cache-control')).toBe('private, no-store');
         expect(JSON.parse(await response.text())).toEqual({ detected: 'FR', chosen: 'JP' });
+    });
+});
+
+describe('getVisitorSelectData', () => {
+    const headers = () => new Headers();
+    const selectCookie = (choices: unknown, basePath = '/docs/') => ({
+        name: getVisitorSelectCookieName(basePath),
+        value: JSON.stringify(choices),
+    });
+
+    it('reads the saved choices of the most specific base path', () => {
+        expect(
+            getVisitorSelectData({
+                cookies: [
+                    selectCookie({ edition: 'saas' }),
+                    selectCookie({ edition: 'on-prem' }, '/'),
+                ],
+                headers: headers(),
+                url: new URL('https://example.com/docs/page'),
+            })
+        ).toEqual({ choices: { edition: 'saas' }, choicesToSave: undefined });
+    });
+
+    it('saves a choice from the URL beside the saved ones', () => {
+        const { choices, choicesToSave } = getVisitorSelectData({
+            cookies: [selectCookie({ edition: 'saas', os: 'macos' })],
+            headers: headers(),
+            url: new URL('https://example.com/docs/page?gitbook.select.edition=on-prem'),
+        });
+        expect(choices).toEqual({ os: 'macos', edition: 'on-prem' });
+        expect(choicesToSave).toEqual(choices);
+    });
+
+    it('clears a choice with an empty param', () => {
+        expect(
+            getVisitorSelectData({
+                cookies: [selectCookie({ edition: 'saas' })],
+                headers: headers(),
+                url: new URL('https://example.com/docs/page?gitbook.select.edition='),
+            })
+        ).toEqual({ choices: {}, choicesToSave: {} });
+    });
+
+    it('drops malformed keys and slugs, from the cookie and the URL', () => {
+        expect(
+            getVisitorSelectData({
+                cookies: [
+                    {
+                        name: getVisitorSelectCookieName('/docs/'),
+                        value: '{"__proto__":{"admin":true},"os":1,"edition":"saas","a-b":"x"}',
+                    },
+                ],
+                headers: headers(),
+                url: new URL('https://example.com/docs/page?gitbook.select.constructor=x'),
+            })
+        ).toEqual({ choices: { edition: 'saas' }, choicesToSave: undefined });
+    });
+
+    it('keeps the most recent choices under the cap', () => {
+        const saved = Object.fromEntries(
+            Array.from({ length: 20 }, (_, index) => [`key${index}`, 'value'])
+        );
+        const { choices } = getVisitorSelectData({
+            cookies: [selectCookie(saved)],
+            headers: headers(),
+            url: new URL('https://example.com/docs/page?gitbook.select.latest=value'),
+        });
+        expect(Object.keys(choices)).toHaveLength(20);
+        expect(choices.key0).toBeUndefined();
+        expect(choices.latest).toBe('value');
+    });
+
+    it('ignores choices on revalidation requests', () => {
+        expect(
+            getVisitorSelectData({
+                cookies: [selectCookie({ edition: 'saas' })],
+                headers: new Headers({ 'user-agent': 'GitBook-Open-Revalidation-Worker' }),
+                url: new URL('https://example.com/docs/page?gitbook.select.edition=on-prem'),
+            })
+        ).toEqual({ choices: {}, choicesToSave: undefined });
+    });
+
+    it('ranks choices between public cookies and visitor.* params in the claims', () => {
+        const { choices } = getVisitorSelectData({
+            cookies: [selectCookie({ edition: 'saas', os: 'linux' })],
+            headers: headers(),
+            url: new URL('https://example.com/docs/page'),
+        });
+        const claims = getVisitorUnsignedClaims({
+            cookies: [
+                {
+                    name: 'gitbook-visitor-public',
+                    value: JSON.stringify({ edition: 'cloud', plan: 'pro' }),
+                },
+            ],
+            url: new URL('https://example.com/docs/page?visitor.os=windows'),
+            selectChoices: choices,
+        });
+        expect(claims.all).toEqual({ edition: 'saas', plan: 'pro', os: 'windows' });
+    });
+});
+
+describe('getVisitorSelectResponseCookie', () => {
+    it('saves the choices for a year, or clears the cookie without any', () => {
+        const save = getVisitorSelectResponseCookie({
+            siteBasePath: '/docs',
+            choices: { edition: 'saas' },
+            headers: new Headers(),
+        });
+        expect(save.name).toBe(getVisitorSelectCookieName('/docs/'));
+        expect(JSON.parse(save.value)).toEqual({ edition: 'saas' });
+        expect(save.options?.maxAge).toBe(365 * 24 * 60 * 60);
+
+        const clear = getVisitorSelectResponseCookie({
+            siteBasePath: '/docs',
+            choices: {},
+            headers: new Headers(),
+        });
+        expect(clear.value).toBe('');
+        expect(clear.options?.maxAge).toBe(0);
     });
 });

@@ -218,4 +218,5 @@ export const ja: TranslationLanguage = {
     country_picker_search: '国を検索',
     country_picker_no_results: '国が見つかりません',
     country_picker_other: 'その他',
+    picker_placeholder: '選択…',
 };

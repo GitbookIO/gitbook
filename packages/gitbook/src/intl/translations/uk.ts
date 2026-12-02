@@ -218,4 +218,5 @@ export const uk: TranslationLanguage = {
     country_picker_search: 'Пошук країни',
     country_picker_no_results: 'Країн не знайдено',
     country_picker_other: 'Інші',
+    picker_placeholder: 'Виберіть…',
 };
