@@ -13,7 +13,7 @@ import {
     DropdownMenuSeparator,
     ToggleChevron,
 } from '@/components/primitives';
-import { useResolvedSlug, useSelect } from '@/components/Select';
+import { useResolvedSlug } from '@/components/Select';
 import { tString, useLanguage } from '@/intl/client';
 import {
     SELECT_DEFAULT_ATTR,
@@ -73,7 +73,6 @@ export function SelectPicker(props: {
 }) {
     const { label, selectKey, options, className } = props;
     const language = useLanguage();
-    const { activate, deactivate } = useSelect();
     const slugs = options.map((option) => option.slug);
     const slugsKey = slugs.join(',');
     const resolved = useResolvedSlug(slugs);
@@ -90,7 +89,7 @@ export function SelectPicker(props: {
         saved.current = claimedSlug;
         // The claim is what the content adapted to, so tabs and other pickers start from it.
         if (claimedSlug) {
-            activate(claimedSlug);
+            selectStore.selectInGroup(candidates, claimedSlug);
         }
         // A choice changed elsewhere, such as a cleared filter, is saved too, so it lasts.
         return selectStore.subscribe(() => {
@@ -100,18 +99,12 @@ export function SelectPicker(props: {
                 saveVisitorChoice(selectKey, live ?? '');
             }
         });
-    }, [selectKey, claimed, slugsKey, activate]);
+    }, [selectKey, claimed, slugsKey]);
 
     const choose = (slug: string | null) => {
         // Reloading saves it, so the store change below mustn't save it again.
         saved.current = slug;
-        if (slug) {
-            activate(slug);
-        } else {
-            for (const candidate of slugs) {
-                deactivate(candidate);
-            }
-        }
+        selectStore.selectInGroup(slugs, slug);
         if (selectKey && slug !== claimed) {
             window.location.assign(
                 getVisitorSelectURL(window.location.href, selectKey, slug ?? '')

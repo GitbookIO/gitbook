@@ -86,6 +86,17 @@ export function deactivate(slug: string) {
     commit(state.slugs.filter((s) => s !== slug));
 }
 
+/**
+ * Make `slug` the only active slug of `group`, or clear the group with `null`, in one change. A
+ * group's options exclude each other: one left behind would resurface when the chosen one is
+ * cleared.
+ */
+export function selectInGroup(group: string[], slug: string | null) {
+    hydrate();
+    const others = state.slugs.filter((s) => !group.includes(s));
+    commit(slug ? [slug, ...others] : others);
+}
+
 /** Replace the whole list. */
 export function setSlugs(slugs: string[]) {
     commit(slugs);
