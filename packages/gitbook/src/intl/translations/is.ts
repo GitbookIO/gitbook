@@ -223,4 +223,5 @@ export const is: TranslationLanguage = {
     country_picker_search: 'Leita að löndum',
     country_picker_no_results: 'Engin lönd fundust',
     country_picker_other: 'Annað',
+    picker_placeholder: 'Veldu…',
 };
