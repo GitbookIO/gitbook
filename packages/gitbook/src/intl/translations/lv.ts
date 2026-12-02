@@ -221,4 +221,5 @@ export const lv: TranslationLanguage = {
     country_picker_search: 'Meklēt valsti',
     country_picker_no_results: 'Neviena valsts nav atrasta',
     country_picker_other: 'Citas',
+    picker_placeholder: 'Izvēlieties…',
 };

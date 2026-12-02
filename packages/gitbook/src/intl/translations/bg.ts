@@ -225,4 +225,5 @@ export const bg: TranslationLanguage = {
     country_picker_search: 'Търсене на държава',
     country_picker_no_results: 'Няма намерени държави',
     country_picker_other: 'Други',
+    picker_placeholder: 'Изберете…',
 };

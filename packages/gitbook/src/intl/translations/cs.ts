@@ -222,4 +222,5 @@ export const cs: TranslationLanguage = {
     country_picker_search: 'Hledat zemi',
     country_picker_no_results: 'Žádná země nenalezena',
     country_picker_other: 'Ostatní',
+    picker_placeholder: 'Vyberte…',
 };

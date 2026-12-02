@@ -215,4 +215,5 @@ export const zh_tw: TranslationLanguage = {
     country_picker_search: '搜尋國家/地區',
     country_picker_no_results: '找不到國家/地區',
     country_picker_other: '其他',
+    picker_placeholder: '選擇…',
 };
