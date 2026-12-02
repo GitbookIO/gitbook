@@ -134,7 +134,7 @@ function getLongPageMarkdown({
     ].join('\n\n');
 }
 
-function collectHeadings(nodes: ReadonlyArray<DocumentNode>, headings: PageHeading[]) {
+function collectHeadings(nodes: readonly DocumentNode[], headings: PageHeading[]) {
     for (const node of nodes) {
         if (node.object === 'text') {
             continue;
