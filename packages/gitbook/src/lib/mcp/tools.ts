@@ -71,11 +71,12 @@ export function createSiteMcpTools(
     const examplePageURL = siteUrl ? joinPathWithBaseURL(siteUrl, 'getting-started') : undefined;
     const endpointLanguage = normalizeLanguage(context.siteSpace.space.language);
     const siteLanguages = getSiteSpaceLanguages(listAllSiteSpaces(context.structure));
+    const aiEnabled = isAIEnabled(context.customization.ai.mode);
 
     const tools: SiteMcpTool[] = [
         defineTool({
             name: 'searchDocumentation',
-            description: `Search across the documentation to find relevant information, code examples, API references, and guides. Use this tool when you need to answer questions about ${site.title}, find specific documentation, understand how features work, or locate implementation details. The search returns contextual content with titles and direct links to the documentation pages.`,
+            description: `Search across the documentation to find relevant information, code examples, API references, and guides. Use this tool when you need to answer questions about ${site.title}, find specific documentation, understand how features work, or locate implementation details. It is a keyword search: query with the words the documentation would use, such as a feature, setting, option, function or error message, rather than a full question. Each result links to its best-matching section; pass that link to \`getPage\` to read the section.${aiEnabled ? ' To get a direct answer to a question in natural language, use `askQuestion`.' : ''}`,
             inputSchema: {
                 query: z.string(),
                 ...languageArgument(siteLanguages, endpointLanguage),
@@ -265,7 +266,7 @@ export function createSiteMcpTools(
 
     // Only expose the answer tool when the site has AI enabled, since it relies on
     // the same AI search backend that powers the site's "ask a question" experience.
-    if (isAIEnabled(context.customization.ai.mode)) {
+    if (aiEnabled) {
         tools.push(
             defineTool({
                 name: 'askQuestion',
