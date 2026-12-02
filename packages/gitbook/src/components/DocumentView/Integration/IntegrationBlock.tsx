@@ -100,8 +100,7 @@ export async function IntegrationBlock(props: BlockProps<DocumentBlockIntegratio
     }
 
     const canAccessVisitorClaims = initialOutput.canAccessVisitorClaims === true;
-    const canAccessUrlQuery =
-        'canAccessUrlQuery' in initialOutput && initialOutput.canAccessUrlQuery === true;
+    const canAccessUrlQuery = initialOutput.canAccessUrlQuery === true;
 
     // The current page (path/id/title) is non-sensitive, so it is always exposed to webframes.
     const page = getWebframePageContext(context.contentContext);
@@ -135,6 +134,7 @@ export async function IntegrationBlock(props: BlockProps<DocumentBlockIntegratio
             <ContentKitWithClientContext
                 {...contentKitProps}
                 integrationName={block.data.integration}
+                integrationsContentHost={GITBOOK_INTEGRATIONS_CONTENT_HOST}
                 canAccessVisitorClaims={canAccessVisitorClaims}
                 canAccessUrlQuery={canAccessUrlQuery}
                 page={page}

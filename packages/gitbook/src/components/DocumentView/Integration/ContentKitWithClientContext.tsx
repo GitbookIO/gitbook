@@ -14,7 +14,6 @@ import {
 } from './webframe-query';
 import { useAdaptiveVisitorAsync } from '@/components/Adaptive';
 import { NavigationStatusContext } from '@/components/hooks';
-import { GITBOOK_INTEGRATIONS_CONTENT_HOST } from '@/lib/env';
 import { type GitBookLinker, createLinker } from '@/lib/links';
 
 type ContentKitProps<RenderContext> = React.ComponentProps<typeof ContentKit<RenderContext>>;
@@ -34,6 +33,8 @@ export function ContentKitWithClientContext<RenderContext>(
     props: ContentKitProps<RenderContext> & {
         /** Integration name owning this block, used to verify webframe query source paths. */
         integrationName: string;
+        /** Host serving integration webframe content. */
+        integrationsContentHost: string;
         /** Whether visitor claims may be exposed to the webframe (integration scope gated). */
         canAccessVisitorClaims: boolean;
         /** Whether parent page query parameters may be read and updated (integration scope gated). */
@@ -46,6 +47,7 @@ export function ContentKitWithClientContext<RenderContext>(
 ) {
     const {
         integrationName,
+        integrationsContentHost,
         canAccessVisitorClaims,
         canAccessUrlQuery,
         page,
@@ -87,12 +89,12 @@ export function ContentKitWithClientContext<RenderContext>(
             }
 
             return isAllowedWebframeQuerySource(sourceUrl, {
-                contentHost: GITBOOK_INTEGRATIONS_CONTENT_HOST,
+                contentHost: integrationsContentHost,
                 integrationName,
                 allowInsecureHttp: process.env.NODE_ENV !== 'production',
             });
         },
-        [canAccessUrlQuery, integrationName]
+        [canAccessUrlQuery, integrationName, integrationsContentHost]
     );
 
     // Rebuild the (tested) linker on the client so navigation resolves paths exactly like the rest
