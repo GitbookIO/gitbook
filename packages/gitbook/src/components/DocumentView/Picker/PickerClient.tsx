@@ -141,7 +141,7 @@ function PickerFrame(props: {
 }) {
     const { label, current, className, children } = props;
     return (
-        <div className={tcls('flex flex-wrap items-center gap-2', className)}>
+        <div className={tcls('flex flex-col items-start gap-1', className)}>
             {label ? <span className="font-semibold text-tint-strong">{label}</span> : null}
             <DropdownMenu
                 button={
