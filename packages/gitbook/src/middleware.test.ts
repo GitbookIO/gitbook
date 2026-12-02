@@ -7,6 +7,7 @@ import * as nextHeaders from 'next/headers';
 import { NextRequest } from 'next/server';
 
 import { middleware } from './middleware';
+import { getSiteURLDataFromParams } from '@/app/utils';
 import { getVisitorAuthBasePath } from '@/lib/data/visitor';
 import { GITBOOK_API_URL } from '@/lib/env';
 import { MiddlewareHeaders } from '@/lib/middleware';
@@ -537,6 +538,64 @@ describe('Middleware header sanitization', () => {
         expect(response.headers.get('x-middleware-request-user-agent')).toBe('test-client');
         for (const header of Object.values(MiddlewareHeaders)) {
             expect(response.headers.get(`x-middleware-request-${header}`)).toBeNull();
+        }
+    });
+
+    it('keeps ask visitor headers from breaking out of the Rison siteData route param', async () => {
+        const url = new URL('https://docs.example.com/page.md?ask=hello');
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({
+                site: 'site_1',
+                siteSpace: 'variant_1',
+                space: 'space_1',
+                organization: 'org_1',
+                apiToken: 'content-token',
+                pathname: 'page.md',
+                basePath: '',
+                siteBasePath: '',
+                canonicalUrl: 'https://docs.example.com/page.md',
+                complete: true,
+            })
+        );
+
+        const request = new NextRequest(url, {
+            headers: {
+                'x-forwarded-host': url.host,
+                'user-agent': 'x%27),apiToken:%27forged',
+                'signature-agent': "x%27),preview:!t,%2527',)%25 café",
+            },
+        });
+        const cookiesSpy = spyOn(nextHeaders, 'cookies').mockResolvedValue(
+            RequestCookiesAdapter.seal(request.cookies)
+        );
+        let response;
+        try {
+            response = await middleware(request);
+        } finally {
+            cookiesSpy.mockRestore();
+        }
+
+        const rewrite = response.headers.get('x-middleware-rewrite');
+        expect(rewrite).not.toBeNull();
+        const segments = new URL(rewrite!).pathname.split('/');
+        const rawSiteData = segments[5];
+        expect(rawSiteData).toBeDefined();
+
+        // Next.js may URL-decode dynamic route params before getSiteURLDataFromParams decodes again.
+        for (const siteDataParam of [rawSiteData!, decodeURIComponent(rawSiteData!)]) {
+            const decoded = getSiteURLDataFromParams({
+                mode: segments[3]!,
+                siteURL: segments[4]!,
+                siteData: siteDataParam,
+            });
+            expect(decoded.apiToken).toBe('content-token');
+            expect(decoded.organization).toBe('org_1');
+            expect(decoded.site).toBe('site_1');
+            expect(decoded.preview).toBeUndefined();
+            expect(decoded.askVisitorAgent).toEqual({
+                userAgent: 'x27),apiToken:27forged',
+                signatureAgent: "x27),preview:!t,2527',)25 café",
+            });
         }
     });
 });
