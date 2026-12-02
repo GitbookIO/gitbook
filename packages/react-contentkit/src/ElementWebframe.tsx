@@ -27,11 +27,11 @@ export function ElementWebframe(props: ContentKitClientElementProps<ContentKitWe
 
     const sendMessage = React.useCallback(
         (message: object) => {
-            const target = new URL(element.source.url);
+            const target = parseWebframeUrl(element.source.url);
 
             // For security reasons, only iframe from our integrations domains are allowed
             // to send and receive messages
-            if (!renderer.security.firstPartyDomains.includes(target.host)) {
+            if (!target || !renderer.security.firstPartyDomains.includes(target.host)) {
                 return;
             }
 
@@ -40,11 +40,13 @@ export function ElementWebframe(props: ContentKitClientElementProps<ContentKitWe
                     return;
                 }
 
-                iframeRef.current.contentWindow?.postMessage(
-                    message,
-                    `${target.protocol}//${target.host}`
-                );
+                iframeRef.current.contentWindow?.postMessage(message, target.origin);
             } else {
+                if ('state' in message) {
+                    messagesQueueRef.current = messagesQueueRef.current.filter(
+                        (queued) => !('state' in queued)
+                    );
+                }
                 messagesQueueRef.current.push(message);
             }
         },
@@ -53,22 +55,20 @@ export function ElementWebframe(props: ContentKitClientElementProps<ContentKitWe
 
     // Listen to messages coming from the webframe
     React.useEffect(() => {
+        const target = parseWebframeUrl(element.source.url);
+
         const callback = (event: MessageEvent) => {
-            if (!iframeRef.current) {
+            if (!iframeRef.current || !target) {
                 return;
             }
 
             const message = event.data;
 
-            if (!URL.canParse(event.origin)) {
-                return;
-            }
-
-            const origin = new URL(event.origin);
-
-            // For security reasons, only iframe from our integrations domains are allowed
-            // to send and receive messages
-            if (!renderer.security.firstPartyDomains.includes(origin.host)) {
+            // Require an exact origin match against the webframe source URL on a trusted domain.
+            if (
+                !renderer.security.firstPartyDomains.includes(target.host) ||
+                event.origin !== target.origin
+            ) {
                 return;
             }
 
@@ -98,7 +98,7 @@ export function ElementWebframe(props: ContentKitClientElementProps<ContentKitWe
                 }
             }
 
-            if (message.action) {
+            if (message && typeof message === 'object' && message.action) {
                 switch (message.action.action) {
                     case '@webframe.ready':
                         readyRef.current = true;
@@ -128,20 +128,33 @@ export function ElementWebframe(props: ContentKitClientElementProps<ContentKitWe
                             })(),
                         }));
                         break;
-                    case '@webframe.navigate':
+                    case '@webframe.updateQuery': {
+                        const query = parseWebframeQueryUpdate(message.action.query);
+                        if (query) {
+                            renderer.clientContext?.updateQuery?.(query, element.source.url);
+                        }
+                        break;
+                    }
+                    case '@webframe.navigate': {
                         // Let the host navigate to another page. The destination is addressed by
                         // `path`; the host resolves it within the current site and gates it.
                         if (typeof message.action.path === 'string') {
-                            renderer.clientContext?.navigate?.({
-                                path: message.action.path,
-                                anchor:
-                                    typeof message.action.anchor === 'string'
-                                        ? message.action.anchor
-                                        : undefined,
-                                query: message.action.query,
-                            });
+                            let anchor: string | undefined;
+                            if (typeof message.action.anchor === 'string') {
+                                anchor = message.action.anchor;
+                            }
+                            const query = parseWebframeNavigateQuery(message.action.query);
+                            renderer.clientContext?.navigate?.(
+                                {
+                                    path: message.action.path,
+                                    anchor,
+                                    query,
+                                },
+                                element.source.url
+                            );
                         }
                         break;
+                    }
                     default:
                         // Go through dispatchAction so webframes can trigger the built-in
                         // `@ui.*` actions, like a ContentKit button does.
@@ -159,13 +172,14 @@ export function ElementWebframe(props: ContentKitClientElementProps<ContentKitWe
         return () => {
             window.removeEventListener('message', callback);
         };
-    }, [renderer, sendMessage]);
+    }, [element.source.url, renderer, sendMessage]);
 
     // Send data and client-only context (visitor claims, current page) as state to the webframe.
     React.useEffect(() => {
         const abort = { cancelled: false };
         sendWebframeState({
             elementData: element.data,
+            sourceUrl: element.source.url,
             rendererState: renderer.state,
             clientContext: renderer.clientContext,
             sendMessage,
@@ -175,7 +189,7 @@ export function ElementWebframe(props: ContentKitClientElementProps<ContentKitWe
         return () => {
             abort.cancelled = true;
         };
-    }, [element.data, renderer.state, renderer.clientContext, sendMessage]);
+    }, [element.data, element.source.url, renderer.state, renderer.clientContext, sendMessage]);
 
     const height = size.height ? Math.max(size.height, MIN_HEIGHT) : undefined;
 
@@ -237,13 +251,69 @@ function resolveWebframeState(
 }
 
 /**
+ * Parse a webframe URL safely without throwing on malformed input.
+ */
+function parseWebframeUrl(url: string): URL | null {
+    if (!URL.canParse(url)) {
+        return null;
+    }
+
+    return new URL(url);
+}
+
+/**
+ * Validate a `@webframe.updateQuery` payload, keeping only string or null entries.
+ */
+function parseWebframeQueryUpdate(raw: unknown): Record<string, string | null> | null {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        return null;
+    }
+
+    const result: Record<string, string | null> = {};
+    for (const [key, value] of Object.entries(raw)) {
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+            continue;
+        }
+        if (typeof value === 'string' || value === null) {
+            result[key] = value;
+        }
+    }
+
+    return result;
+}
+
+/**
+ * Validate a `@webframe.navigate` query payload, keeping only string entries.
+ */
+function parseWebframeNavigateQuery(raw: unknown): Record<string, string> | undefined {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        return undefined;
+    }
+
+    const result: Record<string, string> = {};
+    for (const [key, value] of Object.entries(raw)) {
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+            continue;
+        }
+        if (typeof value === 'string') {
+            result[key] = value;
+        }
+    }
+
+    return result;
+}
+
+/**
  * Resolve the optional client-only contexts (visitor claims, current page)
  * to merge into the webframe state.
  */
-async function resolveClientContexts(clientContext: ContentKitClientContextData | undefined) {
+async function resolveClientContexts(
+    clientContext: ContentKitClientContextData | undefined,
+    sourceUrl: string
+) {
     return await Promise.all([
         clientContext?.getVisitorContext?.(),
-        clientContext?.getPageContext?.(),
+        clientContext?.getPageContext?.(sourceUrl),
     ]);
 }
 
@@ -252,14 +322,15 @@ async function resolveClientContexts(clientContext: ContentKitClientContextData 
  */
 async function sendWebframeState(args: {
     elementData: ContentKitWebFrame['data'];
+    sourceUrl: string;
     rendererState: object;
     clientContext: ContentKitClientContextData | undefined;
     sendMessage: (message: object) => void;
     abort: { cancelled: boolean };
 }) {
-    const { elementData, rendererState, clientContext, sendMessage, abort } = args;
+    const { elementData, sourceUrl, rendererState, clientContext, sendMessage, abort } = args;
     const state = resolveWebframeState(elementData, rendererState);
-    const clientContexts = await resolveClientContexts(clientContext);
+    const clientContexts = await resolveClientContexts(clientContext, sourceUrl);
 
     if (abort.cancelled) {
         return;
