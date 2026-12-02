@@ -130,7 +130,7 @@ export const is: TranslationLanguage = {
     ai_chat_explored: 'Kannaði stuttlega',
     ai_chat_explored_with: 'Kannaði með ${1}',
     tool_count: '${1} verkfæri',
-    tool_count_plural: '${1} verkfæri',
+    tool_count_plural: '${1} verkfærum',
     ai_chat_context_badge: 'AI',
     ai_chat_error: 'Eitthvað fór úrskeiðis.',
     ai_chat_hold_message_1: 'Hugsar málið…',
