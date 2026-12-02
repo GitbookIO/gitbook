@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { RequestCookiesAdapter } from 'next/dist/server/web/spec-extension/adapters/request-cookies';
+import {
+    MutableRequestCookiesAdapter,
+    RequestCookiesAdapter,
+} from 'next/dist/server/web/spec-extension/adapters/request-cookies';
 import * as nextHeaders from 'next/headers';
 import { NextRequest } from 'next/server';
 
@@ -9,6 +12,7 @@ import { GITBOOK_API_URL } from '@/lib/env';
 import { MiddlewareHeaders } from '@/lib/middleware';
 import { removeTrailingSlash } from '@/lib/paths';
 import {
+    getPathScopedCookieName,
     getVisitorAuthCookieName,
     getVisitorAuthCookieValue,
     getVisitorToken,
@@ -369,5 +373,170 @@ describe('Prototype safety in middleware', () => {
         const rewrite = response.headers.get('x-middleware-rewrite');
         expect(rewrite).not.toBeNull();
         expect(new URL(rewrite!).pathname).toEndWith('/toString');
+    });
+});
+
+describe('Middleware header sanitization', () => {
+    it('strips incoming internal middleware headers on public dynamic site routes', async () => {
+        const url = new URL('https://docs.example.com/~gitbook/pdf');
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({
+                site: 'site',
+                siteSpace: 'variant',
+                space: 'space',
+                organization: 'org',
+                apiToken: 'content-token',
+                pathname: '~gitbook/pdf',
+                basePath: '',
+                siteBasePath: '',
+                canonicalUrl: url.toString(),
+                complete: true,
+            })
+        );
+
+        const request = new NextRequest(url, {
+            headers: {
+                'x-forwarded-host': url.host,
+                'user-agent': 'test-client',
+                [MiddlewareHeaders.Customization]: 'styling:(theme:clean)',
+                [MiddlewareHeaders.Theme]: 'dark',
+                [MiddlewareHeaders.APIToken]: 'ignored-token',
+                [MiddlewareHeaders.SiteURLData]: '{"site":"ignored"}',
+                cookie: `${MiddlewareHeaders.Customization}=variant:%25ZZ`,
+            },
+        });
+        expect(request.cookies.get(MiddlewareHeaders.Customization)?.value).toBe('variant:%ZZ');
+        const cookiesSpy = spyOn(nextHeaders, 'cookies').mockResolvedValue(
+            RequestCookiesAdapter.seal(request.cookies)
+        );
+        let response;
+        try {
+            response = await middleware(request);
+        } finally {
+            cookiesSpy.mockRestore();
+        }
+
+        expect(response.headers.get('x-middleware-rewrite')).not.toBeNull();
+        expect(
+            response.headers.get(`x-middleware-request-${MiddlewareHeaders.Customization}`)
+        ).toBeNull();
+        expect(response.headers.get(`x-middleware-request-${MiddlewareHeaders.Theme}`)).toBeNull();
+        expect(
+            response.headers.get(`x-middleware-request-${MiddlewareHeaders.APIToken}`)
+        ).toBeNull();
+        expect(response.headers.get('x-middleware-request-user-agent')).toBe('test-client');
+        expect(
+            JSON.parse(
+                response.headers.get(`x-middleware-request-${MiddlewareHeaders.SiteURLData}`)!
+            )
+        ).toMatchObject({ site: 'site', apiToken: 'content-token' });
+    });
+
+    it('still forwards customization and theme overrides on preview requests', async () => {
+        const customization = 'styling:(theme:clean)';
+        const url = new URL(
+            `https://docs.example.com/page?customization=${encodeURIComponent(customization)}&theme=dark`
+        );
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({
+                site: 'site',
+                siteSpace: 'variant',
+                space: 'space',
+                organization: 'org',
+                apiToken: 'content-token',
+                pathname: 'page',
+                basePath: '',
+                siteBasePath: '',
+                canonicalUrl: 'https://docs.example.com/page',
+                preview: true,
+                complete: true,
+            })
+        );
+
+        const request = new NextRequest(url, {
+            headers: {
+                'x-forwarded-host': url.host,
+                [MiddlewareHeaders.Customization]: 'client:(a:1)',
+                [MiddlewareHeaders.Theme]: 'light',
+                [MiddlewareHeaders.APIToken]: 'ignored-token',
+            },
+        });
+        const mutableCookies = MutableRequestCookiesAdapter.wrap(request.cookies);
+        const cookiesSpy = spyOn(nextHeaders, 'cookies').mockResolvedValue({
+            get: mutableCookies.get.bind(mutableCookies),
+            getAll: mutableCookies.getAll.bind(mutableCookies),
+            has: mutableCookies.has.bind(mutableCookies),
+            set: mutableCookies.set.bind(mutableCookies),
+            delete: mutableCookies.delete.bind(mutableCookies),
+            size: request.cookies.size,
+            [Symbol.iterator]: () => request.cookies[Symbol.iterator](),
+            toString: mutableCookies.toString.bind(mutableCookies),
+        });
+        let response;
+        try {
+            response = await middleware(request);
+        } finally {
+            cookiesSpy.mockRestore();
+        }
+
+        expect(
+            response.headers.get(`x-middleware-request-${MiddlewareHeaders.Customization}`)
+        ).toBe(encodeURIComponent(customization));
+        expect(response.headers.get(`x-middleware-request-${MiddlewareHeaders.Theme}`)).toBe(
+            'dark'
+        );
+        expect(
+            response.headers.get(`x-middleware-request-${MiddlewareHeaders.APIToken}`)
+        ).toBeNull();
+    });
+
+    it('strips incoming middleware headers and forwards API token only on request headers for space PDF routes', async () => {
+        const cookieName = getPathScopedCookieName('gitbook-api-token', '~space/space_1');
+        const request = new NextRequest('https://origin.example.com/~space/space_1/~gitbook/pdf', {
+            headers: {
+                host: 'origin.example.com',
+                cookie: `${cookieName}=real-space-token`,
+                [MiddlewareHeaders.Customization]: 'styling:(theme:clean)',
+                [MiddlewareHeaders.Theme]: 'dark',
+                [MiddlewareHeaders.APIToken]: 'ignored-token',
+                [MiddlewareHeaders.SiteURLData]: '{"site":"ignored"}',
+            },
+        });
+
+        const response = await middleware(request);
+
+        expect(response.headers.get('x-middleware-next')).toBe('1');
+        expect(response.headers.get(MiddlewareHeaders.APIToken)).toBeNull();
+        expect(response.headers.get(`x-middleware-request-${MiddlewareHeaders.APIToken}`)).toBe(
+            'real-space-token'
+        );
+        expect(
+            response.headers.get(`x-middleware-request-${MiddlewareHeaders.Customization}`)
+        ).toBeNull();
+        expect(response.headers.get(`x-middleware-request-${MiddlewareHeaders.Theme}`)).toBeNull();
+        expect(
+            response.headers.get(`x-middleware-request-${MiddlewareHeaders.SiteURLData}`)
+        ).toBeNull();
+    });
+
+    it('strips incoming middleware headers on fallback main-host routes', async () => {
+        const request = new NextRequest('https://origin.example.com/~gitbook/env', {
+            headers: {
+                host: 'origin.example.com',
+                'user-agent': 'test-client',
+                [MiddlewareHeaders.Customization]: 'styling:(theme:clean)',
+                [MiddlewareHeaders.Theme]: 'dark',
+                [MiddlewareHeaders.APIToken]: 'ignored-token',
+                [MiddlewareHeaders.SiteURLData]: '{"site":"ignored"}',
+            },
+        });
+
+        const response = await middleware(request);
+
+        expect(response.headers.get('x-middleware-next')).toBe('1');
+        expect(response.headers.get('x-middleware-request-user-agent')).toBe('test-client');
+        for (const header of Object.values(MiddlewareHeaders)) {
+            expect(response.headers.get(`x-middleware-request-${header}`)).toBeNull();
+        }
     });
 });
