@@ -171,7 +171,7 @@ jobs:
         runs-on: ubuntu-latest
         name: Visual Testing v2 (Cloudflare)
         needs: deploy-v2-cloudflare
-        if: ${{ !cancelled() && needs.deploy-v2-cloudflare.result == 'success' }}
+        if: ${{ !cancelled() && needs.deploy-v2-cloudflare.result == 'success' && !(github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.fork) }}
         timeout-minutes: 15
         steps:
             - name: Checkout
@@ -269,7 +269,7 @@ jobs:
         runs-on: ubuntu-latest
         name: Visual Testing Customers v2 (Cloudflare)
         needs: deploy-v2-cloudflare
-        if: ${{ !cancelled() && needs.deploy-v2-cloudflare.result == 'success' }}
+        if: ${{ !cancelled() && needs.deploy-v2-cloudflare.result == 'success' && !(github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.fork) }}
         timeout-minutes: 30
         steps:
             - name: Checkout
