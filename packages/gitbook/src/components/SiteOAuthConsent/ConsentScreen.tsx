@@ -15,11 +15,10 @@ import { tcls } from '@/lib/tailwind';
  * Consent screen shown to a visitor when an MCP client requests authorization to a published site.
  */
 export async function ConsentScreen(props: {
-    siteId: string;
     context: GitBookSiteContext;
     consent: SiteOAuthConsentStart;
 }) {
-    const { siteId, context, consent } = props;
+    const { context, consent } = props;
     const siteTitle = context.site.title;
     const { client, redirectUri, consentSessionId } = consent;
     const redirectParts = parseRedirectURI(redirectUri);
@@ -144,7 +143,6 @@ export async function ConsentScreen(props: {
                     {/* Footer: trust acknowledgement + decision */}
                     <div className="border-t border-tint-subtle p-6 sm:px-8">
                         <ConsentForm
-                            siteId={siteId}
                             consentSessionId={consentSessionId}
                             verified={client.verified}
                         />

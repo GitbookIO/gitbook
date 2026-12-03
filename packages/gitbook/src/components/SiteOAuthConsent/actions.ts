@@ -1,9 +1,9 @@
 'use server';
 
+import { getSiteURLDataFromMiddleware } from '@/lib/middleware';
 import { type SiteOAuthConsentDecision, submitSiteOAuthConsentDecision } from '@/lib/site-oauth';
 
 export type SubmitConsentInput = {
-    siteId: string;
     consentSessionId: string;
     decision: SiteOAuthConsentDecision;
     trusted: boolean;
@@ -23,7 +23,8 @@ export type SubmitConsentResult = { redirectURL: string } | { error: SubmitConse
 export async function submitSiteOAuthConsent(
     input: SubmitConsentInput
 ): Promise<SubmitConsentResult> {
-    const { siteId, consentSessionId, decision, trusted } = input;
+    const { consentSessionId, decision, trusted } = input;
+    const { site: siteId } = await getSiteURLDataFromMiddleware();
 
     if (!siteId || !consentSessionId || (decision !== 'approve' && decision !== 'deny')) {
         return { error: 'auth_error_invalid_request' };
