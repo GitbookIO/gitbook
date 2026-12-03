@@ -17,6 +17,8 @@ export type SearchScope =
     /** Search only the current section's current variant */
     | 'current';
 
+export const SEARCH_SCOPES = ['default', 'extended', 'current'] as const satisfies SearchScope[];
+
 export interface SearchState {
     // URL-backed state
     query: string | null;
@@ -33,7 +35,7 @@ export interface SearchState {
 const keyMap = {
     q: parseAsString,
     ask: parseAsString,
-    scope: parseAsStringLiteral(['default', 'extended', 'current']).withDefault('default'),
+    scope: parseAsStringLiteral(SEARCH_SCOPES).withDefault('default'),
     section: parseAsString,
 };
 
