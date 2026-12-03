@@ -36,6 +36,7 @@ export const yue: TranslationLanguage = {
     search_scope_variant_all: '所有內容',
     search_scope_variant_all_description: '所有可用版本',
     ask: '發問',
+    reply: '回覆',
     search_ask: '問「${1}」',
     search_ask_description: '用 ${1} 搵答案',
     search_ask_sources: '來源',

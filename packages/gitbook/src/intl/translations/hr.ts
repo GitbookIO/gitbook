@@ -36,6 +36,7 @@ export const hr: TranslationLanguage = {
     search_scope_variant_all: 'Sav sadržaj',
     search_scope_variant_all_description: 'Svaka dostupna varijanta',
     ask: 'Pitaj',
+    reply: 'Odgovori',
     search_ask: 'Pitaj "${1}"',
     search_ask_description: 'Pronađi odgovor pomoću ${1}',
     search_ask_sources: 'Izvori',

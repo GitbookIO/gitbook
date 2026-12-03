@@ -36,6 +36,7 @@ export const pl: TranslationLanguage = {
     search_scope_variant_all: 'Cała treść',
     search_scope_variant_all_description: 'Każdy dostępny wariant',
     ask: 'Zapytaj',
+    reply: 'Odpowiedz',
     search_ask: 'Zapytaj "${1}"',
     search_ask_description: 'Znajdź odpowiedź z ${1}',
     search_ask_sources: 'Źródła',

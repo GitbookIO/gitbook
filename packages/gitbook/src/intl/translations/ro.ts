@@ -36,6 +36,7 @@ export const ro: TranslationLanguage = {
     search_scope_variant_all: 'Tot conținutul',
     search_scope_variant_all_description: 'Fiecare variantă disponibilă',
     ask: 'Întreabă',
+    reply: 'Răspunde',
     search_ask: 'Întreabă "${1}"',
     search_ask_description: 'Găsește răspunsul cu ${1}',
     search_ask_sources: 'Surse',

@@ -36,6 +36,7 @@ export const ar: TranslationLanguage = {
     search_scope_variant_all: 'كل المحتوى',
     search_scope_variant_all_description: 'كل نسخة متاحة',
     ask: 'اسأل',
+    reply: 'رد',
     search_ask: 'اسأل "${1}"',
     search_ask_description: 'اعثر على الإجابة باستخدام ${1}',
     search_ask_sources: 'المصادر',

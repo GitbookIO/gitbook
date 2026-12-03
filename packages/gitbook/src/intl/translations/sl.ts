@@ -36,6 +36,7 @@ export const sl: TranslationLanguage = {
     search_scope_variant_all: 'Vsa vsebina',
     search_scope_variant_all_description: 'Vsaka razpoložljiva različica',
     ask: 'Vprašaj',
+    reply: 'Odgovori',
     search_ask: 'Vprašaj "${1}"',
     search_ask_description: 'Poišči odgovor z ${1}',
     search_ask_sources: 'Viri',

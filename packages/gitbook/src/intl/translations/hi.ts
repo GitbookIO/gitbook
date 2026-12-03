@@ -36,6 +36,7 @@ export const hi: TranslationLanguage = {
     search_scope_variant_all: 'सभी सामग्री',
     search_scope_variant_all_description: 'हर उपलब्ध वैरिएंट',
     ask: 'पूछें',
+    reply: 'जवाब दें',
     search_ask: '"${1}" पूछें',
     search_ask_description: '${1} से उत्तर खोजें',
     search_ask_sources: 'स्रोत',

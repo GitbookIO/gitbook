@@ -36,6 +36,7 @@ export const uk: TranslationLanguage = {
     search_scope_variant_all: 'Увесь вміст',
     search_scope_variant_all_description: 'Кожен доступний варіант',
     ask: 'Запитати',
+    reply: 'Відповісти',
     search_ask: 'Запитати "${1}"',
     search_ask_description: 'Знайдіть відповідь за допомогою ${1}',
     search_ask_sources: 'Джерела',

@@ -161,6 +161,8 @@ function AIChatAssistantGroup(props: {
             onOpenChange={setManuallyOpened}
             disabled={!hasFinalAnswer}
             data-testid="ai-chat-message-assistant"
+            // Selecting text here offers "Reply" (see `AskAITextSelection`).
+            data-ai-chat-reply-root=""
             id={`message-${firstAssistantIndex}`}
             className={tcls(
                 'flex flex-col gap-2',
