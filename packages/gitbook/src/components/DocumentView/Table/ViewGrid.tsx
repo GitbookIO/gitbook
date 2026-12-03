@@ -1,3 +1,5 @@
+import { getMergedCellWidth } from './cellMerges';
+import { getTableHeaderCells } from './headerSpans';
 import { getColumnWidth, getViewGridLayout } from './layout';
 import { RecordRow } from './RecordRow';
 import type { TableGridViewProps } from './Table';
@@ -35,19 +37,24 @@ export function ViewGridHeader(props: ViewGridHeaderProps) {
             )}
         >
             <div role="row" className={tcls('flex', 'w-full')}>
-                {view.columns.map((column) => {
+                {getTableHeaderCells(block, view).map(({ column, columns }) => {
                     const definition = block.data.definition[column];
                     if (!definition) {
                         return null;
                     }
 
+                    // A spanning title would stay pinned over columns that scroll away.
+                    const isStickyFirstColumn =
+                        stickyFirstColumn && column === firstVisibleColumn && columns.length === 1;
+
                     return (
                         <div
                             key={column}
                             role="columnheader"
+                            aria-colspan={columns.length > 1 ? columns.length : undefined}
                             className={tcls(
                                 'relative px-3 py-2 font-medium text-sm text-tint-strong',
-                                stickyFirstColumn && column === firstVisibleColumn
+                                isStickyFirstColumn
                                     ? withStickyHeader
                                         ? 'z-20 bg-tint'
                                         : 'sticky left-0 z-20 bg-tint'
@@ -55,17 +62,24 @@ export function ViewGridHeader(props: ViewGridHeaderProps) {
                                 getColumnAlignment(definition)
                             )}
                             style={{
-                                width: getColumnWidth({
-                                    column,
-                                    columnWidths,
-                                    autoSizedColumns,
-                                    fixedColumns,
-                                }),
-                                minWidth: columnWidths?.[column] || '100px',
+                                width: getMergedCellWidth(
+                                    columns.map((spannedColumn) =>
+                                        getColumnWidth({
+                                            column: spannedColumn,
+                                            columnWidths,
+                                            autoSizedColumns,
+                                            fixedColumns,
+                                        })
+                                    )
+                                ),
+                                minWidth: getMergedCellWidth(
+                                    columns.map((spannedColumn) => {
+                                        const columnWidth = columnWidths?.[spannedColumn];
+                                        return columnWidth ? `${columnWidth}px` : '100px';
+                                    })
+                                ),
                                 left:
-                                    withStickyHeader &&
-                                    stickyFirstColumn &&
-                                    column === firstVisibleColumn
+                                    withStickyHeader && isStickyFirstColumn
                                         ? 'calc(-1 * var(--table-sticky-scroll-left, 0px))'
                                         : undefined,
                             }}

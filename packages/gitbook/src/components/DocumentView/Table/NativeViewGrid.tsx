@@ -1,5 +1,6 @@
 import { getCommentCellProps } from '../utils';
 import { getTableCellMerge } from './cellMerges';
+import { getTableHeaderCells } from './headerSpans';
 import { getColumnWidth, getViewGridLayout, hasVisibleHeader } from './layout';
 import { RecordColumnValue } from './RecordColumnValue';
 import { StickyViewGrid } from './StickyViewGrid';
@@ -82,6 +83,7 @@ function NativeViewGridHeader(
 ) {
     const { block, view, stickyHeader, stickyFirstColumn, className } = props;
     const firstVisibleColumn = view.columns[0];
+    const headerCells = getTableHeaderCells(block, view);
 
     return (
         <div
@@ -96,18 +98,22 @@ function NativeViewGridHeader(
                 <NativeViewGridColumns {...props} />
                 <thead>
                     <tr>
-                        {view.columns.map((column) => {
+                        {headerCells.map(({ column, columns }) => {
                             const definition = block.data.definition[column];
                             if (!definition) {
                                 return null;
                             }
 
+                            // A spanning title would stay pinned over columns that scroll away.
                             const isStickyFirstColumn =
-                                stickyFirstColumn && column === firstVisibleColumn;
+                                stickyFirstColumn &&
+                                column === firstVisibleColumn &&
+                                columns.length === 1;
                             return (
                                 <th
                                     key={column}
                                     scope="col"
+                                    colSpan={getHeaderColSpan(columns)}
                                     className={tcls(
                                         'relative px-3 py-2 font-medium text-sm text-tint-strong',
                                         isStickyFirstColumn
@@ -161,10 +167,10 @@ function NativeViewGridBody(
             {withHeader ? (
                 <thead className="sr-only">
                     <tr>
-                        {view.columns.map((column) => {
+                        {getTableHeaderCells(block, view).map(({ column, columns }) => {
                             const definition = block.data.definition[column];
                             return definition ? (
-                                <th key={column} scope="col">
+                                <th key={column} scope="col" colSpan={getHeaderColSpan(columns)}>
                                     {definition.title}
                                 </th>
                             ) : null;
@@ -279,6 +285,10 @@ function NativeViewGridColumns(props: TableGridViewProps) {
             ))}
         </colgroup>
     );
+}
+
+function getHeaderColSpan(columns: readonly string[]) {
+    return columns.length > 1 ? columns.length : undefined;
 }
 
 function getNativeCellVerticalAlignment(verticalAlignment: VerticalAlignment) {

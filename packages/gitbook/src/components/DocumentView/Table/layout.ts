@@ -1,12 +1,14 @@
 import type { DocumentBlockTable, DocumentTableViewGrid } from '@gitbook/api';
 
 import type { BlockProps } from '../Block';
+import { getTableHeaderCells } from './headerSpans';
 
 export function hasVisibleHeader(block: DocumentBlockTable, view: DocumentTableViewGrid): boolean {
     return (
         !view.hideHeader &&
-        view.columns.some(
-            (columnId) => (block.data.definition[columnId]?.title.trim().length ?? 0) > 0
+        // Titles hidden under a header span don't count.
+        getTableHeaderCells(block, view).some(
+            ({ column }) => (block.data.definition[column]?.title.trim().length ?? 0) > 0
         )
     );
 }
