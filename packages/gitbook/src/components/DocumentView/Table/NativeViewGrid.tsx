@@ -1,6 +1,6 @@
 import { getCommentCellProps } from '../utils';
 import { getTableCellMerge } from './cellMerges';
-import { getTableHeaderCells } from './headerSpans';
+import { getHeaderColSpan } from './headerSpans';
 import { getColumnWidth, getViewGridLayout, hasVisibleHeader } from './layout';
 import { RecordColumnValue } from './RecordColumnValue';
 import { StickyViewGrid } from './StickyViewGrid';
@@ -12,14 +12,13 @@ import { tcls } from '@/lib/tailwind';
 
 /** Semantic table renderer used when a cell spans multiple records. */
 export function NativeViewGrid(props: TableGridViewProps) {
-    const { block, view, context, style } = props;
+    const { view, context, style } = props;
     const { tableWidth } = getViewGridLayout({
-        block,
         view,
         mode: context.mode,
     });
     const tableContainerClassName = tableWidth === 'w-full' ? 'min-w-full w-fit' : tableWidth;
-    const withHeader = hasVisibleHeader(block, view);
+    const withHeader = hasVisibleHeader(props);
     const withStickyHeader = withHeader && context.mode !== 'print' && view.stickyHeader === true;
     const withStickyFirstColumn = context.mode !== 'print' && view.stickyFirstColumn === true;
     const header = withHeader ? (
@@ -81,9 +80,8 @@ function NativeViewGridHeader(
         className?: string;
     }
 ) {
-    const { block, view, stickyHeader, stickyFirstColumn, className } = props;
+    const { block, view, headerCells, stickyHeader, stickyFirstColumn, className } = props;
     const firstVisibleColumn = view.columns[0];
-    const headerCells = getTableHeaderCells(block, view);
 
     return (
         <div
@@ -148,7 +146,16 @@ function NativeViewGridBody(
         stickyFirstColumn: boolean;
     }
 ) {
-    const { block, view, records, withHeader, stickyFirstColumn, cellMergeLayout, context } = props;
+    const {
+        block,
+        view,
+        records,
+        withHeader,
+        stickyFirstColumn,
+        cellMergeLayout,
+        headerCells,
+        context,
+    } = props;
     const firstVisibleColumn = view.columns[0];
     const lastVisibleColumn = view.columns.at(-1);
     const recordsById = new Map(records.map((record) => [record[0], record] as const));
@@ -167,7 +174,7 @@ function NativeViewGridBody(
             {withHeader ? (
                 <thead className="sr-only">
                     <tr>
-                        {getTableHeaderCells(block, view).map(({ column, columns }) => {
+                        {headerCells.map(({ column, columns }) => {
                             const definition = block.data.definition[column];
                             return definition ? (
                                 <th key={column} scope="col" colSpan={getHeaderColSpan(columns)}>
@@ -261,9 +268,8 @@ function NativeViewGridBody(
 }
 
 function NativeViewGridColumns(props: TableGridViewProps) {
-    const { block, view, context } = props;
+    const { view, context } = props;
     const { columnWidths, autoSizedColumns, fixedColumns } = getViewGridLayout({
-        block,
         view,
         mode: context.mode,
     });
@@ -285,10 +291,6 @@ function NativeViewGridColumns(props: TableGridViewProps) {
             ))}
         </colgroup>
     );
-}
-
-function getHeaderColSpan(columns: readonly string[]) {
-    return columns.length > 1 ? columns.length : undefined;
 }
 
 function getNativeCellVerticalAlignment(verticalAlignment: VerticalAlignment) {

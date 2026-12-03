@@ -1,5 +1,5 @@
 import { getMergedCellWidth } from './cellMerges';
-import { getTableHeaderCells } from './headerSpans';
+import { getHeaderColSpan } from './headerSpans';
 import { getColumnWidth, getViewGridLayout } from './layout';
 import { RecordRow } from './RecordRow';
 import type { TableGridViewProps } from './Table';
@@ -16,9 +16,8 @@ interface ViewGridProps extends TableGridViewProps {
 }
 
 export function ViewGridHeader(props: ViewGridHeaderProps) {
-    const { block, view, context, className, tableClassName } = props;
+    const { block, view, headerCells, context, className, tableClassName } = props;
     const { tableWidth, columnWidths, autoSizedColumns, fixedColumns } = getViewGridLayout({
-        block,
         view,
         mode: context.mode,
     });
@@ -37,7 +36,7 @@ export function ViewGridHeader(props: ViewGridHeaderProps) {
             )}
         >
             <div role="row" className={tcls('flex', 'w-full')}>
-                {getTableHeaderCells(block, view).map(({ column, columns }) => {
+                {headerCells.map(({ column, columns }) => {
                     const definition = block.data.definition[column];
                     if (!definition) {
                         return null;
@@ -51,7 +50,7 @@ export function ViewGridHeader(props: ViewGridHeaderProps) {
                         <div
                             key={column}
                             role="columnheader"
-                            aria-colspan={columns.length > 1 ? columns.length : undefined}
+                            aria-colspan={getHeaderColSpan(columns)}
                             className={tcls(
                                 'relative px-3 py-2 font-medium text-sm text-tint-strong',
                                 isStickyFirstColumn
@@ -95,9 +94,8 @@ export function ViewGridHeader(props: ViewGridHeaderProps) {
 }
 
 export function ViewGrid(props: ViewGridProps) {
-    const { block, view, records, context, tableClassName } = props;
+    const { view, records, context, tableClassName } = props;
     const { tableWidth, autoSizedColumns, fixedColumns } = getViewGridLayout({
-        block,
         view,
         mode: context.mode,
     });

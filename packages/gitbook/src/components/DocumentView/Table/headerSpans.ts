@@ -3,7 +3,7 @@ import type { DocumentBlockTable, DocumentTableViewGrid } from '@gitbook/api';
 /**
  * Temporary compatibility type until the published `@gitbook/api` includes `headerSpans`.
  */
-export interface TableHeaderSpan {
+interface TableHeaderSpan {
     column: string;
     colSpan: number;
 }
@@ -49,6 +49,11 @@ export function getTableHeaderCells(
     }
 
     return cells;
+}
+
+/** Return the `colSpan` of a header cell, or `undefined` when it covers a single column. */
+export function getHeaderColSpan(columns: readonly string[]): number | undefined {
+    return columns.length > 1 ? columns.length : undefined;
 }
 
 /** Return the covered columns of each valid header span, keyed by its anchor column. */

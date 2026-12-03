@@ -1,13 +1,21 @@
 import type { DocumentBlockTable, DocumentTableViewGrid } from '@gitbook/api';
 
 import type { BlockProps } from '../Block';
-import { getTableHeaderCells } from './headerSpans';
+import type { TableHeaderCell } from './headerSpans';
 
-export function hasVisibleHeader(block: DocumentBlockTable, view: DocumentTableViewGrid): boolean {
+export function hasVisibleHeader({
+    block,
+    view,
+    headerCells,
+}: {
+    block: DocumentBlockTable;
+    view: DocumentTableViewGrid;
+    headerCells: readonly TableHeaderCell[];
+}): boolean {
     return (
         !view.hideHeader &&
         // Titles hidden under a header span don't count.
-        getTableHeaderCells(block, view).some(
+        headerCells.some(
             ({ column }) => (block.data.definition[column]?.title.trim().length ?? 0) > 0
         )
     );
@@ -19,11 +27,9 @@ export function hasVisibleHeader(block: DocumentBlockTable, view: DocumentTableV
      3. Auto-size is turned off without setting a width, we then default to a fixed width of 100px
 */
 export function getViewGridLayout({
-    block,
     view,
     mode,
 }: {
-    block: DocumentBlockTable;
     view: DocumentTableViewGrid;
     mode: BlockProps<DocumentBlockTable>['context']['mode'];
 }) {
@@ -37,7 +43,6 @@ export function getViewGridLayout({
         autoSizedColumns,
         fixedColumns,
         tableWidth,
-        withHeader: hasVisibleHeader(block, view),
     };
 }
 
