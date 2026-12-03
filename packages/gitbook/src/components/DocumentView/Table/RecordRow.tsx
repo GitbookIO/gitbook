@@ -1,11 +1,10 @@
 import { getCommentCellProps } from '../utils';
-import { getMergedCellWidth, getTableCellMerge } from './cellMerges';
+import { getMergedCellWidth, getTableCellAlignment, getTableCellMerge } from './cellMerges';
 import { getColumnWidth } from './layout';
 import { RecordColumnValue } from './RecordColumnValue';
 import type { TableGridViewProps, TableRecordKV } from './Table';
 import { TableSearchRecord } from './TableSearch';
 import './styles.css';
-import { getColumnVerticalAlignment } from './utils';
 import { tcls } from '@/lib/tailwind';
 
 export function RecordRow(
@@ -44,8 +43,10 @@ export function RecordRow(
                     )
                 );
                 const isStickyFirstColumnCell = stickyFirstColumn && column === firstVisibleColumn;
-                // @ts-expect-error
-                const verticalAlignment = getColumnVerticalAlignment(block.data.definition[column]);
+                const definition = block.data.definition[column];
+                const alignment = definition
+                    ? getTableCellAlignment(definition, cellMerge?.merge)
+                    : undefined;
 
                 return (
                     <div
@@ -67,8 +68,10 @@ export function RecordRow(
                     >
                         <RecordColumnValue
                             {...props}
+                            context={cellMerge ? { ...context, wideInlineImages: true } : context}
                             column={column}
-                            verticalAlignment={verticalAlignment}
+                            verticalAlignment={alignment?.verticalAlignment}
+                            horizontalAlignment={alignment?.horizontalAlignment}
                         />
                     </div>
                 );

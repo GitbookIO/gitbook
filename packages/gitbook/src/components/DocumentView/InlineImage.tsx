@@ -3,6 +3,7 @@ import assertNever from 'assert-never';
 import type { DocumentInlineImage } from '@gitbook/api';
 
 import { Image } from '../utils';
+import { imageBlockSizes } from './Images';
 import type { InlineProps } from './Inline';
 import type { GitBookBaseContext } from '@/lib/context';
 import { type ResolvedContentRef, resolveContentRefInDocument } from '@/lib/references';
@@ -26,13 +27,19 @@ export async function InlineImage(props: InlineProps<DocumentInlineImage>) {
     }
 
     const isInLink = ancestorInlines.some((ancestor) => ancestor.type === 'link');
-    const sizes = await getImageSizes(context.contentContext, size, src);
+    const sizes = await getImageSizes(context.contentContext, size, src, context.wideInlineImages);
 
     return (
         /* Ensure images dont expand to the size of the container where this Image may be nested in. Now it's always nested in a size-restricted container */
         <span
             className={tcls(
-                size !== 'line' ? ['inline-flex', 'max-w-[300px]', 'align-middle'] : null
+                size !== 'line'
+                    ? [
+                          'inline-flex',
+                          context.wideInlineImages ? 'max-w-full' : 'max-w-[300px]',
+                          'align-middle',
+                      ]
+                    : null
             )}
         >
             <Image
@@ -63,7 +70,8 @@ export async function InlineImage(props: InlineProps<DocumentInlineImage>) {
 async function getImageSizes(
     context: GitBookBaseContext | undefined,
     size: 'original' | 'line',
-    src: ResolvedContentRef
+    src: ResolvedContentRef,
+    wide = false
 ) {
     switch (size) {
         case 'line': {
@@ -85,6 +93,10 @@ async function getImageSizes(
             ];
         }
         case 'original': {
+            if (wide) {
+                return imageBlockSizes;
+            }
+
             // The max-width is 300px
             return [
                 {
