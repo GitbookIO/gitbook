@@ -38,12 +38,17 @@ export function retrocycle() {
 
     function dereference(this: { [k: string]: any }, ref: { $reference: string }) {
         const parts = ref.$reference.slice(1).split('/');
-        let key: any;
-        let value = this;
+        let value: any = this;
 
         for (let i = 0; i < parts.length; i++) {
-            key = parts[i]?.replace(/~1/g, '/').replace(/~0/g, '~');
-            value = value[key];
+            const key = parts[i]?.replace(/~1/g, '/').replace(/~0/g, '~') ?? '';
+            // `$reference` paths can be written in the spec itself, so only walk through keys owned
+            // by the object, never inherited ones like `__proto__` that lead to a prototype.
+            // Owned keys with such names (e.g. a `constructor` property) are spec data and stay valid.
+            if (!isObject(value) || !Object.hasOwn(value, key)) {
+                return;
+            }
+            value = (value as Record<string, unknown>)[key];
         }
 
         const parent = parents.get(ref);
