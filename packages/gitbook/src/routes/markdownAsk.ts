@@ -79,25 +79,6 @@ export async function serveAskMarkdown(
         result += answerMarkdown.trim();
         result += '\n\n';
 
-        const followupQuestions = latestAnswer.followupQuestions ?? [];
-        if (followupQuestions.length > 0) {
-            const askURL = markdownLinker.toAbsoluteURL(
-                markdownLinker.toPathForPagePath({ path: 'index' })
-            );
-            result += '# Suggested Follow-up Questions:\n\n';
-            result +=
-                'If you need more information, consider asking one of these follow-up questions by performing an HTTP GET request on the URL:\n\n';
-            result += followupQuestions
-                .map((q) => {
-                    const base = `${askURL}?ask=${encodeURIComponent(q)}`;
-                    // Carry the goal forward so a multi-step agent keeps its end goal across asks.
-                    const url = goal ? `${base}&goal=${encodeURIComponent(goal)}` : base;
-                    return `- [${q}](${url})`;
-                })
-                .join('\n');
-            result += '\n\n';
-        }
-
         if (sourcesMarkdown) {
             result += '# Sources:\n\n';
             result += sourcesMarkdown;
