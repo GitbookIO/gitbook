@@ -262,8 +262,12 @@ export function getBaseContext(input: {
     const { urlMode, siteURLData } = input;
     const siteURL = typeof input.siteURL === 'string' ? new URL(input.siteURL) : input.siteURL;
 
+    if (typeof siteURLData.apiToken !== 'string' || !siteURLData.apiToken) {
+        throw new Error('Missing site API token');
+    }
+
     const dataFetcher = createDataFetcher({
-        apiToken: siteURLData.apiToken ?? null,
+        apiToken: siteURLData.apiToken,
         siteRevision: siteURLData.siteRevision
             ? {
                   organizationId: siteURLData.organization,

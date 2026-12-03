@@ -301,7 +301,10 @@ export async function generateSitePageMetadata(props: SitePageProps): Promise<Me
                 ...(alternates?.generic ? { '': alternates?.generic } : {}),
             },
         },
+        // og:title and og:description are inherited from `title` and `description` by Next.js.
         openGraph: {
+            type: 'website',
+            url: canonical,
             images: [
                 customization.socialPreview.url
                     ? await getResizedImageURL(imageResizer, customization.socialPreview.url, {

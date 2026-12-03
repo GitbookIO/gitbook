@@ -18,12 +18,11 @@ import { tcls } from '@/lib/tailwind';
  * Site's OAuth consent form to present to the user the client's information requesting access to the site's MCP.
  */
 export function ConsentForm(props: {
-    siteId: string;
     consentSessionId: string;
     /** Whether the OAuth server recognizes the client as verified. */
     verified: boolean;
 }) {
-    const { siteId, consentSessionId, verified } = props;
+    const { consentSessionId, verified } = props;
     const language = useLanguage();
     const [isPending, startTransition] = useTransition();
     const [error, setError] = useState<SubmitConsentErrorCode>();
@@ -36,12 +35,7 @@ export function ConsentForm(props: {
     const decide = (decision: SubmitConsentInput['decision']) => {
         setError(undefined);
         startTransition(async () => {
-            const result = await submitSiteOAuthConsent({
-                siteId,
-                consentSessionId,
-                decision,
-                trusted,
-            });
+            const result = await submitSiteOAuthConsent({ consentSessionId, decision, trusted });
             if ('redirectURL' in result) {
                 // Full-page navigation to the client's (external) redirect URI.
                 window.location.href = result.redirectURL;

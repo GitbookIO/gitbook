@@ -317,6 +317,67 @@ describe('handleOpenAPIProxyRequest', () => {
         expect(await res.text()).toBe('from cdn');
     });
 
+    it('drops credentials on cross-origin redirects and keeps them on same-origin ones', async () => {
+        for (const { locations, status, keepsCredentials } of [
+            { locations: ['https://api.example.com/next'], status: 302, keepsCredentials: true },
+            { locations: ['https://cdn.example.com/next'], status: 302, keepsCredentials: false },
+            { locations: ['http://api.example.com/next'], status: 302, keepsCredentials: false },
+            {
+                locations: ['https://api.example.com:8443/next'],
+                status: 307,
+                keepsCredentials: false,
+            },
+            {
+                locations: ['https://cdn.example.com/next', 'https://api.example.com/back'],
+                status: 302,
+                keepsCredentials: false,
+            },
+        ]) {
+            const pending = [...locations];
+            globalThis.fetch = mock(() => {
+                const location = pending.shift();
+                if (location) {
+                    return Promise.resolve(new Response(null, { status, headers: { location } }));
+                }
+                return Promise.resolve(new Response('final', { status: 200 }));
+            });
+
+            const res = await handleOpenAPIProxyRequest(
+                createRequest(
+                    signedProxyUrl('https://api.example.com', [
+                        'cdn.example.com',
+                        'api.example.com:8443',
+                    ]),
+                    {
+                        headers: {
+                            authorization: 'Bearer token',
+                            'proxy-authorization': 'Basic cHJveHk6c2VjcmV0',
+                            'x-scalar-cookie': 'session=abc123',
+                            'x-custom': 'keep-me',
+                        },
+                    }
+                )
+            );
+            expect(res.status).toBe(200);
+
+            const calls = (globalThis.fetch as ReturnType<typeof mock>).mock.calls;
+            expect(calls).toHaveLength(locations.length + 1);
+            for (const call of calls.slice(1)) {
+                const headers = call[1].headers as Headers;
+                if (keepsCredentials) {
+                    expect(headers.get('authorization')).toBe('Bearer token');
+                    expect(headers.get('proxy-authorization')).toBe('Basic cHJveHk6c2VjcmV0');
+                    expect(headers.get('cookie')).toBe('session=abc123');
+                } else {
+                    expect(headers.get('authorization')).toBeNull();
+                    expect(headers.get('proxy-authorization')).toBeNull();
+                    expect(headers.get('cookie')).toBeNull();
+                }
+                expect(headers.get('x-custom')).toBe('keep-me');
+            }
+        }
+    });
+
     it('serves inert responses (sandbox CSP + nosniff) on success and error', async () => {
         const ok = await handleOpenAPIProxyRequest(
             createRequest(signedProxyUrl('https://api.example.com/v1'))
