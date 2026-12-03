@@ -39,7 +39,7 @@ it.each([
 ])('resolves %s to %s for a linked search', (params, scope) => {
     const search = createElement(
         SearchContextProvider,
-        { prewarmURL: '/~gitbook/search' },
+        { siteId: 'site', prewarmURL: '/~gitbook/search' },
         createElement(SearchScopeValue)
     );
 

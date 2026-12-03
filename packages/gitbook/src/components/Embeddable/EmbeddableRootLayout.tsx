@@ -60,6 +60,7 @@ export async function EmbeddableRootLayout({
                 externalLinksTarget={context.customization.externalLinks.target}
                 contextId={context.contextId}
                 proxyOrigin={context.site.proxy?.origin}
+                siteId={context.site.id}
                 searchPrewarmURL={context.linker.toPathInSite('~gitbook/search-prewarm')}
                 directSearch={getDirectSearchProps(context)}
             >

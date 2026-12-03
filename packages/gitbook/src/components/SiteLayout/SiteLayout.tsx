@@ -108,6 +108,7 @@ export async function SiteLayout(props: {
                 siteURL={removeTrailingSlash(
                     context.linker.toAbsoluteURL(context.linker.toPathInSite(''))
                 )}
+                siteId={context.site.id}
                 searchPrewarmURL={context.linker.toPathInSite('~gitbook/search-prewarm')}
                 directSearch={getDirectSearchProps(context)}
             >

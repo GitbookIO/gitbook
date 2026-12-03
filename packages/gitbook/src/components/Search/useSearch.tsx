@@ -4,6 +4,7 @@ import { type Values, parseAsString, parseAsStringLiteral, useQueryStates } from
 import React from 'react';
 
 import type { LinkProps } from '../primitives';
+import { getLastSearchScope, isCustomSearchScope, setLastSearchScope } from './last-scope';
 import { type SearchPassStore, createSearchPassStore } from './search-pass-store';
 import { createSearchPrewarmer } from './search-prewarm';
 import { useSearchPrewarm } from './useSearchPrewarm';
@@ -41,7 +42,11 @@ export type UpdateSearchState = (
     update: React.SetStateAction<SearchState | null>
 ) => Promise<URLSearchParams>;
 
+/** Without a `section`, the selected section is kept. */
+export type SetSearchScope = (scope: SearchScope, section?: string | null) => void;
+
 const SetSearchStateContext = React.createContext<UpdateSearchState | undefined>(undefined);
+const SetSearchScopeContext = React.createContext<SetSearchScope | undefined>(undefined);
 const SearchStateContext = React.createContext<SearchState | null | undefined>(undefined);
 const SearchPassContext = React.createContext<SearchPassStore | null>(null);
 
@@ -63,9 +68,13 @@ export function shouldKeepSearchState(
 }
 
 export function SearchContextProvider(
-    props: React.PropsWithChildren<{ prewarmURL: string; directSearch?: DirectSearchProps }>
+    props: React.PropsWithChildren<{
+        siteId: string;
+        prewarmURL: string;
+        directSearch?: DirectSearchProps;
+    }>
 ): React.ReactElement {
-    const { children, prewarmURL, directSearch } = props;
+    const { children, siteId, prewarmURL, directSearch } = props;
 
     // URL-backed state
     const [rawState, setRawState] = useQueryStates(keyMap, {
@@ -102,12 +111,22 @@ export function SearchContextProvider(
         stateRef.current = state;
     }, [state]);
 
+    // Remember a scope from the URL (e.g. `?scope=current`) for when the search is reopened on another page.
+    const scope = state?.scope;
+    const section = state?.section ?? null;
+    React.useEffect(() => {
+        if (scope && isCustomSearchScope({ scope, section })) {
+            setLastSearchScope(siteId, { scope, section });
+        }
+    }, [siteId, scope, section]);
+
     const setState = React.useCallback<
         (update: React.SetStateAction<SearchState | null>) => Promise<URLSearchParams>
     >(
         (update) => {
+            const prev = stateRef.current;
             if (typeof update === 'function') {
-                update = update(stateRef.current);
+                update = update(prev);
             }
 
             if (update === null) {
@@ -115,26 +134,43 @@ export function SearchContextProvider(
                 return setRawState({ q: null, ask: null, scope: 'default', section: null });
             }
 
+            let nextScope = {
+                scope: update.scope,
+                section: update.section === undefined ? (prev?.section ?? null) : update.section,
+            };
+            // Reopening the search without a scope in the URL restores the last one.
+            if (update.open && !prev?.open && !isCustomSearchScope(nextScope)) {
+                nextScope = getLastSearchScope(siteId) ?? nextScope;
+            }
+
             setIsOpen(update.open);
             return setRawState({
                 q: update.query,
                 ask: update.ask,
-                scope: update.scope,
-                section:
-                    update.section === undefined
-                        ? (stateRef.current?.section ?? null)
-                        : update.section,
+                scope: nextScope.scope,
+                section: nextScope.section,
             });
         },
-        [setRawState]
+        [setRawState, siteId]
+    );
+
+    // The effect above can't tell a picked default scope from no scope, so picks are remembered here.
+    const setScope = React.useCallback<SetSearchScope>(
+        (scope, section = stateRef.current?.section ?? null) => {
+            setLastSearchScope(siteId, { scope, section });
+            void setState((prev) => (prev ? { ...prev, scope, section } : null));
+        },
+        [setState, siteId]
     );
 
     return (
         <SearchStateContext.Provider value={state}>
             <SetSearchStateContext.Provider value={setState}>
-                <SearchPassContext.Provider value={searchPass}>
-                    {children}
-                </SearchPassContext.Provider>
+                <SetSearchScopeContext.Provider value={setScope}>
+                    <SearchPassContext.Provider value={searchPass}>
+                        {children}
+                    </SearchPassContext.Provider>
+                </SetSearchScopeContext.Provider>
             </SetSearchStateContext.Provider>
         </SearchStateContext.Provider>
     );
@@ -150,6 +186,17 @@ export function useSetSearchState() {
         throw new Error('useSetSearchState must be used within SearchContextProvider');
     }
     return setState;
+}
+
+/**
+ * Set the scope picked in the search, remembered for the next searches on the site.
+ */
+export function useSetSearchScope() {
+    const setScope = React.useContext(SetSearchScopeContext);
+    if (setScope === undefined) {
+        throw new Error('useSetSearchScope must be used within SearchContextProvider');
+    }
+    return setScope;
 }
 
 export function useSearchState() {

@@ -27,6 +27,7 @@ export function SiteLayoutClientContexts(props: {
     proxyOrigin: string | undefined;
     /** Absolute URL of the site, so same-site absolute links render as internal on the server. */
     siteURL?: string;
+    siteId: string;
     searchPrewarmURL: string;
     directSearch: DirectSearchProps | undefined;
     children: React.ReactNode;
@@ -40,6 +41,7 @@ export function SiteLayoutClientContexts(props: {
         contextId,
         proxyOrigin,
         siteURL,
+        siteId,
         searchPrewarmURL,
         directSearch,
     } = props;
@@ -76,6 +78,7 @@ export function SiteLayoutClientContexts(props: {
                 <SelectProvider>
                     <LinkContext.Provider value={linkContext}>
                         <SearchContextProvider
+                            siteId={siteId}
                             prewarmURL={searchPrewarmURL}
                             directSearch={directSearch}
                         >

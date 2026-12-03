@@ -9,7 +9,7 @@ import {
     ToggleChevron,
 } from '../primitives';
 import { findSearchSection, type SearchSection, type SearchSectionItem } from './search-props';
-import { useSearchState, useSetSearchState } from './useSearch';
+import { useSearchState, useSetSearchScope } from './useSearch';
 import { t, tString, useLanguage } from '@/intl/client';
 
 interface SearchScopeControlProps {
@@ -69,7 +69,7 @@ function SearchScopeSectionControl(props: SearchScopeControlProps & { isExtended
     const { isExtended, section, sections } = props;
 
     const language = useLanguage();
-    const setSearchState = useSetSearchState();
+    const setSearchScope = useSetSearchScope();
     const state = useSearchState();
     const independentlySelectedSection = state?.section
         ? findSearchSection(sections, state.section)
@@ -100,11 +100,7 @@ function SearchScopeSectionControl(props: SearchScopeControlProps & { isExtended
                 leadingIcon="infinity"
                 className="gap-3"
                 active={searchesAllSections}
-                onClick={() =>
-                    setSearchState((prev) =>
-                        prev ? { ...prev, scope: 'default', section: null } : null
-                    )
-                }
+                onClick={() => setSearchScope('default', null)}
             >
                 <div className="flex flex-col">
                     <span className="text-tint-strong">
@@ -134,7 +130,7 @@ function SearchSectionMenuItem(props: {
     selectedSectionId?: string;
 }) {
     const { item, currentSectionId, selectedSectionId } = props;
-    const setSearchState = useSetSearchState();
+    const setSearchScope = useSetSearchScope();
 
     if (item.object === 'site-section-group') {
         return (
@@ -156,15 +152,9 @@ function SearchSectionMenuItem(props: {
             leadingIcon={item.icon ?? 'crosshairs'}
             active={item.id === selectedSectionId}
             onClick={() =>
-                setSearchState((prev) =>
-                    prev
-                        ? {
-                              ...prev,
-                              scope: item.id === currentSectionId ? 'current' : 'extended',
-                              section: item.id === currentSectionId ? null : item.id,
-                          }
-                        : null
-                )
+                item.id === currentSectionId
+                    ? setSearchScope('current', null)
+                    : setSearchScope('extended', item.id)
             }
         >
             <span className="text-tint-strong">{item.title}</span>
@@ -176,7 +166,7 @@ function SearchScopeVariantControl(props: SearchScopeControlProps & { isExtended
     const { isExtended, spaceTitle, withSections } = props;
 
     const language = useLanguage();
-    const setSearchState = useSetSearchState();
+    const setSearchScope = useSetSearchScope();
 
     return (
         <DropdownMenu
@@ -196,11 +186,7 @@ function SearchScopeVariantControl(props: SearchScopeControlProps & { isExtended
             <DropdownMenuItem
                 className="gap-3"
                 active={!isExtended}
-                onClick={() =>
-                    setSearchState((prev) =>
-                        prev ? { ...prev, scope: withSections ? 'current' : 'default' } : null
-                    )
-                }
+                onClick={() => setSearchScope(withSections ? 'current' : 'default')}
             >
                 <div className="flex flex-col">
                     <span className="text-tint-strong">
@@ -214,9 +200,7 @@ function SearchScopeVariantControl(props: SearchScopeControlProps & { isExtended
             <DropdownMenuItem
                 className="gap-3"
                 active={isExtended}
-                onClick={() =>
-                    setSearchState((prev) => (prev ? { ...prev, scope: 'extended' } : null))
-                }
+                onClick={() => setSearchScope('extended')}
             >
                 <div className="flex flex-col">
                     <span className="text-tint-strong">
