@@ -36,6 +36,7 @@ export const bg: TranslationLanguage = {
     search_scope_variant_all: 'Цялото съдържание',
     search_scope_variant_all_description: 'Всеки наличен вариант',
     ask: 'Попитайте',
+    reply: 'Отговор',
     search_ask: 'Попитайте "${1}"',
     search_ask_description: 'Намерете отговора с ${1}',
     search_ask_sources: 'Източници',

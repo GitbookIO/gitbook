@@ -36,6 +36,7 @@ export const fi: TranslationLanguage = {
     search_scope_variant_all: 'Kaikki sisältö',
     search_scope_variant_all_description: 'Kaikki saatavilla olevat variantit',
     ask: 'Kysy',
+    reply: 'Vastaa',
     search_ask: 'Kysy "${1}"',
     search_ask_description: 'Etsi vastaus palvelulla ${1}',
     search_ask_sources: 'Lähteet',

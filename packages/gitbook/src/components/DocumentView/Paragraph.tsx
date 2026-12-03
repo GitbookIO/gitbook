@@ -27,10 +27,11 @@ export function Paragraph(props: BlockProps<DocumentBlockParagraph>) {
         </p>
     );
 
-    // Offer to ask the assistant about any paragraph, in Assistant mode, on screen.
+    // Offer to ask the assistant about any paragraph of the page, in Assistant mode. Not in AI
+    // answers, where replying to a selection is the way to follow up.
     const contentContext = context.contentContext;
     const aiAssistantEnabled =
-        context.mode !== 'print' &&
+        context.isPageBody &&
         // Table cells would clip the margin button, and big tables hold thousands of paragraphs.
         !ancestorBlocks.some((ancestor) => ancestor.type === 'table') &&
         contentContext != null &&

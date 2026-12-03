@@ -36,6 +36,7 @@ export const th: TranslationLanguage = {
     search_scope_variant_all: 'เนื้อหาทั้งหมด',
     search_scope_variant_all_description: 'ทุกตัวแปรที่มี',
     ask: 'ถาม',
+    reply: 'ตอบกลับ',
     search_ask: 'ถาม "${1}"',
     search_ask_description: 'ค้นหาคำตอบด้วย ${1}',
     search_ask_sources: 'แหล่งที่มา',

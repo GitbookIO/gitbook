@@ -36,6 +36,7 @@ export const de: TranslationLanguage = {
     search_scope_variant_all: 'Alle Inhalte',
     search_scope_variant_all_description: 'Jede verfügbare Variante',
     ask: 'Fragen',
+    reply: 'Antworten',
     ai_chat_ask_query: 'An ${1} fragen: "${2}"',
     search_ask: 'Fragen "${1}"',
     search_ask_description: 'Finden Sie die Antwort mit ${1}',

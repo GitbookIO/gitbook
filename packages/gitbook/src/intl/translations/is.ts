@@ -36,6 +36,7 @@ export const is: TranslationLanguage = {
     search_scope_variant_all: 'Allt efni',
     search_scope_variant_all_description: 'Allar tiltækar útgáfur',
     ask: 'Spyrja',
+    reply: 'Svara',
     search_ask: 'Spyrja "${1}"',
     search_ask_description: 'Finndu svarið með ${1}',
     search_ask_sources: 'Heimildir',

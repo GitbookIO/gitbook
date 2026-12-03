@@ -36,6 +36,7 @@ export const he: TranslationLanguage = {
     search_scope_variant_all: 'כל התוכן',
     search_scope_variant_all_description: 'כל גרסה זמינה',
     ask: 'שאל',
+    reply: 'השב',
     search_ask: 'שאל "${1}"',
     search_ask_description: 'מצא את התשובה בעזרת ${1}',
     search_ask_sources: 'מקורות',

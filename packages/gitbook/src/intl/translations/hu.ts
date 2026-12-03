@@ -36,6 +36,7 @@ export const hu: TranslationLanguage = {
     search_scope_variant_all: 'Minden tartalom',
     search_scope_variant_all_description: 'Minden elérhető változat',
     ask: 'Kérdezés',
+    reply: 'Válasz',
     search_ask: '"${1}" kérdezése',
     search_ask_description: 'Találja meg a választ ezzel: ${1}',
     search_ask_sources: 'Források',
