@@ -8,8 +8,10 @@ import {
     DropdownSubMenu,
     ToggleChevron,
 } from '../primitives';
+import { setLastSearchScope } from './last-scope';
 import { findSearchSection, type SearchSection, type SearchSectionItem } from './search-props';
-import { useSearchState, useSetSearchScope } from './useSearch';
+import { type SearchScope, useSearchState, useSetSearchState } from './useSearch';
+import { useCurrentContent } from '@/components/hooks';
 import { t, tString, useLanguage } from '@/intl/client';
 
 interface SearchScopeControlProps {
@@ -58,6 +60,21 @@ export function SearchScopeControl(props: SearchScopeControlProps) {
             ) : null}
         </div>
     );
+}
+
+/**
+ * Set the scope picked in the search, and remember it for the next searches on the site.
+ * Without a `section`, the selected section is kept.
+ */
+function useSetSearchScope() {
+    const { siteId } = useCurrentContent();
+    const state = useSearchState();
+    const setSearchState = useSetSearchState();
+
+    return (scope: SearchScope, section = state?.section ?? null) => {
+        setLastSearchScope(siteId, { scope, section });
+        setSearchState((prev) => (prev ? { ...prev, scope, section } : null));
+    };
 }
 
 function SearchScopeTitle() {

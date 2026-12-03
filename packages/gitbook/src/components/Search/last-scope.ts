@@ -1,19 +1,17 @@
-import type { SearchScope } from './useSearch';
+import { SEARCH_SCOPES, type SearchScope } from './useSearch';
 import { getLocalStorageItem, setLocalStorageItem } from '@/lib/browser';
 
-export type LastSearchScope = {
+type LastSearchScope = {
     scope: SearchScope;
     section: string | null;
 };
 
-const SEARCH_SCOPES: readonly unknown[] = [
-    'default',
-    'extended',
-    'current',
-] satisfies SearchScope[];
-
 function getStorageKey(siteId: string) {
     return `@gitbook/searchScope:${siteId}`;
+}
+
+function isSearchScope(value: unknown): value is SearchScope {
+    return (SEARCH_SCOPES as readonly unknown[]).includes(value);
 }
 
 /** Whether a scope was picked, as opposed to the default one that the URL leaves out. */
@@ -28,24 +26,16 @@ export function isCustomSearchScope(value: {
  * The search scope last set on the site, restored when the search is reopened on another page.
  */
 export function getLastSearchScope(siteId: string): LastSearchScope | null {
-    const value = getLocalStorageItem<unknown>(getStorageKey(siteId), null);
-    if (
-        !value ||
-        typeof value !== 'object' ||
-        !('scope' in value) ||
-        !SEARCH_SCOPES.includes(value.scope) ||
-        !('section' in value) ||
-        (value.section !== null && typeof value.section !== 'string')
-    ) {
+    const value = getLocalStorageItem<Partial<LastSearchScope> | null>(getStorageKey(siteId), null);
+    if (!value || !isSearchScope(value.scope)) {
         return null;
     }
-
-    return { scope: value.scope as SearchScope, section: value.section };
+    return {
+        scope: value.scope,
+        section: typeof value.section === 'string' ? value.section : null,
+    };
 }
 
 export function setLastSearchScope(siteId: string, value: LastSearchScope): void {
-    setLocalStorageItem(getStorageKey(siteId), {
-        scope: value.scope,
-        section: value.section,
-    });
+    setLocalStorageItem(getStorageKey(siteId), value);
 }
