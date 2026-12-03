@@ -24,25 +24,18 @@ const questionWords = new Set([
     'find',
 ]);
 
+const MIN_QUESTION_WORDS = 3;
+
 /**
- * Return true if an input query looks like a question.
+ * Return true if an input query reads as a question rather than as keywords.
+ * Kept strict: each match can start an AI answer.
  */
 export function isQuestion(query: string): boolean {
-    if (query.length > 25 || query.includes('?') || query.includes(' ')) {
-        return true;
-    }
+    const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
 
-    const words = query.toLowerCase().trim().split(/\s+/);
-
-    if (words.length === 0) {
+    if (words.length < MIN_QUESTION_WORDS) {
         return false;
     }
 
-    for (const word of words) {
-        if (questionWords.has(word)) {
-            return true;
-        }
-    }
-
-    return false;
+    return query.includes('?') || questionWords.has(words[0] ?? '');
 }

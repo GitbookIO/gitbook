@@ -1,16 +1,16 @@
 'use client';
 
-import { readStreamableValue } from 'ai/rsc';
 import React from 'react';
 
 import { Icon } from '@gitbook/icons';
 
 import { AIResponseFeedback, AISearchIcon } from '../AIChat';
 import { HoldMessage } from '../AIChat/AIChatMessages';
-import { getInsightsSession, useTrackEvent } from '../Insights';
+import { useTrackEvent } from '../Insights';
 import { Button, Link } from '../primitives';
+import { type AskStream, findAskPreview, startAskStream } from './search-ask-stream';
 import { useSearchAskContext } from './SearchAskContext';
-import { type AskAnswerResult, type AskAnswerSource, streamAskQuestion } from './server-actions';
+import type { AskAnswerResult, AskAnswerSource } from './server-actions';
 import { useSearchLink, useSetSearchState } from './useSearch';
 import { useLanguage } from '@/intl/client';
 import { t, tString } from '@/intl/translate';
@@ -38,47 +38,35 @@ export function SearchAskAnswer(props: { query: string; asEmbeddable?: boolean }
     const language = useLanguage();
     const trackEvent = useTrackEvent();
     const [askState, setAskState] = useSearchAskContext();
+    // Kept across the effect re-run of development mode, so it doesn't ask twice.
+    const streamRef = React.useRef<{
+        query: string;
+        asEmbeddable?: boolean;
+        stream: AskStream;
+    } | null>(null);
 
     React.useEffect(() => {
-        let cancelled = false;
-
-        setAskState({ type: 'loading' });
-
-        (async () => {
+        let current = streamRef.current;
+        if (current?.query !== query || current.asEmbeddable !== asEmbeddable) {
             trackEvent({
                 type: 'ask_question',
                 query,
             });
 
-            const { stream } = await streamAskQuestion({
-                question: query,
+            current = {
+                query,
                 asEmbeddable,
-                session: await getInsightsSession(),
-            });
-            for await (const chunk of readStreamableValue(stream)) {
-                if (cancelled) {
-                    return;
-                }
+                stream:
+                    findAskPreview(query, asEmbeddable) ??
+                    startAskStream({ question: query, asEmbeddable }),
+            };
+            streamRef.current = current;
+        }
 
-                if (chunk) {
-                    setAskState({ type: 'answer', answer: chunk });
-                }
-            }
-        })().catch(() => {
-            if (cancelled) {
-                return;
-            }
-
-            setAskState({ type: 'error' });
-        });
-
-        return () => {
-            // During development, the useEffect is called twice and the second call doesn't process the stream,
-            // causing the component to get stuck in the loading state.
-            if (process.env.NODE_ENV !== 'development') {
-                cancelled = true;
-            }
-        };
+        const { stream } = current;
+        const sync = () => setAskState(stream.getSnapshot().state);
+        sync();
+        return stream.subscribe(sync);
     }, [asEmbeddable, query, setAskState, trackEvent]);
 
     React.useEffect(() => {

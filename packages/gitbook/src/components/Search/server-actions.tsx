@@ -17,6 +17,7 @@ import { isAIEnabled, isAISearchEnabled } from '@/components/utils/isAIChatEnabl
 import { getAskForwardedHeaders, getAskVisitorAgent } from '@/lib/ask-visitor';
 import type { GitBookSiteContext } from '@/lib/context';
 import { throwIfDataError } from '@/lib/data';
+import { getNodeText } from '@/lib/document';
 import { toEmbeddableLinkForPublishedContent } from '@/lib/embeddable-linker';
 import { getSiteURLDataFromMiddleware } from '@/lib/middleware';
 import { resolvePageId } from '@/lib/pages';
@@ -35,6 +36,8 @@ export interface AskAnswerSource {
 export interface AskAnswerResult {
     /** Undefined if no answer. */
     body?: React.ReactNode;
+    /** Plain text of the answer, only when requested with `withText`. */
+    text?: string;
     followupQuestions: string[];
     sources: AskAnswerSource[];
 }
@@ -46,10 +49,12 @@ export async function streamAskQuestion({
     asEmbeddable,
     question,
     session,
+    withText,
 }: {
     asEmbeddable?: boolean;
     question: string;
     session: SiteInsightsSession;
+    withText?: boolean;
 }) {
     return traceErrorOnly('Search.streamAskQuestion', async () => {
         const responseStream = createStreamableValue<AskAnswerResult | undefined>();
@@ -129,6 +134,7 @@ export async function streamAskQuestion({
                         answer: chunk.answer,
                         asEmbeddable: Boolean(asEmbeddable),
                         spacePages: pages,
+                        withText: Boolean(withText),
                     })
                 );
             }
@@ -195,10 +201,12 @@ async function transformAnswer(
         answer,
         asEmbeddable,
         spacePages,
+        withText,
     }: {
         answer: SearchAIAnswer;
         asEmbeddable: boolean;
         spacePages: Map<string, RevisionPage[]>;
+        withText: boolean;
     }
 ): Promise<AskAnswerResult> {
     const sources = (
@@ -268,7 +276,28 @@ async function transformAnswer(
                     style="*:animate-blur-in-slow space-y-5 *:origin-top-left"
                 />
             ) : null,
+        text:
+            withText && answer.answer && 'document' in answer.answer
+                ? getAnswerText(answer.answer.document)
+                : undefined,
         followupQuestions: answer.followupQuestions,
         sources,
     };
+}
+
+/**
+ * Plain text of an answer, with a space between blocks so paragraphs and list items don't run together.
+ */
+function getAnswerText(node: Parameters<typeof getNodeText>[0]): string {
+    if (node.object !== 'text' && 'nodes' in node) {
+        const children = node.nodes as Parameters<typeof getNodeText>[0][];
+        if (children.some((child) => child.object === 'block' || child.object === 'fragment')) {
+            return children
+                .map((child) => getAnswerText(child))
+                .filter(Boolean)
+                .join(' ');
+        }
+    }
+
+    return getNodeText(node).trim();
 }
