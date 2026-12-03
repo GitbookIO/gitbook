@@ -290,6 +290,9 @@ export async function generateSitePageMetadata(props: SitePageProps): Promise<Me
         title,
         description: page.description ?? '',
         keywords: page.keywords?.length ? page.keywords : undefined,
+        other: {
+            'gitbook:page-tag': page.tags?.map(({ tag }) => tag.tag) ?? [],
+        },
         alternates: {
             canonical,
             languages: alternates?.languages,
