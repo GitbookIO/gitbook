@@ -12,6 +12,10 @@ import {
 } from '@gitbook/api';
 
 import { getPageMarkdownForMcp } from './pageSections';
+import {
+    type SearchResultGroup,
+    orderSearchResultGroups,
+} from '@/app/sites/dynamic/[mode]/[siteURL]/[siteData]/~gitbook/search/orderSearchResults';
 import type { SearchSiteContentScope } from '@/components/Search/search-types';
 import { resolveSitePageFromURL } from '@/components/SitePage/fetch';
 import { isAIEnabled } from '@/components/utils/isAIChatEnabled';
@@ -125,18 +129,16 @@ export function createSiteMcpTools(
                     request,
                 });
 
-                return {
-                    content: results.flatMap((result) => {
+                const groups: SearchResultGroup<{ type: 'text'; text: string }>[] = results.map(
+                    (result) => {
                         if (result.type === 'record') {
+                            const lines = [`Title: ${result.title}`, `Link: ${result.url}`];
+                            if (result.description) {
+                                lines.push(`Content: ${result.description}`);
+                            }
                             return {
-                                type: 'text',
-                                text: [
-                                    `Title: ${result.title}`,
-                                    `Link: ${result.url}`,
-                                    result.description ? `Content: ${result.description}` : '',
-                                ]
-                                    .filter(Boolean)
-                                    .join('\n'),
+                                type: 'context',
+                                results: [{ type: 'text', text: lines.join('\n') }],
                             };
                         }
 
@@ -146,40 +148,54 @@ export function createSiteMcpTools(
                         );
                         const spaceURL = found?.siteSpace.urls.published;
                         if (!spaceURL) {
-                            return [];
+                            return { type: 'pages', results: [] };
                         }
 
-                        return result.pages.map((pageResult) => {
-                            // The search API returns sections ordered highest-score-first, so
-                            // the first section with a body is the best-scoring preview.
-                            const section = (pageResult.sections ?? []).find(
-                                (section) => section.body
-                            );
-                            // A page-level match comes with an arbitrary section: link the page.
-                            const matchedSection =
-                                section?.resultType !== 'page' ? section : undefined;
-                            const url = linker.toAbsoluteURL(
-                                linker.toLinkForContent(
-                                    joinPathWithBaseURL(
-                                        spaceURL,
-                                        matchedSection?.path ?? pageResult.path
+                        return {
+                            type: 'pages',
+                            results: result.pages.map((pageResult) => {
+                                // The search API returns sections ordered highest-score-first, so
+                                // the first section with a body is the best-scoring preview.
+                                const section = (pageResult.sections ?? []).find(
+                                    (entry) => entry.body
+                                );
+                                // A page-level match comes with an arbitrary section: link the page.
+                                let matchedSection: typeof section;
+                                if (section?.resultType !== 'page') {
+                                    matchedSection = section;
+                                }
+                                const url = linker.toAbsoluteURL(
+                                    linker.toLinkForContent(
+                                        joinPathWithBaseURL(
+                                            spaceURL,
+                                            matchedSection?.path ?? pageResult.path
+                                        )
                                     )
-                                )
-                            );
+                                );
 
-                            return {
-                                type: 'text',
-                                text: [
-                                    `Title: ${pageResult.title}`,
-                                    matchedSection?.title ? `Section: ${matchedSection.title}` : '',
-                                    `Link: ${url}`,
-                                    section ? `Content: ${section.body}` : '',
-                                ]
-                                    .filter(Boolean)
-                                    .join('\n'),
-                            };
-                        });
-                    }),
+                                const lines = [`Title: ${pageResult.title}`];
+                                if (matchedSection?.title) {
+                                    lines.push(`Section: ${matchedSection.title}`);
+                                }
+                                lines.push(`Link: ${url}`);
+                                if (section) {
+                                    lines.push(`Content: ${section.body}`);
+                                }
+
+                                return {
+                                    rank: pageResult.rank,
+                                    result: {
+                                        type: 'text',
+                                        text: lines.join('\n'),
+                                    },
+                                };
+                            }),
+                        };
+                    }
+                );
+
+                return {
+                    content: orderSearchResultGroups(groups),
                 };
             },
         }),
