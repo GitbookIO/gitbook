@@ -152,7 +152,7 @@ export function PaginatedUpdatesBody(props: { children: React.ReactNode }) {
     const language = useLanguage();
     if (updates?.view.status === 'loading') {
         return (
-            <div className={tcls(CONTENT_STYLE_REDUCED, 'flex flex-col gap-20')}>
+            <div className={tcls(CONTENT_STYLE_REDUCED, '@container flex flex-col gap-20')}>
                 <SkeletonUpdate />
                 <SkeletonUpdate />
                 <SkeletonUpdate />

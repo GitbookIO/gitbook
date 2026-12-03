@@ -136,9 +136,9 @@ export function SkeletonUpdate(props: { id?: string; className?: ClassValue }) {
             id={id}
             role="status"
             aria-busy
-            className={tcls('flex flex-col gap-2 md:flex-row md:gap-4 lg:gap-8', className)}
+            className={tcls('flex flex-col gap-3 @3xl:flex-row @3xl:gap-6', className)}
         >
-            <div className="w-40 shrink-0">
+            <div className="shrink-0 @3xl:w-36">
                 <LoadingItem className="h-4 w-28" />
             </div>
             <SkeletonParagraph lines={6} className="min-w-0 flex-1" />

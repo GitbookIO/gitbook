@@ -15,6 +15,17 @@ import {
 import { getRevisionTags, resolveBlockTags } from '@/lib/tags';
 import { tcls } from '@/lib/tailwind';
 
+// The date sits on top of the content, and moves to a side column only once the updates block
+// (the closest `@container`) is as wide as the default content width. Mirrored in `SkeletonUpdate`.
+const UPDATE_LAYOUT_STYLE = 'relative flex flex-col gap-3 @3xl:flex-row @3xl:gap-6';
+
+// Sized to fit the longest date of each format in most locales.
+const DATE_COLUMN_WIDTH = {
+    full: '@3xl:w-36',
+    short: '@3xl:w-30',
+    numeric: '@3xl:w-24',
+} as const;
+
 export function Update(props: BlockProps<DocumentBlockUpdate>) {
     const { block, style, ancestorBlocks, ...contextProps } = props;
 
@@ -48,12 +59,14 @@ export function Update(props: BlockProps<DocumentBlockUpdate>) {
     return (
         <FilteredUpdate
             tagSlugs={resolvedTags.map((tag) => tag.slug)}
-            className={tcls('relative flex flex-col gap-2 md:flex-row md:gap-4 lg:gap-8', style)}
+            className={tcls(UPDATE_LAYOUT_STYLE, style)}
         >
             <div
                 className={tcls(
-                    // Date is only sticky on larger screens when we use flex-row layout, with 0px fallback to prevent flicker and flaky tests before JS sets the variable
-                    'h-fit w-40 min-w-40 shrink-0 md:sticky md:top-[calc(var(--toc-top-offset,0px)+8px)]!'
+                    'flex flex-wrap items-center gap-x-3 gap-y-2',
+                    // 0px fallback prevents flicker and flaky tests before JS sets the variable.
+                    '@3xl:block @3xl:h-fit @3xl:shrink-0 @3xl:sticky @3xl:top-[calc(var(--toc-top-offset,0px)+8px)]!',
+                    DATE_COLUMN_WIDTH[dateFormat]
                 )}
             >
                 <time
@@ -64,7 +77,7 @@ export function Update(props: BlockProps<DocumentBlockUpdate>) {
                     {dateFormatter.format(parsedDate)}
                 </time>
                 {resolvedTags.length > 0 ? (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap gap-1.5 @3xl:mt-2">
                         {resolvedTags.map((tag) => (
                             <Tag key={tag.slug} tag={tag} />
                         ))}
