@@ -288,6 +288,39 @@ const searchTestCases: Test[] = [
         },
     },
     {
+        // The popover used to scroll with the page and snap back a frame later. RND-14820.
+        name: 'Search - Popover stays in place while the page scrolls',
+        url: getCustomizationURL({
+            ai: {
+                mode: CustomizationAIMode.None,
+            },
+        }),
+        screenshot: false,
+        run: async (page) => {
+            await waitForCookiesDialog(page);
+            const searchInput = page.getByTestId('search-input');
+            await searchInput.focus();
+            await searchInput.fill('gitbook');
+
+            const searchPopup = page.getByTestId('search-popover');
+            await expect(searchPopup.getByTestId('search-page-result').first()).toBeVisible({
+                timeout: 10_000,
+            });
+            // Measure synchronously after scrolling, before any scroll listener can reposition it.
+            const { scrollY, topBefore, topAfter } = await searchPopup.evaluate((popup) => {
+                const topBefore = popup.getBoundingClientRect().top;
+                window.scrollBy(0, 200);
+                return {
+                    scrollY: window.scrollY,
+                    topBefore,
+                    topAfter: popup.getBoundingClientRect().top,
+                };
+            });
+            expect(scrollY).toBeGreaterThan(0);
+            expect(topAfter).toBe(topBefore);
+        },
+    },
+    {
         // `fill()` bypasses key events, so it can't catch a swallowed key. RND-12484.
         name: 'Search - AI Mode: None - Typing multi-word queries',
         url: getCustomizationURL({
