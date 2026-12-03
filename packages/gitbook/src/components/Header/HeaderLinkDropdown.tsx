@@ -41,29 +41,33 @@ export function HeaderLinkDropdown(props: {
         children,
     } = props;
 
+    // The open menu renders focus guards beside its trigger; this wrapper keeps them from
+    // shifting the `.header-links > :nth-child()` overflow rules, which made the header flicker.
     return (
-        <DropdownMenu
-            className={dropdownClassName}
-            button={
-                !hasTarget || !linkTarget ? (
-                    <HeaderItemDropdown headerPreset={headerPreset} title={title} />
-                ) : (
-                    <HeaderLinkNavItem
-                        linkTarget={linkTarget}
-                        linkStyle={linkStyle}
-                        headerPreset={headerPreset}
-                        title={title}
-                        isDropdown
-                        href={href}
-                        isSiteAuthLoginHref={isSiteAuthLoginHref}
-                    />
-                )
-            }
-            nativeButton={false}
-            openOnHover={true}
-        >
-            {children}
-        </DropdownMenu>
+        <div className="header-link-dropdown contents">
+            <DropdownMenu
+                className={dropdownClassName}
+                button={
+                    !hasTarget || !linkTarget ? (
+                        <HeaderItemDropdown headerPreset={headerPreset} title={title} />
+                    ) : (
+                        <HeaderLinkNavItem
+                            linkTarget={linkTarget}
+                            linkStyle={linkStyle}
+                            headerPreset={headerPreset}
+                            title={title}
+                            isDropdown
+                            href={href}
+                            isSiteAuthLoginHref={isSiteAuthLoginHref}
+                        />
+                    )
+                }
+                nativeButton={false}
+                openOnHover={true}
+            >
+                {children}
+            </DropdownMenu>
+        </div>
     );
 }
 
