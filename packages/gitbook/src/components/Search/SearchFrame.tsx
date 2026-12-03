@@ -137,6 +137,7 @@ export function SearchFrame(props: {
                                           key={assistant.id}
                                           query={query}
                                           assistant={assistant}
+                                          asEmbeddable={asEmbeddable}
                                           active={cursor === results.length + index}
                                           onHover={() => onResultHover?.(results.length + index)}
                                           onSelect={onResultSelect}
