@@ -308,6 +308,8 @@ const searchTestCases: Test[] = [
             });
             // Measure synchronously after scrolling, before any scroll listener can reposition it.
             const { scrollY, topBefore, topAfter } = await searchPopup.evaluate((popup) => {
+                // The test page is barely taller than the viewport.
+                document.body.style.minHeight = '300vh';
                 const topBefore = popup.getBoundingClientRect().top;
                 window.scrollBy(0, 200);
                 return {
