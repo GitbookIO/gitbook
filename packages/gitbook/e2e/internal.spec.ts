@@ -12,7 +12,9 @@ import {
     CustomizationIconsStyle,
     CustomizationPageActionType,
     CustomizationSidebarListStyle,
+    CustomizationTheme,
     GitBookAPI,
+    type CustomizationHeaderItem,
     SiteSocialAccountPlatform,
 } from '@gitbook/api';
 import type { GitBookNavigateEvent, GitBookStandalone } from '@gitbook/embed';
@@ -55,6 +57,17 @@ const AI_PROMPT = [
 
 // Leaves room for two header links before the rest collapse into "more".
 const HEADER_OVERFLOW_VIEWPORT_WIDTH = 1024;
+
+const dropdownHeaderLinks: CustomizationHeaderItem[] = [
+    'Learn',
+    'Documentation',
+    'Support',
+    'Community',
+].map((title) => ({
+    title,
+    to: null,
+    links: [{ title: 'Home', to: { kind: 'url', url: 'https://www.gitbook.com' } }],
+}));
 
 // `InsightsProvider` debounces its flushes by 1.5s.
 const INSIGHTS_FLUSH_TIMEOUT = 3000;
@@ -2305,16 +2318,7 @@ const testCases: TestsCase[] = [
                 url: getCustomizationURL({
                     header: {
                         preset: CustomizationHeaderPreset.Default,
-                        links: ['Learn', 'Documentation', 'Support', 'Community'].map((title) => ({
-                            title,
-                            to: null,
-                            links: [
-                                {
-                                    title: 'Home',
-                                    to: { kind: 'url', url: 'https://www.gitbook.com' },
-                                },
-                            ],
-                        })),
+                        links: dropdownHeaderLinks,
                     },
                 }),
                 screenshot: false,
@@ -2348,6 +2352,31 @@ const testCases: TestsCase[] = [
                     await nav.getByText('Learn', { exact: true }).hover();
                     await expect(page.getByTestId('dropdown-menu')).toBeVisible();
                     expect(await layout()).toEqual(before);
+                },
+            },
+            {
+                // On a bold header, the open-menu colour used to turn the trigger near-black. RND-14782.
+                name: 'An open dropdown keeps its trigger readable on a bold header',
+                url: getCustomizationURL({
+                    styling: { theme: CustomizationTheme.Bold },
+                    header: { links: dropdownHeaderLinks },
+                }),
+                screenshot: false,
+                run: async (page) => {
+                    await waitForCookiesDialog(page);
+                    const trigger = page
+                        .locator('nav.header-links')
+                        .getByText('Learn', { exact: true });
+                    await trigger.hover();
+                    const menu = page.getByTestId('dropdown-menu');
+                    await expect(menu).toBeVisible();
+                    const hoverColor = await trigger.evaluate(
+                        (element) => getComputedStyle(element).color
+                    );
+
+                    await menu.getByRole('menuitem', { name: 'Home' }).hover();
+                    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+                    await expect(trigger).toHaveCSS('color', hoverColor);
                 },
             },
         ],

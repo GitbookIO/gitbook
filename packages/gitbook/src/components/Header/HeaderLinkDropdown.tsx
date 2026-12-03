@@ -162,7 +162,9 @@ function getHeaderLinkClassName(_props: { headerPreset: CustomizationHeaderPrese
         'links-accent:py-0.5', // Prevent underline from being cut off at the bottom
 
         'theme-bold:text-header-link',
-        'hover:theme-bold:text-header-link/7!'
+        'hover:theme-bold:text-header-link/7!',
+        // Without this, the light-header `aria-expanded` colour wins while the pointer is in the menu.
+        'aria-expanded:theme-bold:text-header-link/7!'
     );
 }
 
