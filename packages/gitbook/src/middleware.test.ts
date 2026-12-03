@@ -9,6 +9,7 @@ import { NextRequest } from 'next/server';
 import { middleware } from './middleware';
 import { getSiteURLDataFromParams } from '@/app/utils';
 import { getVisitorAuthBasePath } from '@/lib/data/visitor';
+import * as env from '@/lib/env';
 import { GITBOOK_API_URL } from '@/lib/env';
 import { MiddlewareHeaders } from '@/lib/middleware';
 import { removeTrailingSlash } from '@/lib/paths';
@@ -597,5 +598,139 @@ describe('Middleware header sanitization', () => {
                 signatureAgent: "x27),preview:!t,2527',)25 café",
             });
         }
+    });
+});
+
+describe('Server action origin', () => {
+    const ACTION_ID = 'a'.repeat(42);
+
+    async function getForwardedHeaders(
+        url: string,
+        headers: Record<string, string>,
+        options: { body?: BodyInit; withNextAction?: boolean } = {}
+    ) {
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({
+                site: 'site_1',
+                siteSpace: 'variant',
+                space: 'space',
+                organization: 'org',
+                apiToken: 'content-token',
+                pathname: 'page',
+                basePath: '/docs/',
+                siteBasePath: '/docs/',
+                canonicalUrl: 'https://docs.example.com/docs/page',
+                complete: true,
+            })
+        );
+        const defaultHeaders: Record<string, string> = {};
+        if (options.withNextAction !== false) {
+            defaultHeaders['content-type'] = 'text/plain;charset=UTF-8';
+            defaultHeaders['next-action'] = ACTION_ID;
+        }
+        const request = new NextRequest(url, {
+            method: 'POST',
+            body: options.body ?? '[]',
+            headers: {
+                ...defaultHeaders,
+                ...headers,
+            },
+        });
+        const cookiesSpy = spyOn(nextHeaders, 'cookies').mockResolvedValue(
+            RequestCookiesAdapter.seal(request.cookies)
+        );
+        let response;
+        try {
+            response = await middleware(request);
+        } finally {
+            cookiesSpy.mockRestore();
+        }
+
+        expect(response.headers.get('x-middleware-rewrite')).not.toBeNull();
+        return {
+            origin: response.headers.get('x-middleware-request-origin'),
+            forwardedHost: response.headers.get('x-middleware-request-x-forwarded-host'),
+        };
+    }
+
+    it.each([
+        ['the public site origin', 'https://docs.example.com', 'https://origin.example.com'],
+        ['the proxy origin', 'https://proxy.gitbook.site', 'https://origin.example.com'],
+        ['a cross-site origin', 'https://attacker.example', 'null'],
+        ['the instance origin', 'https://origin.example.com', 'null'],
+        ['a different scheme', 'http://docs.example.com', 'null'],
+        ['an opaque origin', 'null', 'null'],
+        ['a malformed origin', 'not an origin', 'null'],
+    ])('forwards %s on a proxied site', async (_name, origin, expected) => {
+        const forwarded = await getForwardedHeaders('https://origin.example.com/ignored', {
+            'x-gitbook-url': 'https://proxy.gitbook.site/sites/site_1/page',
+            'x-gitbook-url-signature': 'internal',
+            origin,
+        });
+
+        expect(forwarded).toEqual({ origin: expected, forwardedHost: 'origin.example.com' });
+    });
+
+    it.each([
+        ['the site origin', 'https://docs.example.com', 'https://docs.example.com'],
+        ['a cross-site origin', 'https://attacker.example', 'null'],
+    ])('forwards %s on a forwarded host', async (_name, origin, expected) => {
+        const forwarded = await getForwardedHeaders('https://docs.example.com/docs/page', {
+            'x-forwarded-host': 'docs.example.com',
+            origin,
+        });
+
+        expect(forwarded).toEqual({ origin: expected, forwardedHost: 'docs.example.com' });
+    });
+
+    it.each([
+        [
+            'the local host origin',
+            'localhost:3000',
+            'http://localhost:3000',
+            'http://localhost:3000',
+        ],
+        [
+            'a LAN host origin',
+            '192.168.1.50:3000',
+            'http://192.168.1.50:3000',
+            'http://localhost:3000',
+        ],
+        ['a cross-site origin', '192.168.1.50:3000', 'https://attacker.example', 'null'],
+    ])('forwards %s in /url/ mode', async (_name, host, origin, expected) => {
+        const hostSpy = spyOn(env, 'isGitBookHostURL').mockReturnValue(true);
+        try {
+            const forwarded = await getForwardedHeaders(
+                'http://localhost:3000/url/docs.example.com/docs/page',
+                { host, origin }
+            );
+
+            expect(forwarded).toEqual({ origin: expected, forwardedHost: 'localhost:3000' });
+        } finally {
+            hostSpy.mockRestore();
+        }
+    });
+
+    it('forwards null for a cross-site multipart form POST without a next-action header', async () => {
+        const formData = new FormData();
+        formData.set('1_field', 'value');
+        const forwarded = await getForwardedHeaders(
+            'https://docs.example.com/docs/page',
+            {
+                'x-forwarded-host': 'docs.example.com',
+                origin: 'https://attacker.example',
+            },
+            { body: formData, withNextAction: false }
+        );
+
+        expect(forwarded).toEqual({ origin: 'null', forwardedHost: 'docs.example.com' });
+    });
+
+    it('does not add an origin the browser did not send', async () => {
+        const forwarded = await getForwardedHeaders('https://docs.example.com/docs/page', {
+            'x-forwarded-host': 'docs.example.com',
+        });
+
+        expect(forwarded).toEqual({ origin: null, forwardedHost: 'docs.example.com' });
     });
 });

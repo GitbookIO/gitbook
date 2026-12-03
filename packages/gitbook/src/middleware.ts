@@ -678,9 +678,17 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
             routeType = 'dynamic';
         }
 
-        // Pass a x-forwarded-host and origin that are equal to ensure Next doesn't block server actions when proxied
+        // Pin x-forwarded-host to this instance so it matches the edge runtime's forwarded host, and only map verified site origins to match it
         requestHeaders.set('x-forwarded-host', request.nextUrl.host);
-        requestHeaders.set('origin', request.nextUrl.origin);
+        const forwardedOrigin = getForwardedOrigin({
+            request,
+            mode,
+            siteRequestURL,
+            siteCanonicalURL,
+        });
+        if (forwardedOrigin) {
+            requestHeaders.set('origin', forwardedOrigin);
+        }
 
         const siteURLWithoutProtocol = `${siteCanonicalURL.host}${siteURLData.basePath}`;
         const {
@@ -1304,6 +1312,36 @@ function createSanitizedRequestHeaders(headers: Headers): Headers {
         sanitized.delete(header);
     }
     return sanitized;
+}
+
+/**
+ * Map a browser Origin matching this site's request or canonical origin to the instance origin, and any other Origin to `null`.
+ */
+function getForwardedOrigin(input: {
+    request: NextRequest;
+    mode: URLWithMode['mode'];
+    siteRequestURL: URL;
+    siteCanonicalURL: URL;
+}): string | null {
+    const { request, mode, siteRequestURL, siteCanonicalURL } = input;
+    const origin = request.headers.get('origin');
+    if (!origin) {
+        return null;
+    }
+
+    let siteOrigins = [siteRequestURL.origin, siteCanonicalURL.origin];
+    if (mode === 'url') {
+        siteOrigins = [request.nextUrl.origin];
+        const requestHost = request.headers.get('host');
+        if (requestHost) {
+            siteOrigins.push(`${request.nextUrl.protocol}//${requestHost}`);
+        }
+    }
+    if (siteOrigins.includes(origin)) {
+        return request.nextUrl.origin;
+    }
+
+    return 'null';
 }
 
 /**
