@@ -29,6 +29,10 @@ export default async function Page(props: {
     }
 
     const { context } = await getDynamicSiteContext(params);
+    if (siteId !== context.site.id) {
+        notFound();
+    }
+
     // Proxied sites scope the visitor cookie to the proxy's URL, not the site's public one.
     const visitorToken = getVisitorToken({
         cookies: (await cookies()).getAll(),
@@ -43,8 +47,12 @@ export default async function Page(props: {
     }
 
     try {
-        const consent = await startSiteOAuthConsent({ siteId, interactionId, jwtToken });
-        return <ConsentScreen siteId={siteId} context={context} consent={consent} />;
+        const consent = await startSiteOAuthConsent({
+            siteId: context.site.id,
+            interactionId,
+            jwtToken,
+        });
+        return <ConsentScreen context={context} consent={consent} />;
     } catch (error) {
         if (error instanceof SiteOAuthConsentError) {
             return <ConsentError context={context} />;

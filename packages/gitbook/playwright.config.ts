@@ -1,7 +1,18 @@
 import { defineConfig, devices } from '@playwright/test';
 
+import { VERCEL_BYPASS_STORAGE_STATE, isVercelProtectionBypassEnabled } from './e2e/global-setup';
+
+let storageState: string | undefined;
+let trace: 'off' | 'on-first-retry' = 'on-first-retry';
+if (isVercelProtectionBypassEnabled()) {
+    storageState = VERCEL_BYPASS_STORAGE_STATE;
+    // Traces record Cookie headers and Argos uploads them publicly.
+    trace = 'off';
+}
+
 export default defineConfig({
     testDir: './e2e',
+    globalSetup: './e2e/global-setup.ts',
     fullyParallel: true,
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 2 : 0,
@@ -38,8 +49,9 @@ export default defineConfig({
         },
     ],
     use: {
-        trace: 'on-first-retry',
+        trace,
         screenshot: 'only-on-failure',
+        storageState,
         contextOptions: {
             reducedMotion: 'reduce',
         },

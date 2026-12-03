@@ -2,7 +2,11 @@ import { describe, expect, it } from 'bun:test';
 
 import type { SiteExternalLink, SiteSection, SiteSectionGroup } from '@gitbook/api';
 
-import { filterSectionsAndGroupsWithHiddenSiteSpaces } from './context';
+import {
+    type SiteURLData,
+    filterSectionsAndGroupsWithHiddenSiteSpaces,
+    getBaseContext,
+} from './context';
 
 function makeExternalLink(id: string): SiteExternalLink {
     return {
@@ -35,5 +39,28 @@ describe('filterSectionsAndGroupsWithHiddenSiteSpaces', () => {
         const link = makeExternalLink('external');
 
         expect(filterSectionsAndGroupsWithHiddenSiteSpaces([hiddenSection, link])).toEqual([link]);
+    });
+});
+
+describe('getBaseContext', () => {
+    it('throws when siteURLData.apiToken is missing', () => {
+        const siteURLData = {
+            organization: 'org_1',
+            site: 'site_1',
+            siteSpace: 'space_1',
+            space: 'space_1',
+            siteBasePath: '/',
+            basePath: '/',
+            imagesContextId: 'img_1',
+            apiToken: '',
+        } as unknown as SiteURLData;
+
+        expect(() =>
+            getBaseContext({
+                siteURL: 'https://docs.example.com/',
+                siteURLData,
+                urlMode: 'url-host',
+            })
+        ).toThrow('Missing site API token');
     });
 });

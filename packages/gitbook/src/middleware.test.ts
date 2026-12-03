@@ -1,14 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { RequestCookiesAdapter } from 'next/dist/server/web/spec-extension/adapters/request-cookies';
+import {
+    MutableRequestCookiesAdapter,
+    RequestCookiesAdapter,
+} from 'next/dist/server/web/spec-extension/adapters/request-cookies';
 import * as nextHeaders from 'next/headers';
 import { NextRequest } from 'next/server';
 
 import { middleware } from './middleware';
+import { getSiteURLDataFromParams } from '@/app/utils';
 import { getVisitorAuthBasePath } from '@/lib/data/visitor';
+import * as env from '@/lib/env';
 import { GITBOOK_API_URL } from '@/lib/env';
 import { MiddlewareHeaders } from '@/lib/middleware';
 import { removeTrailingSlash } from '@/lib/paths';
 import {
+    getPathScopedCookieName,
     getVisitorAuthCookieName,
     getVisitorAuthCookieValue,
     getVisitorToken,
@@ -369,5 +375,362 @@ describe('Prototype safety in middleware', () => {
         const rewrite = response.headers.get('x-middleware-rewrite');
         expect(rewrite).not.toBeNull();
         expect(new URL(rewrite!).pathname).toEndWith('/toString');
+    });
+});
+
+describe('Middleware header sanitization', () => {
+    it('strips incoming internal middleware headers on public dynamic site routes', async () => {
+        const url = new URL('https://docs.example.com/~gitbook/pdf');
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({
+                site: 'site',
+                siteSpace: 'variant',
+                space: 'space',
+                organization: 'org',
+                apiToken: 'content-token',
+                pathname: '~gitbook/pdf',
+                basePath: '',
+                siteBasePath: '',
+                canonicalUrl: url.toString(),
+                complete: true,
+            })
+        );
+
+        const request = new NextRequest(url, {
+            headers: {
+                'x-forwarded-host': url.host,
+                'user-agent': 'test-client',
+                [MiddlewareHeaders.Customization]: 'styling:(theme:clean)',
+                [MiddlewareHeaders.Theme]: 'dark',
+                [MiddlewareHeaders.APIToken]: 'ignored-token',
+                [MiddlewareHeaders.SiteURLData]: '{"site":"ignored"}',
+                cookie: `${MiddlewareHeaders.Customization}=variant:%25ZZ`,
+            },
+        });
+        expect(request.cookies.get(MiddlewareHeaders.Customization)?.value).toBe('variant:%ZZ');
+        const cookiesSpy = spyOn(nextHeaders, 'cookies').mockResolvedValue(
+            RequestCookiesAdapter.seal(request.cookies)
+        );
+        let response;
+        try {
+            response = await middleware(request);
+        } finally {
+            cookiesSpy.mockRestore();
+        }
+
+        expect(response.headers.get('x-middleware-rewrite')).not.toBeNull();
+        expect(
+            response.headers.get(`x-middleware-request-${MiddlewareHeaders.Customization}`)
+        ).toBeNull();
+        expect(response.headers.get(`x-middleware-request-${MiddlewareHeaders.Theme}`)).toBeNull();
+        expect(
+            response.headers.get(`x-middleware-request-${MiddlewareHeaders.APIToken}`)
+        ).toBeNull();
+        expect(response.headers.get('x-middleware-request-user-agent')).toBe('test-client');
+        expect(
+            JSON.parse(
+                response.headers.get(`x-middleware-request-${MiddlewareHeaders.SiteURLData}`)!
+            )
+        ).toMatchObject({ site: 'site', apiToken: 'content-token' });
+    });
+
+    it('still forwards customization and theme overrides on preview requests', async () => {
+        const customization = 'styling:(theme:clean)';
+        const url = new URL(
+            `https://docs.example.com/page?customization=${encodeURIComponent(customization)}&theme=dark`
+        );
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({
+                site: 'site',
+                siteSpace: 'variant',
+                space: 'space',
+                organization: 'org',
+                apiToken: 'content-token',
+                pathname: 'page',
+                basePath: '',
+                siteBasePath: '',
+                canonicalUrl: 'https://docs.example.com/page',
+                preview: true,
+                complete: true,
+            })
+        );
+
+        const request = new NextRequest(url, {
+            headers: {
+                'x-forwarded-host': url.host,
+                [MiddlewareHeaders.Customization]: 'client:(a:1)',
+                [MiddlewareHeaders.Theme]: 'light',
+                [MiddlewareHeaders.APIToken]: 'ignored-token',
+            },
+        });
+        const mutableCookies = MutableRequestCookiesAdapter.wrap(request.cookies);
+        const cookiesSpy = spyOn(nextHeaders, 'cookies').mockResolvedValue({
+            get: mutableCookies.get.bind(mutableCookies),
+            getAll: mutableCookies.getAll.bind(mutableCookies),
+            has: mutableCookies.has.bind(mutableCookies),
+            set: mutableCookies.set.bind(mutableCookies),
+            delete: mutableCookies.delete.bind(mutableCookies),
+            size: request.cookies.size,
+            [Symbol.iterator]: () => request.cookies[Symbol.iterator](),
+            toString: mutableCookies.toString.bind(mutableCookies),
+        });
+        let response;
+        try {
+            response = await middleware(request);
+        } finally {
+            cookiesSpy.mockRestore();
+        }
+
+        expect(
+            response.headers.get(`x-middleware-request-${MiddlewareHeaders.Customization}`)
+        ).toBe(encodeURIComponent(customization));
+        expect(response.headers.get(`x-middleware-request-${MiddlewareHeaders.Theme}`)).toBe(
+            'dark'
+        );
+        expect(
+            response.headers.get(`x-middleware-request-${MiddlewareHeaders.APIToken}`)
+        ).toBeNull();
+    });
+
+    it('strips incoming middleware headers and forwards API token only on request headers for space PDF routes', async () => {
+        const cookieName = getPathScopedCookieName('gitbook-api-token', '~space/space_1');
+        const request = new NextRequest('https://origin.example.com/~space/space_1/~gitbook/pdf', {
+            headers: {
+                host: 'origin.example.com',
+                cookie: `${cookieName}=real-space-token`,
+                [MiddlewareHeaders.Customization]: 'styling:(theme:clean)',
+                [MiddlewareHeaders.Theme]: 'dark',
+                [MiddlewareHeaders.APIToken]: 'ignored-token',
+                [MiddlewareHeaders.SiteURLData]: '{"site":"ignored"}',
+            },
+        });
+
+        const response = await middleware(request);
+
+        expect(response.headers.get('x-middleware-next')).toBe('1');
+        expect(response.headers.get(MiddlewareHeaders.APIToken)).toBeNull();
+        expect(response.headers.get(`x-middleware-request-${MiddlewareHeaders.APIToken}`)).toBe(
+            'real-space-token'
+        );
+        expect(
+            response.headers.get(`x-middleware-request-${MiddlewareHeaders.Customization}`)
+        ).toBeNull();
+        expect(response.headers.get(`x-middleware-request-${MiddlewareHeaders.Theme}`)).toBeNull();
+        expect(
+            response.headers.get(`x-middleware-request-${MiddlewareHeaders.SiteURLData}`)
+        ).toBeNull();
+    });
+
+    it('strips incoming middleware headers on fallback main-host routes', async () => {
+        const request = new NextRequest('https://origin.example.com/~gitbook/env', {
+            headers: {
+                host: 'origin.example.com',
+                'user-agent': 'test-client',
+                [MiddlewareHeaders.Customization]: 'styling:(theme:clean)',
+                [MiddlewareHeaders.Theme]: 'dark',
+                [MiddlewareHeaders.APIToken]: 'ignored-token',
+                [MiddlewareHeaders.SiteURLData]: '{"site":"ignored"}',
+            },
+        });
+
+        const response = await middleware(request);
+
+        expect(response.headers.get('x-middleware-next')).toBe('1');
+        expect(response.headers.get('x-middleware-request-user-agent')).toBe('test-client');
+        for (const header of Object.values(MiddlewareHeaders)) {
+            expect(response.headers.get(`x-middleware-request-${header}`)).toBeNull();
+        }
+    });
+
+    it('keeps ask visitor headers from breaking out of the Rison siteData route param', async () => {
+        const url = new URL('https://docs.example.com/page.md?ask=hello');
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({
+                site: 'site_1',
+                siteSpace: 'variant_1',
+                space: 'space_1',
+                organization: 'org_1',
+                apiToken: 'content-token',
+                pathname: 'page.md',
+                basePath: '',
+                siteBasePath: '',
+                canonicalUrl: 'https://docs.example.com/page.md',
+                complete: true,
+            })
+        );
+
+        const request = new NextRequest(url, {
+            headers: {
+                'x-forwarded-host': url.host,
+                'user-agent': 'x%27),apiToken:%27forged',
+                'signature-agent': "x%27),preview:!t,%2527',)%25 café",
+            },
+        });
+        const cookiesSpy = spyOn(nextHeaders, 'cookies').mockResolvedValue(
+            RequestCookiesAdapter.seal(request.cookies)
+        );
+        let response;
+        try {
+            response = await middleware(request);
+        } finally {
+            cookiesSpy.mockRestore();
+        }
+
+        const rewrite = response.headers.get('x-middleware-rewrite');
+        expect(rewrite).not.toBeNull();
+        const segments = new URL(rewrite!).pathname.split('/');
+        const rawSiteData = segments[5];
+        expect(rawSiteData).toBeDefined();
+
+        // Next.js may URL-decode dynamic route params before getSiteURLDataFromParams decodes again.
+        for (const siteDataParam of [rawSiteData!, decodeURIComponent(rawSiteData!)]) {
+            const decoded = getSiteURLDataFromParams({
+                mode: segments[3]!,
+                siteURL: segments[4]!,
+                siteData: siteDataParam,
+            });
+            expect(decoded.apiToken).toBe('content-token');
+            expect(decoded.organization).toBe('org_1');
+            expect(decoded.site).toBe('site_1');
+            expect(decoded.preview).toBeUndefined();
+            expect(decoded.askVisitorAgent).toEqual({
+                userAgent: 'x27),apiToken:27forged',
+                signatureAgent: "x27),preview:!t,2527',)25 café",
+            });
+        }
+    });
+});
+
+describe('Server action origin', () => {
+    const ACTION_ID = 'a'.repeat(42);
+
+    async function getForwardedHeaders(
+        url: string,
+        headers: Record<string, string>,
+        options: { body?: BodyInit; withNextAction?: boolean } = {}
+    ) {
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({
+                site: 'site_1',
+                siteSpace: 'variant',
+                space: 'space',
+                organization: 'org',
+                apiToken: 'content-token',
+                pathname: 'page',
+                basePath: '/docs/',
+                siteBasePath: '/docs/',
+                canonicalUrl: 'https://docs.example.com/docs/page',
+                complete: true,
+            })
+        );
+        const defaultHeaders: Record<string, string> = {};
+        if (options.withNextAction !== false) {
+            defaultHeaders['content-type'] = 'text/plain;charset=UTF-8';
+            defaultHeaders['next-action'] = ACTION_ID;
+        }
+        const request = new NextRequest(url, {
+            method: 'POST',
+            body: options.body ?? '[]',
+            headers: {
+                ...defaultHeaders,
+                ...headers,
+            },
+        });
+        const cookiesSpy = spyOn(nextHeaders, 'cookies').mockResolvedValue(
+            RequestCookiesAdapter.seal(request.cookies)
+        );
+        let response;
+        try {
+            response = await middleware(request);
+        } finally {
+            cookiesSpy.mockRestore();
+        }
+
+        expect(response.headers.get('x-middleware-rewrite')).not.toBeNull();
+        return {
+            origin: response.headers.get('x-middleware-request-origin'),
+            forwardedHost: response.headers.get('x-middleware-request-x-forwarded-host'),
+        };
+    }
+
+    it.each([
+        ['the public site origin', 'https://docs.example.com', 'https://origin.example.com'],
+        ['the proxy origin', 'https://proxy.gitbook.site', 'https://origin.example.com'],
+        ['a cross-site origin', 'https://attacker.example', 'null'],
+        ['the instance origin', 'https://origin.example.com', 'null'],
+        ['a different scheme', 'http://docs.example.com', 'null'],
+        ['an opaque origin', 'null', 'null'],
+        ['a malformed origin', 'not an origin', 'null'],
+    ])('forwards %s on a proxied site', async (_name, origin, expected) => {
+        const forwarded = await getForwardedHeaders('https://origin.example.com/ignored', {
+            'x-gitbook-url': 'https://proxy.gitbook.site/sites/site_1/page',
+            'x-gitbook-url-signature': 'internal',
+            origin,
+        });
+
+        expect(forwarded).toEqual({ origin: expected, forwardedHost: 'origin.example.com' });
+    });
+
+    it.each([
+        ['the site origin', 'https://docs.example.com', 'https://docs.example.com'],
+        ['a cross-site origin', 'https://attacker.example', 'null'],
+    ])('forwards %s on a forwarded host', async (_name, origin, expected) => {
+        const forwarded = await getForwardedHeaders('https://docs.example.com/docs/page', {
+            'x-forwarded-host': 'docs.example.com',
+            origin,
+        });
+
+        expect(forwarded).toEqual({ origin: expected, forwardedHost: 'docs.example.com' });
+    });
+
+    it.each([
+        [
+            'the local host origin',
+            'localhost:3000',
+            'http://localhost:3000',
+            'http://localhost:3000',
+        ],
+        [
+            'a LAN host origin',
+            '192.168.1.50:3000',
+            'http://192.168.1.50:3000',
+            'http://localhost:3000',
+        ],
+        ['a cross-site origin', '192.168.1.50:3000', 'https://attacker.example', 'null'],
+    ])('forwards %s in /url/ mode', async (_name, host, origin, expected) => {
+        const hostSpy = spyOn(env, 'isGitBookHostURL').mockReturnValue(true);
+        try {
+            const forwarded = await getForwardedHeaders(
+                'http://localhost:3000/url/docs.example.com/docs/page',
+                { host, origin }
+            );
+
+            expect(forwarded).toEqual({ origin: expected, forwardedHost: 'localhost:3000' });
+        } finally {
+            hostSpy.mockRestore();
+        }
+    });
+
+    it('forwards null for a cross-site multipart form POST without a next-action header', async () => {
+        const formData = new FormData();
+        formData.set('1_field', 'value');
+        const forwarded = await getForwardedHeaders(
+            'https://docs.example.com/docs/page',
+            {
+                'x-forwarded-host': 'docs.example.com',
+                origin: 'https://attacker.example',
+            },
+            { body: formData, withNextAction: false }
+        );
+
+        expect(forwarded).toEqual({ origin: 'null', forwardedHost: 'docs.example.com' });
+    });
+
+    it('does not add an origin the browser did not send', async () => {
+        const forwarded = await getForwardedHeaders('https://docs.example.com/docs/page', {
+            'x-forwarded-host': 'docs.example.com',
+        });
+
+        expect(forwarded).toEqual({ origin: null, forwardedHost: 'docs.example.com' });
     });
 });
