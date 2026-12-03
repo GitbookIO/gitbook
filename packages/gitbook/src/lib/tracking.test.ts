@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'bun:test';
+
+import { serveProxyAnalyticsEvent } from './tracking';
+
+const MAX_BODY_BYTES = 64 * 1024;
+
+function eventRequest(
+    params: Record<string, string>,
+    body: BodyInit | null,
+    headers: Record<string, string> = {}
+) {
+    const url = new URL('https://docs.example.com/~gitbook/__evt');
+    for (const [key, value] of Object.entries(params)) {
+        url.searchParams.set(key, value);
+    }
+    return new Request(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...headers },
+        body,
+    });
+}
+
+function freshEvents(count = 1) {
+    return JSON.stringify({
+        events: Array.from({ length: count }, () => ({
+            type: 'page_view',
+            timestamp: new Date().toISOString(),
+        })),
+    });
+}
+
+describe('serveProxyAnalyticsEvent', () => {
+    it.each([
+        ['../x?foo=bar', 'site'],
+        ['org', '../../v1/orgs'],
+        ['org#frag', 'site'],
+        ['org', 'si te'],
+        ['org/sub', 'site'],
+        ['org%2F..', 'site'],
+    ])('rejects o=%p s=%p', async (o, s) => {
+        const response = await serveProxyAnalyticsEvent(eventRequest({ o, s }, freshEvents()));
+        expect(response?.status).toBe(400);
+    });
+
+    it('rejects missing parameters', async () => {
+        const response = await serveProxyAnalyticsEvent(eventRequest({ o: 'org' }, freshEvents()));
+        expect(response?.status).toBe(400);
+    });
+
+    it('accepts a valid batch', async () => {
+        const response = await serveProxyAnalyticsEvent(
+            eventRequest({ o: 'org_A-1', s: 'site_B-2' }, freshEvents(20))
+        );
+        expect(response.status).toBe(204);
+        expect(await response.text()).toBe('');
+    });
+
+    it('rejects a body whose declared length is over the cap', async () => {
+        const body = 'x'.repeat(MAX_BODY_BYTES + 1);
+        const response = await serveProxyAnalyticsEvent(
+            eventRequest({ o: 'org', s: 'site' }, body, {
+                'content-length': String(body.length),
+            })
+        );
+        expect(response?.status).toBe(413);
+    });
+
+    it('rejects a streamed body over the cap without a declared length', async () => {
+        const chunk = new TextEncoder().encode('x'.repeat(16 * 1024));
+        let sent = 0;
+        const stream = new ReadableStream<Uint8Array>({
+            pull(controller) {
+                if (sent > MAX_BODY_BYTES * 4) {
+                    controller.close();
+                    return;
+                }
+                sent += chunk.byteLength;
+                controller.enqueue(chunk);
+            },
+        });
+        const response = await serveProxyAnalyticsEvent(
+            eventRequest({ o: 'org', s: 'site' }, stream)
+        );
+        expect(response?.status).toBe(413);
+        // The read stops shortly after the cap instead of draining the whole stream.
+        expect(sent).toBeLessThanOrEqual(MAX_BODY_BYTES + 2 * chunk.byteLength);
+    });
+
+    it('accepts a body just under the cap', async () => {
+        const base = freshEvents();
+        const padding = ' '.repeat(MAX_BODY_BYTES - base.length);
+        const response = await serveProxyAnalyticsEvent(
+            eventRequest({ o: 'org', s: 'site' }, base + padding)
+        );
+        expect(response.status).toBe(204);
+    });
+
+    it.each([['not json'], ['{}'], ['{"events":"nope"}'], ['null'], ['{"events":[null]}']])(
+        'rejects malformed body %p',
+        async (body) => {
+            const response = await serveProxyAnalyticsEvent(
+                eventRequest({ o: 'org', s: 'site' }, body)
+            );
+            expect(response?.status).toBe(400);
+        }
+    );
+});
