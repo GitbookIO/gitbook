@@ -1,6 +1,6 @@
 import { getCommentCellProps } from '../utils';
 import { getMergedCellWidth, getTableCellMerge } from './cellMerges';
-import { getColumnWidth } from './layout';
+import { getColumnWidth, hasStickyFirstColumn } from './layout';
 import { RecordColumnValue } from './RecordColumnValue';
 import type { TableGridViewProps, TableRecordKV } from './Table';
 import { TableSearchRecord } from './TableSearch';
@@ -16,7 +16,7 @@ export function RecordRow(
     }
 ) {
     const { view, record, autoSizedColumns, fixedColumns, block, context, cellMergeLayout } = props;
-    const stickyFirstColumn = context.mode !== 'print' && view.stickyFirstColumn === true;
+    const stickyFirstColumn = hasStickyFirstColumn(props);
     const firstVisibleColumn = view.columns[0];
 
     return (

@@ -1,14 +1,44 @@
 import type { DocumentBlockTable, DocumentTableViewGrid } from '@gitbook/api';
 
 import type { BlockProps } from '../Block';
+import type { TableHeaderCell } from './headerSpans';
 
-export function hasVisibleHeader(block: DocumentBlockTable, view: DocumentTableViewGrid): boolean {
+export function hasVisibleHeader({
+    block,
+    view,
+    headerCells,
+}: {
+    block: DocumentBlockTable;
+    view: DocumentTableViewGrid;
+    headerCells: readonly TableHeaderCell[];
+}): boolean {
     return (
         !view.hideHeader &&
-        view.columns.some(
-            (columnId) => (block.data.definition[columnId]?.title.trim().length ?? 0) > 0
+        // Titles hidden under a header span don't count.
+        headerCells.some(
+            ({ column }) => (block.data.definition[column]?.title.trim().length ?? 0) > 0
         )
     );
+}
+
+/**
+ * Whether the first column stays pinned while the table scrolls horizontally.
+ * Not when a visible header spans from it: its title can't stay pinned with the first column
+ * alone, so the header and the body scroll together instead.
+ */
+export function hasStickyFirstColumn(props: {
+    block: DocumentBlockTable;
+    view: DocumentTableViewGrid;
+    headerCells: readonly TableHeaderCell[];
+    context: Pick<BlockProps<DocumentBlockTable>['context'], 'mode'>;
+}): boolean {
+    const { view, headerCells, context } = props;
+    if (context.mode === 'print' || view.stickyFirstColumn !== true) {
+        return false;
+    }
+
+    const spansFromFirstColumn = (headerCells[0]?.columns.length ?? 0) > 1;
+    return !spansFromFirstColumn || !hasVisibleHeader(props);
 }
 
 /* Columns are sized in 3 ways:
@@ -17,11 +47,9 @@ export function hasVisibleHeader(block: DocumentBlockTable, view: DocumentTableV
      3. Auto-size is turned off without setting a width, we then default to a fixed width of 100px
 */
 export function getViewGridLayout({
-    block,
     view,
     mode,
 }: {
-    block: DocumentBlockTable;
     view: DocumentTableViewGrid;
     mode: BlockProps<DocumentBlockTable>['context']['mode'];
 }) {
@@ -35,7 +63,6 @@ export function getViewGridLayout({
         autoSizedColumns,
         fixedColumns,
         tableWidth,
-        withHeader: hasVisibleHeader(block, view),
     };
 }
 
