@@ -6,7 +6,7 @@ import type { BlockProps } from '../Block';
 import { getCommentAnchorProps, getCommentMarkerProps, isBlockOffscreen } from '../utils';
 import { type TableCellMergeLayout, createTableCellMergeLayout } from './cellMerges';
 import { type TableHeaderCell, getTableHeaderCells } from './headerSpans';
-import { getViewGridLayout, hasVisibleHeader } from './layout';
+import { getViewGridLayout, hasStickyFirstColumn, hasVisibleHeader } from './layout';
 import { NativeViewGrid } from './NativeViewGrid';
 import {
     type TableRecordKV,
@@ -147,8 +147,7 @@ function TableView({
             const withHeader = hasVisibleHeader(gridProps);
             const withStickyHeader =
                 withHeader && context.mode !== 'print' && block.data.view.stickyHeader === true;
-            const withStickyFirstColumn =
-                context.mode !== 'print' && block.data.view.stickyFirstColumn === true;
+            const withStickyFirstColumn = hasStickyFirstColumn(gridProps);
 
             if (cellMergeLayout.hasVerticalMerges) {
                 return <NativeViewGrid {...gridProps} />;

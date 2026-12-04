@@ -1,7 +1,12 @@
 import { getCommentCellProps } from '../utils';
 import { getTableCellMerge } from './cellMerges';
 import { getHeaderColSpan } from './headerSpans';
-import { getColumnWidth, getViewGridLayout, hasVisibleHeader } from './layout';
+import {
+    getColumnWidth,
+    getViewGridLayout,
+    hasStickyFirstColumn,
+    hasVisibleHeader,
+} from './layout';
 import { RecordColumnValue } from './RecordColumnValue';
 import { StickyViewGrid } from './StickyViewGrid';
 import type { TableGridViewProps } from './Table';
@@ -20,7 +25,7 @@ export function NativeViewGrid(props: TableGridViewProps) {
     const tableContainerClassName = tableWidth === 'w-full' ? 'min-w-full w-fit' : tableWidth;
     const withHeader = hasVisibleHeader(props);
     const withStickyHeader = withHeader && context.mode !== 'print' && view.stickyHeader === true;
-    const withStickyFirstColumn = context.mode !== 'print' && view.stickyFirstColumn === true;
+    const withStickyFirstColumn = hasStickyFirstColumn(props);
     const header = withHeader ? (
         <NativeViewGridHeader
             {...props}
@@ -102,11 +107,8 @@ function NativeViewGridHeader(
                                 return null;
                             }
 
-                            // A spanning title would stay pinned over columns that scroll away.
                             const isStickyFirstColumn =
-                                stickyFirstColumn &&
-                                column === firstVisibleColumn &&
-                                columns.length === 1;
+                                stickyFirstColumn && column === firstVisibleColumn;
                             return (
                                 <th
                                     key={column}

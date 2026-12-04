@@ -21,6 +21,26 @@ export function hasVisibleHeader({
     );
 }
 
+/**
+ * Whether the first column stays pinned while the table scrolls horizontally.
+ * Not when a visible header spans from it: its title can't stay pinned with the first column
+ * alone, so the header and the body scroll together instead.
+ */
+export function hasStickyFirstColumn(props: {
+    block: DocumentBlockTable;
+    view: DocumentTableViewGrid;
+    headerCells: readonly TableHeaderCell[];
+    context: Pick<BlockProps<DocumentBlockTable>['context'], 'mode'>;
+}): boolean {
+    const { view, headerCells, context } = props;
+    if (context.mode === 'print' || view.stickyFirstColumn !== true) {
+        return false;
+    }
+
+    const spansFromFirstColumn = (headerCells[0]?.columns.length ?? 0) > 1;
+    return !spansFromFirstColumn || !hasVisibleHeader(props);
+}
+
 /* Columns are sized in 3 ways:
      1. Set to auto-size by default, these columns share the available width
      2. Explicitly set by the user by dragging column separator (we then turn off auto-size)

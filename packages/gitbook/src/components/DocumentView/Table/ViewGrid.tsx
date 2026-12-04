@@ -1,6 +1,6 @@
 import { getMergedCellWidth } from './cellMerges';
 import { getHeaderColSpan } from './headerSpans';
-import { getColumnWidth, getViewGridLayout } from './layout';
+import { getColumnWidth, getViewGridLayout, hasStickyFirstColumn } from './layout';
 import { RecordRow } from './RecordRow';
 import type { TableGridViewProps } from './Table';
 import { getColumnAlignment } from './utils';
@@ -21,7 +21,7 @@ export function ViewGridHeader(props: ViewGridHeaderProps) {
         view,
         mode: context.mode,
     });
-    const stickyFirstColumn = context.mode !== 'print' && view.stickyFirstColumn === true;
+    const stickyFirstColumn = hasStickyFirstColumn(props);
     const withStickyHeader = context.mode !== 'print' && view.stickyHeader === true;
     const firstVisibleColumn = view.columns[0];
 
@@ -42,9 +42,7 @@ export function ViewGridHeader(props: ViewGridHeaderProps) {
                         return null;
                     }
 
-                    // A spanning title would stay pinned over columns that scroll away.
-                    const isStickyFirstColumn =
-                        stickyFirstColumn && column === firstVisibleColumn && columns.length === 1;
+                    const isStickyFirstColumn = stickyFirstColumn && column === firstVisibleColumn;
 
                     return (
                         <div
