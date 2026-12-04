@@ -1,0 +1,49 @@
+diff --git a/dist/api/overrides/incremental-cache/regional-cache.d.ts b/dist/api/overrides/incremental-cache/regional-cache.d.ts
+--- a/dist/api/overrides/incremental-cache/regional-cache.d.ts
++++ b/dist/api/overrides/incremental-cache/regional-cache.d.ts
+@@ -47,11 +47,14 @@
+      *   `false`
+      */
+     bypassTagCacheOnCacheHit?: boolean;
++    /** Whether to store a value in the Cache API. The backing store is always used. */
++    shouldCache?: (value: CacheValue<CacheEntryType>) => boolean;
+ };
+ interface PutToCacheInput {
+     key: string;
+     cacheType?: CacheEntryType;
+     entry: IncrementalCacheEntry<CacheEntryType>;
++    evictOnSkip?: boolean;
+ }
+ /**
+  * Wrapper adding a regional cache on an `IncrementalCache` implementation.
+diff --git a/dist/api/overrides/incremental-cache/regional-cache.js b/dist/api/overrides/incremental-cache/regional-cache.js
+--- a/dist/api/overrides/incremental-cache/regional-cache.js
++++ b/dist/api/overrides/incremental-cache/regional-cache.js
+@@ -144,6 +144,7 @@
+             await this.putToCache({
+                 key,
+                 cacheType,
++                evictOnSkip: true,
+                 entry: {
+                     value,
+                     // Note: `Date.now()` returns the time of the last IO rather than the actual time.
+@@ -207,10 +208,18 @@
+      *
+      * @param input The key, type and entry to store.
+      */
+-    async putToCache({ key, cacheType, entry }) {
++    async putToCache({ key, cacheType, entry, evictOnSkip }) {
+         const urlKey = this.getCacheUrlKey(key, cacheType);
+         if (urlKey === null) {
+             debugCache("RegionalCache", `invalid key ${key}`);
++            return;
++        }
++        if (this.opts.shouldCache?.(entry.value) === false) {
++            // A new write replaces an old regional entry. A read-through fill must leave newer entries alone.
++            if (evictOnSkip) {
++                const cache = await this.getCacheInstance();
++                await cache.delete(urlKey);
++            }
+             return;
+         }
+         const age = this.opts.mode === "short-lived"
