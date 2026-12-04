@@ -115,6 +115,69 @@ export async function trackServerInsightsEvents(args: {
     );
 }
 
+// o and s are interpolated into the API path, so anything beyond an ID could redirect the token-bearing request.
+const ANALYTICS_ID = /^[a-zA-Z0-9_-]+$/;
+
+// Browsers cap `keepalive` fetch bodies at 64 KiB, so real event batches always fit.
+const MAX_ANALYTICS_BODY_BYTES = 64 * 1024;
+
+function textResponse(body: string, status: number) {
+    return new Response(body, { status, headers: { 'content-type': 'text/plain' } });
+}
+
+/**
+ * Read a request body as text, or return null once it exceeds `maxBytes`.
+ */
+async function readBodyWithLimit(req: Request, maxBytes: number): Promise<string | null> {
+    const declaredLength = Number(req.headers.get('content-length'));
+    if (declaredLength > maxBytes) {
+        return null;
+    }
+    if (!req.body) {
+        return '';
+    }
+
+    const reader = req.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) {
+            break;
+        }
+        total += value.byteLength;
+        if (total > maxBytes) {
+            await reader.cancel();
+            return null;
+        }
+        chunks.push(value);
+    }
+
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+    }
+    return new TextDecoder().decode(bytes);
+}
+
+function parseEventsBody(text: string): api.SiteInsightsEvent[] | null {
+    try {
+        const body: unknown = JSON.parse(text);
+        if (
+            body &&
+            typeof body === 'object' &&
+            'events' in body &&
+            Array.isArray(body.events) &&
+            body.events.every((event) => event && typeof event === 'object')
+        ) {
+            return body.events as api.SiteInsightsEvent[];
+        }
+    } catch {}
+    return null;
+}
+
 /**
  * Serve as a proxy to the analytics endpoint, forwarding the request body and required parameters.
  */
@@ -124,15 +187,23 @@ export async function serveProxyAnalyticsEvent(req: Request) {
     const org = requestURL.searchParams.get('o');
     const site = requestURL.searchParams.get('s');
     if (!org || !site) {
-        return new Response('Missing required query parameters: o (org) and s (site)', {
-            status: 400,
-            headers: { 'content-type': 'text/plain' },
-        });
+        return textResponse('Missing required query parameters: o (org) and s (site)', 400);
+    }
+    if (!ANALYTICS_ID.test(org) || !ANALYTICS_ID.test(site)) {
+        return textResponse('Invalid query parameters: o (org) and s (site)', 400);
     }
 
-    const body = (await req.json()) as { events: api.SiteInsightsEvent[] };
+    const text = await readBodyWithLimit(req, MAX_ANALYTICS_BODY_BYTES);
+    if (text === null) {
+        return textResponse('Request body too large', 413);
+    }
+    const events = parseEventsBody(text);
+    if (!events) {
+        return textResponse('Invalid request body', 400);
+    }
+
     // Here we should filter every event that is older than 5 minutes as the API will reject them anyway, we might as well do it here
-    const filteredEvents = body.events.filter((event) => {
+    const filteredEvents = events.filter((event) => {
         const eventDate = event.timestamp ? new Date(event.timestamp) : Date.now();
         const now = new Date();
         const fiveMinutesAgo = new Date(now.getTime() - 5 * 60 * 1000);
@@ -140,18 +211,29 @@ export async function serveProxyAnalyticsEvent(req: Request) {
     });
 
     if (filteredEvents.length === 0) {
-        return new Response('No valid events to process', {
-            status: 400,
-            headers: { 'content-type': 'text/plain' },
-        });
+        return textResponse('No valid events to process', 400);
     }
 
-    return await trackServerInsightsEvents({
-        organizationId: org,
-        siteId: site,
-        events: filteredEvents,
-        request: req,
-    });
+    // Never reflect the upstream response: it would serve API headers and errors on the site origin.
+    try {
+        const upstream = await trackServerInsightsEvents({
+            organizationId: org,
+            siteId: site,
+            events: filteredEvents,
+            request: req,
+        });
+        await upstream?.body?.cancel();
+    } catch (error) {
+        getLogger()
+            .subLogger('tracking')
+            .warn('Failed to forward analytics events', {
+                organizationId: org,
+                siteId: site,
+                error: error instanceof Error ? error.message : String(error),
+            });
+        return new Response(null, { status: 502 });
+    }
+    return new Response(null, { status: 204 });
 }
 
 /**
