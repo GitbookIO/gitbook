@@ -1,5 +1,13 @@
 # @gitbook/react-openapi
 
+## 2.0.3
+
+### Patch Changes
+
+- 87a4f32: Update OpenAPI code samples and HTTP Host headers when switching the selected server, and show the updated code immediately while re-highlighting.
+- 3c33ebe: Only follow own properties when resolving schema references, so a spec can't point at `Object.prototype`.
+- f648e55: Enforce `api.TranslationLanguage` parity in site UI translations and support `fr-ca`, `es-mx`, and `es-419` locales in OpenAPI blocks.
+
 ## 2.0.2
 
 ### Patch Changes
