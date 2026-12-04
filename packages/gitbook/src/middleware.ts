@@ -830,10 +830,8 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
             },
         });
 
-        // The embed demo sends a stricter CSP of its own, which a middleware header would override.
-        if (pathname !== '~gitbook/embed/demo') {
-            response.headers.set('content-security-policy', getContentSecurityPolicy());
-        }
+        // Add Content Security Policy header
+        response.headers.set('content-security-policy', getContentSecurityPolicy());
         // Basic security headers
         response.headers.set('strict-transport-security', 'max-age=31536000');
         response.headers.set('referrer-policy', 'strict-origin-when-cross-origin');

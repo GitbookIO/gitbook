@@ -1,4 +1,3 @@
-import { getAssetURL } from '@/lib/assets';
 import { escapeHTML } from '@/lib/html';
 
 const INLINE_SCRIPT = `
@@ -35,7 +34,7 @@ const INLINE_SCRIPT = `
 /**
  * Render the demo page that loads the embed script from `scriptURL`.
  */
-export async function renderEmbedDemo(scriptURL: string): Promise<Response> {
+export function renderEmbedDemo(scriptURL: string): Response {
     const html = `
 <html>
     <head>
@@ -147,16 +146,6 @@ export async function renderEmbedDemo(scriptURL: string): Promise<Response> {
         headers: {
             'Content-Type': 'text/html; charset=utf-8',
             'Cache-Control': 'no-cache, no-store, must-revalidate',
-            'Content-Security-Policy': await getContentSecurityPolicy(),
         },
     });
-}
-
-async function getContentSecurityPolicy() {
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(INLINE_SCRIPT));
-    const hash = btoa(String.fromCharCode(...new Uint8Array(digest)));
-    // The embed script loads its bundle from the assets host.
-    const assetsOrigin = URL.canParse(getAssetURL('')) ? new URL(getAssetURL('')).origin : '';
-    const scriptSrc = ["'self'", `'sha256-${hash}'`, assetsOrigin].filter(Boolean).join(' ');
-    return `script-src ${scriptSrc}; object-src 'none'; base-uri 'none'`;
 }

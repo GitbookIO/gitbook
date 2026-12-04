@@ -850,38 +850,4 @@ describe('Internal site routes', () => {
         expect(rewrite).not.toBeNull();
         expect(new URL(rewrite!).pathname).toEndWith('/sites%2Fstatic%2Fpage');
     });
-
-    it.each([
-        ['/~gitbook/embed/demo', false],
-        ['/page', true],
-    ])('sets the site CSP on the %s rewrite: %p', async (path, expected) => {
-        const url = new URL(`https://docs.example.com${path}`);
-        fetchSpy.mockResolvedValueOnce(
-            Response.json({
-                site: 'site',
-                siteSpace: 'variant',
-                space: 'space',
-                organization: 'org',
-                apiToken: 'content-token',
-                pathname: path.slice(1),
-                basePath: '',
-                siteBasePath: '',
-                canonicalUrl: url.toString(),
-                complete: true,
-            })
-        );
-        const request = new NextRequest(url, { headers: { 'x-forwarded-host': url.host } });
-        const cookiesSpy = spyOn(nextHeaders, 'cookies').mockResolvedValue(
-            RequestCookiesAdapter.seal(request.cookies)
-        );
-        let response;
-        try {
-            response = await middleware(request);
-        } finally {
-            cookiesSpy.mockRestore();
-        }
-
-        expect(response.headers.get('x-middleware-rewrite')).not.toBeNull();
-        expect(response.headers.has('content-security-policy')).toBe(expected);
-    });
 });
