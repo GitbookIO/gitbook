@@ -36,6 +36,7 @@ export const et: TranslationLanguage = {
     search_scope_variant_all: 'Kogu sisu',
     search_scope_variant_all_description: 'Iga saadaolev variant',
     ask: 'Küsi',
+    reply: 'Vasta',
     search_ask: 'Küsi "${1}"',
     search_ask_description: 'Leia vastus ${1} abil',
     search_ask_sources: 'Allikad',

@@ -36,6 +36,7 @@ export const vi: TranslationLanguage = {
     search_scope_variant_all: 'Tất cả nội dung',
     search_scope_variant_all_description: 'Mọi biến thể có sẵn',
     ask: 'Hỏi',
+    reply: 'Trả lời',
     search_ask: 'Hỏi "${1}"',
     search_ask_description: 'Tìm câu trả lời bằng ${1}',
     search_ask_sources: 'Nguồn',

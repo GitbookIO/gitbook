@@ -5,7 +5,8 @@ import type { DocumentBlockTable, DocumentTableViewGrid } from '@gitbook/api';
 import type { BlockProps } from '../Block';
 import { getCommentAnchorProps, getCommentMarkerProps, isBlockOffscreen } from '../utils';
 import { type TableCellMergeLayout, createTableCellMergeLayout } from './cellMerges';
-import { getViewGridLayout, hasVisibleHeader } from './layout';
+import { type TableHeaderCell, getTableHeaderCells } from './headerSpans';
+import { getViewGridLayout, hasStickyFirstColumn, hasVisibleHeader } from './layout';
 import { NativeViewGrid } from './NativeViewGrid';
 import {
     type TableRecordKV,
@@ -35,6 +36,7 @@ export interface TableViewProps<View> extends BlockProps<DocumentBlockTable> {
 
 export interface TableGridViewProps extends TableViewProps<DocumentTableViewGrid> {
     cellMergeLayout: TableCellMergeLayout;
+    headerCells: TableHeaderCell[];
 }
 
 export function Table(props: BlockProps<DocumentBlockTable>) {
@@ -134,19 +136,18 @@ function TableView({
                 isOffscreen,
                 records,
                 cellMergeLayout,
+                headerCells: getTableHeaderCells(block, block.data.view),
             };
             const { tableWidth } = getViewGridLayout({
-                block,
                 view: block.data.view,
                 mode: context.mode,
             });
             const tableContainerClassName =
                 tableWidth === 'w-full' ? 'min-w-full w-fit' : tableWidth;
-            const withHeader = hasVisibleHeader(block, block.data.view);
+            const withHeader = hasVisibleHeader(gridProps);
             const withStickyHeader =
                 withHeader && context.mode !== 'print' && block.data.view.stickyHeader === true;
-            const withStickyFirstColumn =
-                context.mode !== 'print' && block.data.view.stickyFirstColumn === true;
+            const withStickyFirstColumn = hasStickyFirstColumn(gridProps);
 
             if (cellMergeLayout.hasVerticalMerges) {
                 return <NativeViewGrid {...gridProps} />;

@@ -36,6 +36,7 @@ export const sv: TranslationLanguage = {
     search_scope_variant_all: 'Allt innehåll',
     search_scope_variant_all_description: 'Varje tillgänglig variant',
     ask: 'Fråga',
+    reply: 'Svara',
     search_ask: 'Fråga "${1}"',
     search_ask_description: 'Hitta svaret med ${1}',
     search_ask_sources: 'Källor',

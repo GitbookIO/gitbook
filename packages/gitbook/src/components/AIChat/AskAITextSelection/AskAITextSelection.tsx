@@ -22,7 +22,8 @@ const MARGIN = 8;
 
 /**
  * Floating "Ask" button anchored above a text selection. Clicking it stages the selection as a
- * reference and opens the AI chat. Only rendered in Assistant mode, on non-touch devices.
+ * reference and opens the AI chat. In an assistant answer, it reads "Reply" and quotes the
+ * selection in the open chat. Only rendered in Assistant mode, on non-touch devices.
  */
 export function AskAITextSelection() {
     const config = useAIConfig();
@@ -36,10 +37,12 @@ export function AskAITextSelection() {
 
     const toolbarRef = React.useRef<HTMLDivElement>(null);
     const { selection, clear } = useStableTextSelection({
-        rootSelector: '[data-content-ref-root]',
+        rootSelector: '[data-content-ref-root], [data-ai-chat-reply-root]',
         enabled,
         ignoreRef: toolbarRef,
     });
+
+    const isReply = selection?.root.hasAttribute('data-ai-chat-reply-root') ?? false;
 
     const [coords, setCoords] = React.useState<{ top: number; left: number } | null>(null);
 
@@ -73,7 +76,9 @@ export function AskAITextSelection() {
     }, [selection]);
 
     const onClick = () => {
-        trackEvent({ type: 'ask_trigger_click', trigger: 'selection' });
+        if (!isReply) {
+            trackEvent({ type: 'ask_trigger_click', trigger: 'selection' });
+        }
         if (!selection) {
             return;
         }
@@ -87,7 +92,9 @@ export function AskAITextSelection() {
             id: `text-${fnv1a(content, { size: 32 })}`,
             content,
         });
-        chatController.open('selection');
+        if (!isReply) {
+            chatController.open('selection');
+        }
         chatController.focus();
         clear();
     };
@@ -109,7 +116,8 @@ export function AskAITextSelection() {
                         position: 'fixed',
                         top: coords?.top ?? 0,
                         left: coords?.left ?? 0,
-                        zIndex: 40,
+                        // Above the AI chat side sheet (z-41), for replies.
+                        zIndex: 42,
                     }}
                     // Keep the selection alive: prevent the button from stealing focus on click.
                     onMouseDown={(event) => event.preventDefault()}
@@ -117,11 +125,17 @@ export function AskAITextSelection() {
                     <Button
                         size="small"
                         variant="primary"
-                        icon={<AIChatIcon state="default" trademark={config.trademark} />}
+                        icon={
+                            isReply ? (
+                                'reply'
+                            ) : (
+                                <AIChatIcon state="default" trademark={config.trademark} />
+                            )
+                        }
                         onClick={onClick}
                         className="shadow-sm"
                     >
-                        {t(language, 'ask')}
+                        {t(language, isReply ? 'reply' : 'ask')}
                     </Button>
                 </motion.div>
             ) : null}

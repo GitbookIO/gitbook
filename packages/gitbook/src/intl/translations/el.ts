@@ -36,6 +36,7 @@ export const el: TranslationLanguage = {
     search_scope_variant_all: 'Όλο το περιεχόμενο',
     search_scope_variant_all_description: 'Κάθε διαθέσιμη παραλλαγή',
     ask: 'Ρωτήστε',
+    reply: 'Απάντηση',
     search_ask: 'Ρωτήστε "${1}"',
     search_ask_description: 'Βρείτε την απάντηση με το ${1}',
     search_ask_sources: 'Πηγές',

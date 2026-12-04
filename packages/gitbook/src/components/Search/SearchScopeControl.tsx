@@ -8,8 +8,10 @@ import {
     DropdownSubMenu,
     ToggleChevron,
 } from '../primitives';
+import { setLastSearchScope } from './last-scope';
 import { findSearchSection, type SearchSection, type SearchSectionItem } from './search-props';
-import { useSearchState, useSetSearchState } from './useSearch';
+import { type SearchScope, useSearchState, useSetSearchState } from './useSearch';
+import { useCurrentContent } from '@/components/hooks';
 import { t, tString, useLanguage } from '@/intl/client';
 
 interface SearchScopeControlProps {
@@ -60,6 +62,21 @@ export function SearchScopeControl(props: SearchScopeControlProps) {
     );
 }
 
+/**
+ * Set the scope picked in the search, and remember it for the next searches on the site.
+ * Without a `section`, the selected section is kept.
+ */
+function useSetSearchScope() {
+    const { siteId } = useCurrentContent();
+    const state = useSearchState();
+    const setSearchState = useSetSearchState();
+
+    return (scope: SearchScope, section = state?.section ?? null) => {
+        setLastSearchScope(siteId, { scope, section });
+        setSearchState((prev) => (prev ? { ...prev, scope, section } : null));
+    };
+}
+
 function SearchScopeTitle() {
     const language = useLanguage();
     return <span className="mr-1">{t(language, 'search_scope_title')}</span>;
@@ -69,7 +86,7 @@ function SearchScopeSectionControl(props: SearchScopeControlProps & { isExtended
     const { isExtended, section, sections } = props;
 
     const language = useLanguage();
-    const setSearchState = useSetSearchState();
+    const setSearchScope = useSetSearchScope();
     const state = useSearchState();
     const independentlySelectedSection = state?.section
         ? findSearchSection(sections, state.section)
@@ -100,11 +117,7 @@ function SearchScopeSectionControl(props: SearchScopeControlProps & { isExtended
                 leadingIcon="infinity"
                 className="gap-3"
                 active={searchesAllSections}
-                onClick={() =>
-                    setSearchState((prev) =>
-                        prev ? { ...prev, scope: 'default', section: null } : null
-                    )
-                }
+                onClick={() => setSearchScope('default', null)}
             >
                 <div className="flex flex-col">
                     <span className="text-tint-strong">
@@ -134,7 +147,7 @@ function SearchSectionMenuItem(props: {
     selectedSectionId?: string;
 }) {
     const { item, currentSectionId, selectedSectionId } = props;
-    const setSearchState = useSetSearchState();
+    const setSearchScope = useSetSearchScope();
 
     if (item.object === 'site-section-group') {
         return (
@@ -156,15 +169,9 @@ function SearchSectionMenuItem(props: {
             leadingIcon={item.icon ?? 'crosshairs'}
             active={item.id === selectedSectionId}
             onClick={() =>
-                setSearchState((prev) =>
-                    prev
-                        ? {
-                              ...prev,
-                              scope: item.id === currentSectionId ? 'current' : 'extended',
-                              section: item.id === currentSectionId ? null : item.id,
-                          }
-                        : null
-                )
+                item.id === currentSectionId
+                    ? setSearchScope('current', null)
+                    : setSearchScope('extended', item.id)
             }
         >
             <span className="text-tint-strong">{item.title}</span>
@@ -176,7 +183,7 @@ function SearchScopeVariantControl(props: SearchScopeControlProps & { isExtended
     const { isExtended, spaceTitle, withSections } = props;
 
     const language = useLanguage();
-    const setSearchState = useSetSearchState();
+    const setSearchScope = useSetSearchScope();
 
     return (
         <DropdownMenu
@@ -196,11 +203,7 @@ function SearchScopeVariantControl(props: SearchScopeControlProps & { isExtended
             <DropdownMenuItem
                 className="gap-3"
                 active={!isExtended}
-                onClick={() =>
-                    setSearchState((prev) =>
-                        prev ? { ...prev, scope: withSections ? 'current' : 'default' } : null
-                    )
-                }
+                onClick={() => setSearchScope(withSections ? 'current' : 'default')}
             >
                 <div className="flex flex-col">
                     <span className="text-tint-strong">
@@ -214,9 +217,7 @@ function SearchScopeVariantControl(props: SearchScopeControlProps & { isExtended
             <DropdownMenuItem
                 className="gap-3"
                 active={isExtended}
-                onClick={() =>
-                    setSearchState((prev) => (prev ? { ...prev, scope: 'extended' } : null))
-                }
+                onClick={() => setSearchScope('extended')}
             >
                 <div className="flex flex-col">
                     <span className="text-tint-strong">

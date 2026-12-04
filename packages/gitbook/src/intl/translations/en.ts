@@ -34,6 +34,7 @@ export const en = {
     search_scope_variant_all: 'All content',
     search_scope_variant_all_description: 'Every available variant',
     ask: 'Ask',
+    reply: 'Reply',
     search_ask: 'Ask "${1}"',
     search_ask_description: 'Find the answer with ${1}',
     search_ask_sources: 'Sources',

@@ -265,6 +265,9 @@ export function SearchContainer({
                             },
                         }}
                         positionerProps={{
+                            // The input sits in a sticky header or sidebar: an absolute popover
+                            // scrolls with the page and only snaps back a frame later.
+                            positionMethod: 'fixed',
                             align: 'start',
                             sideOffset: 8,
                             collisionPadding: {
