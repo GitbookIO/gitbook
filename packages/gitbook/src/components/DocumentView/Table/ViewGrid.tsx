@@ -1,4 +1,6 @@
-import { getColumnWidth, getViewGridLayout } from './layout';
+import { getMergedCellWidth } from './cellMerges';
+import { getHeaderColSpan } from './headerSpans';
+import { getColumnWidth, getViewGridLayout, hasStickyFirstColumn } from './layout';
 import { RecordRow } from './RecordRow';
 import type { TableGridViewProps } from './Table';
 import { getColumnAlignment } from './utils';
@@ -14,13 +16,12 @@ interface ViewGridProps extends TableGridViewProps {
 }
 
 export function ViewGridHeader(props: ViewGridHeaderProps) {
-    const { block, view, context, className, tableClassName } = props;
+    const { block, view, headerCells, context, className, tableClassName } = props;
     const { tableWidth, columnWidths, autoSizedColumns, fixedColumns } = getViewGridLayout({
-        block,
         view,
         mode: context.mode,
     });
-    const stickyFirstColumn = context.mode !== 'print' && view.stickyFirstColumn === true;
+    const stickyFirstColumn = hasStickyFirstColumn(props);
     const withStickyHeader = context.mode !== 'print' && view.stickyHeader === true;
     const firstVisibleColumn = view.columns[0];
 
@@ -35,19 +36,22 @@ export function ViewGridHeader(props: ViewGridHeaderProps) {
             )}
         >
             <div role="row" className={tcls('flex', 'w-full')}>
-                {view.columns.map((column) => {
+                {headerCells.map(({ column, columns }) => {
                     const definition = block.data.definition[column];
                     if (!definition) {
                         return null;
                     }
 
+                    const isStickyFirstColumn = stickyFirstColumn && column === firstVisibleColumn;
+
                     return (
                         <div
                             key={column}
                             role="columnheader"
+                            aria-colspan={getHeaderColSpan(columns)}
                             className={tcls(
                                 'relative px-3 py-2 font-medium text-sm text-tint-strong',
-                                stickyFirstColumn && column === firstVisibleColumn
+                                isStickyFirstColumn
                                     ? withStickyHeader
                                         ? 'z-20 bg-tint'
                                         : 'sticky left-0 z-20 bg-tint'
@@ -55,17 +59,24 @@ export function ViewGridHeader(props: ViewGridHeaderProps) {
                                 getColumnAlignment(definition)
                             )}
                             style={{
-                                width: getColumnWidth({
-                                    column,
-                                    columnWidths,
-                                    autoSizedColumns,
-                                    fixedColumns,
-                                }),
-                                minWidth: columnWidths?.[column] || '100px',
+                                width: getMergedCellWidth(
+                                    columns.map((spannedColumn) =>
+                                        getColumnWidth({
+                                            column: spannedColumn,
+                                            columnWidths,
+                                            autoSizedColumns,
+                                            fixedColumns,
+                                        })
+                                    )
+                                ),
+                                minWidth: getMergedCellWidth(
+                                    columns.map((spannedColumn) => {
+                                        const columnWidth = columnWidths?.[spannedColumn];
+                                        return columnWidth ? `${columnWidth}px` : '100px';
+                                    })
+                                ),
                                 left:
-                                    withStickyHeader &&
-                                    stickyFirstColumn &&
-                                    column === firstVisibleColumn
+                                    withStickyHeader && isStickyFirstColumn
                                         ? 'calc(-1 * var(--table-sticky-scroll-left, 0px))'
                                         : undefined,
                             }}
@@ -81,9 +92,8 @@ export function ViewGridHeader(props: ViewGridHeaderProps) {
 }
 
 export function ViewGrid(props: ViewGridProps) {
-    const { block, view, records, context, tableClassName } = props;
+    const { view, records, context, tableClassName } = props;
     const { tableWidth, autoSizedColumns, fixedColumns } = getViewGridLayout({
-        block,
         view,
         mode: context.mode,
     });

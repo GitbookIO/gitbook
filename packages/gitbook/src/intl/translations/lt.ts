@@ -36,6 +36,7 @@ export const lt: TranslationLanguage = {
     search_scope_variant_all: 'Visas turinys',
     search_scope_variant_all_description: 'Kiekvienas galimas variantas',
     ask: 'Klausti',
+    reply: 'Atsakyti',
     search_ask: 'Klausti "${1}"',
     search_ask_description: 'Raskite atsakymą naudodami ${1}',
     search_ask_sources: 'Šaltiniai',
@@ -46,6 +47,8 @@ export const lt: TranslationLanguage = {
     on_this_page: 'Šiame puslapyje',
     next_page: 'Kitas',
     previous_page: 'Ankstesnis',
+    updates_pagination_navigation: 'Puslapių navigacija',
+    updates_pagination_range: '${1} - ${2} iš ${3} naujinimų',
     toc_back_to_space: 'Atgal į ${1}',
     page_last_modified: 'Paskutinį kartą atnaujinta ${1}',
     was_this_helpful: 'Ar tai buvo naudinga?',
@@ -210,4 +213,11 @@ export const lt: TranslationLanguage = {
     auth_error_invalid_request: 'Neteisinga užklausa. Pradėkite iš programos iš naujo.',
     auth_error_failed:
         'Nepavyko užbaigti autorizacijos. Užklausos laikas galėjo pasibaigti — pradėkite iš programos iš naujo.',
+    country_picker_label: 'Šalis: ${1}',
+    country_picker_automatic: 'Automatinė',
+    country_picker_automatic_detected: 'Automatinė (${1})',
+    country_picker_auto_hint: 'auto',
+    country_picker_search: 'Ieškoti šalies',
+    country_picker_no_results: 'Šalių nerasta',
+    country_picker_other: 'Kitos',
 };

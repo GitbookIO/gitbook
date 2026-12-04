@@ -10,13 +10,16 @@ export function getURLLookup(input: URL): string | null {
     return isProxyRootRequest(url) ? null : url.toString();
 }
 
+const TRAILING_SLASH_REDIRECT_CACHE_CONTROL = 'private, max-age=86400';
+
 /**
  * Normalize the URL in a request before the lookup. Returns an error response if it is invalid,
  * or a redirect to the normalized URL if it can be built from the request URL.
  */
 export function normalizeRequestURL(
     url: URL,
-    mode: 'url' | 'url-host'
+    mode: 'url' | 'url-host',
+    method: string
 ): Response | { isNormalized: boolean } {
     let normalizedURL: URL;
     try {
@@ -29,10 +32,40 @@ export function normalizeRequestURL(
     const isNormalized = normalizedURL.toString() === url.toString();
     // A proxied site's public URL is only known after the lookup, which redirects to the canonical URL.
     if (!isNormalized && !(mode !== 'url' && isProxyRequest(url))) {
+        const normalizedMethod = method.toUpperCase();
+        if (
+            (normalizedMethod === 'GET' || normalizedMethod === 'HEAD') &&
+            !isProxyRequest(url) &&
+            isTrailingSlashOnly(url, normalizedURL)
+        ) {
+            // Bound cache lifetime so a permanent redirect stays reversible and cannot trap a proxy in a loop.
+            let cacheControl = TRAILING_SLASH_REDIRECT_CACHE_CONTROL;
+            if (url.search) {
+                cacheControl = 'private, no-store';
+            }
+            return new Response(null, {
+                status: 308,
+                headers: {
+                    location: normalizedURL.toString(),
+                    'cache-control': cacheControl,
+                },
+            });
+        }
+
         return Response.redirect(normalizedURL.toString(), 302);
     }
 
     return { isNormalized };
+}
+
+function isTrailingSlashOnly(url: URL, normalizedURL: URL): boolean {
+    if (url.pathname.length <= 1 || !url.pathname.endsWith('/')) {
+        return false;
+    }
+
+    const withoutTrailingSlash = new URL(url);
+    withoutTrailingSlash.pathname = url.pathname.slice(0, -1);
+    return withoutTrailingSlash.toString() === normalizedURL.toString();
 }
 
 /**

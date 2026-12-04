@@ -36,6 +36,7 @@ export const sl: TranslationLanguage = {
     search_scope_variant_all: 'Vsa vsebina',
     search_scope_variant_all_description: 'Vsaka razpoložljiva različica',
     ask: 'Vprašaj',
+    reply: 'Odgovori',
     search_ask: 'Vprašaj "${1}"',
     search_ask_description: 'Poišči odgovor z ${1}',
     search_ask_sources: 'Viri',
@@ -46,6 +47,8 @@ export const sl: TranslationLanguage = {
     on_this_page: 'Na tej strani',
     next_page: 'Naslednja',
     previous_page: 'Prejšnja',
+    updates_pagination_navigation: 'Krmarjenje med stranmi',
+    updates_pagination_range: '${1} - ${2} od ${3} posodobitev',
     toc_back_to_space: 'Nazaj na ${1}',
     page_last_modified: 'Nazadnje posodobljeno ${1}',
     was_this_helpful: 'Je bilo to koristno?',
@@ -210,4 +213,11 @@ export const sl: TranslationLanguage = {
     auth_error_invalid_request: 'Neveljavna zahteva. Znova začnite v aplikaciji.',
     auth_error_failed:
         'Avtorizacije nismo mogli dokončati. Zahteva je morda potekla — znova začnite v aplikaciji.',
+    country_picker_label: 'Država: ${1}',
+    country_picker_automatic: 'Samodejno',
+    country_picker_automatic_detected: 'Samodejno (${1})',
+    country_picker_auto_hint: 'samodejno',
+    country_picker_search: 'Iskanje države',
+    country_picker_no_results: 'Ni najdenih držav',
+    country_picker_other: 'Drugo',
 };

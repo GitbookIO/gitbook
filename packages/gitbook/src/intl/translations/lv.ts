@@ -36,6 +36,7 @@ export const lv: TranslationLanguage = {
     search_scope_variant_all: 'Viss saturs',
     search_scope_variant_all_description: 'Katrs pieejamais variants',
     ask: 'Jautāt',
+    reply: 'Atbildēt',
     search_ask: 'Jautāt "${1}"',
     search_ask_description: 'Atrodiet atbildi ar ${1}',
     search_ask_sources: 'Avoti',
@@ -46,6 +47,8 @@ export const lv: TranslationLanguage = {
     on_this_page: 'Šajā lapā',
     next_page: 'Nākamā',
     previous_page: 'Iepriekšējā',
+    updates_pagination_navigation: 'Lapu navigācija',
+    updates_pagination_range: '${1} - ${2} no ${3} atjauninājumiem',
     toc_back_to_space: 'Atpakaļ uz ${1}',
     page_last_modified: 'Pēdoreiz atjaunināts ${1}',
     was_this_helpful: 'Vai tas bija noderīgi?',
@@ -209,4 +212,11 @@ export const lv: TranslationLanguage = {
     auth_error_invalid_request: 'Nederīgs pieprasījums. Lūdzu, sāciet no lietotnes vēlreiz.',
     auth_error_failed:
         'Neizdevās pabeigt autorizāciju. Pieprasījuma derīgums, iespējams, ir beidzies — lūdzu, sāciet no lietotnes vēlreiz.',
+    country_picker_label: 'Valsts: ${1}',
+    country_picker_automatic: 'Automātiski',
+    country_picker_automatic_detected: 'Automātiski (${1})',
+    country_picker_auto_hint: 'auto',
+    country_picker_search: 'Meklēt valsti',
+    country_picker_no_results: 'Neviena valsts nav atrasta',
+    country_picker_other: 'Citas',
 };

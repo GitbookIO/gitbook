@@ -36,6 +36,7 @@ export const ro: TranslationLanguage = {
     search_scope_variant_all: 'Tot conținutul',
     search_scope_variant_all_description: 'Fiecare variantă disponibilă',
     ask: 'Întreabă',
+    reply: 'Răspunde',
     search_ask: 'Întreabă "${1}"',
     search_ask_description: 'Găsește răspunsul cu ${1}',
     search_ask_sources: 'Surse',
@@ -46,6 +47,8 @@ export const ro: TranslationLanguage = {
     on_this_page: 'Pe această pagină',
     next_page: 'Următoarea',
     previous_page: 'Anterioara',
+    updates_pagination_navigation: 'Navigare între pagini',
+    updates_pagination_range: '${1} - ${2} din ${3} actualizări',
     toc_back_to_space: 'Înapoi la ${1}',
     page_last_modified: 'Ultima actualizare ${1}',
     was_this_helpful: 'A fost util?',
@@ -212,4 +215,11 @@ export const ro: TranslationLanguage = {
     auth_error_invalid_request: 'Cerere invalidă. Reia din aplicație.',
     auth_error_failed:
         'Nu am putut finaliza autorizarea. Cererea poate să fi expirat — reia din aplicație.',
+    country_picker_label: 'Țară: ${1}',
+    country_picker_automatic: 'Automată',
+    country_picker_automatic_detected: 'Automată (${1})',
+    country_picker_auto_hint: 'auto',
+    country_picker_search: 'Caută o țară',
+    country_picker_no_results: 'Nu s-a găsit nicio țară',
+    country_picker_other: 'Altele',
 };

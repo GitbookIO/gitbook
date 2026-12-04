@@ -13,12 +13,14 @@ import {
     setLastSearchQuery,
     useLastSearchQuery,
 } from './last-query';
+import { getLastSearchScope, isCustomSearchScope, setLastSearchScope } from './last-scope';
 import { addRecentSearchQuery } from './recent-queries';
 import { findSearchSection, type SearchBaseProps } from './search-props';
 import type { SearchResultsRef } from './SearchResults';
-import { useSearchState, useSetSearchState } from './useSearch';
+import { type SearchState, useSearchState, useSetSearchState } from './useSearch';
 import { useSearchResults } from './useSearchResults';
 import { useSearchResultsCursor } from './useSearchResultsCursor';
+import { useCurrentContent } from '@/components/hooks';
 import { isComposingKeyEvent } from '@/lib/keyboard';
 import { getLocalizedTitle } from '@/lib/sites';
 
@@ -71,6 +73,29 @@ function useFilteredSiteSpaceIds(props: {
             }, []),
         [siteSpaces, language]
     );
+}
+
+/**
+ * Scope of a search being opened: the one in the URL, else the last one set on the site.
+ */
+function getOpeningScope(prev: SearchState | null, siteId: string) {
+    if (prev && isCustomSearchScope(prev)) {
+        return { scope: prev.scope, section: prev.section ?? null };
+    }
+    return getLastSearchScope(siteId) ?? { scope: 'default' as const, section: null };
+}
+
+/**
+ * Remember a scope from the URL (e.g. `?scope=current`) for the next searches on the site.
+ */
+function useSaveURLSearchScope(state: SearchState | null, siteId: string) {
+    const scope = state?.scope;
+    const section = state?.section ?? null;
+    React.useEffect(() => {
+        if (scope && isCustomSearchScope({ scope, section })) {
+            setLastSearchScope(siteId, { scope, section });
+        }
+    }, [siteId, scope, section]);
 }
 
 /** Edits that complete a query rather than continue typing it. */
@@ -265,6 +290,8 @@ export function useSearchController(
     const resultsRef = React.useRef<SearchResultsRef>(null);
     const isLoaded = useBodyLoaded();
     const integrationsLoaded = useIntegrationsLoaded();
+    const { siteId } = useCurrentContent();
+    useSaveURLSearchScope(state, siteId);
 
     const restoredLastQueryForSiteSpaceRef = React.useRef<string | null>(null);
     React.useEffect(() => {
@@ -286,11 +313,11 @@ export function useSearchController(
                 prev ?? {
                     ask: null,
                     query: restoredQuery,
-                    scope: 'default',
+                    ...getOpeningScope(null, siteId),
                     open: true,
                 }
         );
-    }, [options.restoreLastQueryOnMount, setSearchState, siteSpace.id]);
+    }, [options.restoreLastQueryOnMount, setSearchState, siteSpace.id, siteId]);
 
     const withAI = assistants.length > 0;
     const withSearchAI = assistants.filter((assistant) => assistant.mode === 'search').length > 0;
@@ -335,7 +362,7 @@ export function useSearchController(
 
             return {
                 ask: withAI ? (prev?.ask ?? null) : null,
-                scope: prev?.scope ?? 'default',
+                ...getOpeningScope(prev, siteId),
                 query,
                 open: true,
             };
@@ -344,18 +371,19 @@ export function useSearchController(
         trackEvent({
             type: 'search_open',
         });
-    }, [state?.open, setSearchState, siteSpace.id, trackEvent, withAI, askIsSearchQuery]);
+    }, [state?.open, setSearchState, siteSpace.id, siteId, trackEvent, withAI, askIsSearchQuery]);
 
     const setQuery = React.useCallback(
         (value: string) => {
             setSearchState((prev) => ({
                 ask: withAI && !withSearchAI ? (prev?.ask ?? null) : null,
                 query: value,
-                scope: prev?.scope ?? 'default',
+                // Typing in a closed search (e.g. the embed) opens it.
+                ...(prev?.open ? { scope: prev.scope } : getOpeningScope(prev, siteId)),
                 open: true,
             }));
         },
-        [setSearchState, withAI, withSearchAI]
+        [setSearchState, siteId, withAI, withSearchAI]
     );
 
     const lastSearchQuery = useLastSearchQuery(siteSpace.id);

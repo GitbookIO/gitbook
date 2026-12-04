@@ -29,6 +29,9 @@ const REQUEST_HEADERS_TO_STRIP = new Set([
     'x-nextjs-data',
 ]);
 
+/** Credential headers stripped when a redirect changes origin */
+const CROSS_ORIGIN_REDIRECT_HEADERS_TO_STRIP = ['authorization', 'proxy-authorization', 'cookie'];
+
 /** Response headers that should not be forwarded back to the client */
 const RESPONSE_HEADERS_TO_STRIP = new Set([
     'content-encoding',
@@ -299,6 +302,11 @@ async function fetchWithRedirectValidation(
     const preserveMethod = response.status === 307 || response.status === 308;
     const redirectHeaders = new Headers(options.headers);
     redirectHeaders.set('host', redirectUrl.host);
+    if (redirectUrl.origin !== new URL(url).origin) {
+        for (const header of CROSS_ORIGIN_REDIRECT_HEADERS_TO_STRIP) {
+            redirectHeaders.delete(header);
+        }
+    }
 
     let redirectOptions: RequestInit & { duplex?: string };
     if (preserveMethod) {

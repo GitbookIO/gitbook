@@ -36,6 +36,7 @@ export const vi: TranslationLanguage = {
     search_scope_variant_all: 'Tất cả nội dung',
     search_scope_variant_all_description: 'Mọi biến thể có sẵn',
     ask: 'Hỏi',
+    reply: 'Trả lời',
     search_ask: 'Hỏi "${1}"',
     search_ask_description: 'Tìm câu trả lời bằng ${1}',
     search_ask_sources: 'Nguồn',
@@ -46,6 +47,8 @@ export const vi: TranslationLanguage = {
     on_this_page: 'Trên trang này',
     next_page: 'Tiếp theo',
     previous_page: 'Trước',
+    updates_pagination_navigation: 'Điều hướng trang',
+    updates_pagination_range: '${1} - ${2} trong số ${3} bản cập nhật',
     toc_back_to_space: 'Quay lại ${1}',
     page_last_modified: 'Cập nhật lần cuối ${1}',
     was_this_helpful: 'Nội dung này có hữu ích không?',
@@ -209,4 +212,11 @@ export const vi: TranslationLanguage = {
     auth_error_invalid_request: 'Yêu cầu không hợp lệ. Vui lòng bắt đầu lại từ ứng dụng.',
     auth_error_failed:
         'Chúng tôi không thể hoàn tất việc cấp quyền. Yêu cầu có thể đã hết hạn — vui lòng bắt đầu lại từ ứng dụng.',
+    country_picker_label: 'Quốc gia: ${1}',
+    country_picker_automatic: 'Tự động',
+    country_picker_automatic_detected: 'Tự động (${1})',
+    country_picker_auto_hint: 'tự động',
+    country_picker_search: 'Tìm quốc gia',
+    country_picker_no_results: 'Không tìm thấy quốc gia nào',
+    country_picker_other: 'Khác',
 };

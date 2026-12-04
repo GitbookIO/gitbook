@@ -36,6 +36,7 @@ export const nl: TranslationLanguage = {
     search_scope_variant_all: 'Alle inhoud',
     search_scope_variant_all_description: 'Elke beschikbare variant',
     ask: 'Vragen',
+    reply: 'Beantwoorden',
     ai_chat_ask_query: 'Vraag ${1} "${2}"',
     search_ask: 'Vraag "${1}"',
     search_ask_description: 'Vind het antwoord met ${1}',
@@ -47,6 +48,8 @@ export const nl: TranslationLanguage = {
     on_this_page: 'Op deze pagina',
     next_page: 'Volgende',
     previous_page: 'Vorige',
+    updates_pagination_navigation: 'Paginanavigatie',
+    updates_pagination_range: '${1} - ${2} van ${3} updates',
     toc_back_to_space: 'Terug naar ${1}',
     page_last_modified: 'Laatst bijgewerkt ${1}',
     was_this_helpful: 'Was dit nuttig?',
@@ -210,4 +213,11 @@ export const nl: TranslationLanguage = {
     auth_error_invalid_request: 'Ongeldig verzoek. Begin opnieuw vanuit de applicatie.',
     auth_error_failed:
         'We konden de autorisatie niet voltooien. Het verzoek is mogelijk verlopen — begin opnieuw vanuit de applicatie.',
+    country_picker_label: 'Land: ${1}',
+    country_picker_automatic: 'Automatisch',
+    country_picker_automatic_detected: 'Automatisch (${1})',
+    country_picker_auto_hint: 'auto',
+    country_picker_search: 'Land zoeken',
+    country_picker_no_results: 'Geen landen gevonden',
+    country_picker_other: 'Overige',
 };

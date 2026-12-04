@@ -36,6 +36,7 @@ export const ru: TranslationLanguage = {
     search_scope_variant_all: 'Весь контент',
     search_scope_variant_all_description: 'Каждый доступный вариант',
     ask: 'Спросить',
+    reply: 'Ответить',
     ai_chat_ask_query: 'Спросить у ${1} "${2}"',
     search_ask: 'Спросить "${1}"',
     search_ask_description: 'Найти ответ с помощью ${1}',
@@ -47,6 +48,8 @@ export const ru: TranslationLanguage = {
     on_this_page: 'На этой странице',
     next_page: 'Следующая',
     previous_page: 'Предыдущая',
+    updates_pagination_navigation: 'Навигация по страницам',
+    updates_pagination_range: '${1} - ${2} из ${3} обновлений',
     toc_back_to_space: 'Назад к ${1}',
     page_last_modified: 'Последнее обновление ${1}',
     was_this_helpful: 'Это было полезно?',
@@ -211,4 +214,11 @@ export const ru: TranslationLanguage = {
     auth_error_invalid_request: 'Неверный запрос. Начните заново из приложения.',
     auth_error_failed:
         'Не удалось завершить авторизацию. Возможно, срок действия запроса истёк — начните заново из приложения.',
+    country_picker_label: 'Страна: ${1}',
+    country_picker_automatic: 'Автоматически',
+    country_picker_automatic_detected: 'Автоматически (${1})',
+    country_picker_auto_hint: 'авто',
+    country_picker_search: 'Поиск страны',
+    country_picker_no_results: 'Страны не найдены',
+    country_picker_other: 'Другие',
 };

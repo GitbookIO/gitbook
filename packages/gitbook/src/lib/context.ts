@@ -44,7 +44,9 @@ import {
     getLinkerForSiteSpace,
     getLocalizedTitle,
     getSiteStructureSections,
+    listAllSiteSpaces,
 } from '@/lib/sites';
+import { type SiteRegions, getCountryPickerRegions } from '@/lib/visitor-country';
 
 /**
  * Data about the site URL. Provided by the middleware.
@@ -57,8 +59,6 @@ export type SiteURLData = Pick<
     | 'site'
     | 'siteSpace'
     | 'space'
-    | 'revision'
-    | 'changeRequest'
     | 'shareKey'
     | 'siteSection'
     | 'siteBasePath'
@@ -70,6 +70,14 @@ export type SiteURLData = Pick<
      * Identifier used for image resizing.
      */
     imagesContextId: string;
+
+    /**
+     * Space revision, change request or site revision the URL previews: at most one is set. The
+     * middleware reads them from the resolved content, which types them as exclusive.
+     */
+    revision?: string;
+    changeRequest?: string;
+    siteRevision?: string;
 
     /**
      * Whether this request is a fallback rendering.
@@ -144,7 +152,7 @@ export type GitBookBaseContext = {
     /**
      * Target for the browser to query the site search API directly with a search pass.
      */
-    directSearch?: Omit<DirectSearchProps, 'spaces' | 'passURL'>;
+    directSearch?: Omit<DirectSearchProps, 'spaces' | 'passURL' | 'proxyURL'>;
 };
 
 /**
@@ -211,11 +219,17 @@ export type GitBookSiteContext = GitBookSpaceContext & {
     /** Context ID used by adaptive content. It represents an unique identifier for the authentication context */
     contextId?: string;
 
+    /** Regions grouping the country picker, or null when the site doesn't show it. */
+    countryPicker: SiteRegions | null;
+
     /** Whether this request is a fallback rendering. */
     isFallback: boolean;
 
     /** Whether search indexation is blocked for this deployment. */
     noIndexSearch: boolean;
+
+    /** Site revision the URL previews. Content is read as it pins it. */
+    siteRevision?: string;
 
     /** Whether the request included a visitor token. */
     isLoggedInVisitor: boolean;
@@ -248,8 +262,19 @@ export function getBaseContext(input: {
     const { urlMode, siteURLData } = input;
     const siteURL = typeof input.siteURL === 'string' ? new URL(input.siteURL) : input.siteURL;
 
+    if (typeof siteURLData.apiToken !== 'string' || !siteURLData.apiToken) {
+        throw new Error('Missing site API token');
+    }
+
     const dataFetcher = createDataFetcher({
-        apiToken: siteURLData.apiToken ?? null,
+        apiToken: siteURLData.apiToken,
+        siteRevision: siteURLData.siteRevision
+            ? {
+                  organizationId: siteURLData.organization,
+                  siteId: siteURLData.site,
+                  siteRevisionId: siteURLData.siteRevision,
+              }
+            : undefined,
     });
 
     const linkerInput: SiteLinkerInput = {
@@ -305,6 +330,7 @@ export async function fetchSiteContextByURLLookup(
         contextId: data.contextId,
         isFallback: data.isFallback ?? false,
         noIndexSearch: data.noIndexSearch ?? false,
+        siteRevision: data.siteRevision,
         isLoggedInVisitor: data.isLoggedInVisitor ?? false,
         preview: data.preview ?? false,
         displayAgentInstructions: data.displayAgentInstructions,
@@ -329,6 +355,7 @@ export async function fetchSiteContextByIds(
         contextId?: string;
         isFallback: boolean;
         noIndexSearch: boolean;
+        siteRevision?: string;
         isLoggedInVisitor: boolean;
         preview: boolean;
         displayAgentInstructions?: boolean;
@@ -337,17 +364,17 @@ export async function fetchSiteContextByIds(
 ): Promise<GitBookSiteContext> {
     const { dataFetcher } = baseContext;
 
-    const [{ site: orgSite, structure: siteStructure, customizations, scripts }, spaceContext] =
-        await Promise.all([
-            throwIfDataError(
-                dataFetcher.getPublishedContentSite({
-                    organizationId: ids.organization,
-                    siteId: ids.site,
-                    siteShareKey: ids.shareKey,
-                })
-            ),
-            fetchSpaceContextByIds(baseContext, ids),
-        ]);
+    const [publishedSite, spaceContext] = await Promise.all([
+        throwIfDataError(
+            dataFetcher.getPublishedContentSite({
+                organizationId: ids.organization,
+                siteId: ids.site,
+                siteShareKey: ids.shareKey,
+            })
+        ),
+        fetchSpaceContextByIds(baseContext, ids),
+    ]);
+    const { site: orgSite, structure: siteStructure, customizations, scripts } = publishedSite;
 
     const { publicChangeRequestPreviews } = orgSite as Site & {
         publicChangeRequestPreviews?: boolean;
@@ -462,6 +489,12 @@ export async function fetchSiteContextByIds(
 
     return {
         ...spaceContext,
+        // Only the site's own spaces are read at the site revision it previews.
+        dataFetcher: ids.siteRevision
+            ? spaceContext.dataFetcher.withSiteRevisionSpaces(
+                  listAllSiteSpaces(siteStructure).map((entry) => entry.space.id)
+              )
+            : spaceContext.dataFetcher,
         locale: siteSpace.space.language ?? spaceContext.locale,
         linker: getLinkerForSiteSpace(siteLinker, siteSpace, spaceContext.revision.pages),
         organizationId: ids.organization,
@@ -475,8 +508,10 @@ export async function fetchSiteContextByIds(
         visibleSections,
         scripts,
         contextId: ids.contextId,
+        countryPicker: getCountryPickerRegions(publishedSite),
         isFallback: ids.isFallback,
         noIndexSearch: ids.noIndexSearch,
+        siteRevision: ids.siteRevision,
         isLoggedInVisitor: ids.isLoggedInVisitor,
         preview: ids.preview,
         displayAgentInstructions: ids.displayAgentInstructions,

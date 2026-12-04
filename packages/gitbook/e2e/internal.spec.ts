@@ -12,10 +12,12 @@ import {
     CustomizationIconsStyle,
     CustomizationPageActionType,
     CustomizationSidebarListStyle,
+    CustomizationTheme,
     GitBookAPI,
+    type CustomizationHeaderItem,
     SiteSocialAccountPlatform,
 } from '@gitbook/api';
-import type { GitBookStandalone } from '@gitbook/embed';
+import type { GitBookNavigateEvent, GitBookStandalone } from '@gitbook/embed';
 
 import { getContentTestURL, getGitBookPreviewURL, getSiteAPIToken } from '../tests/utils';
 import {
@@ -52,6 +54,20 @@ const AI_PROMPT = [
     '2. Perform a single search for exactly "Lorem ipsum".',
     '3. Reply with only the first sentence of the first page you find, and nothing else.',
 ].join('\n');
+
+// Leaves room for two header links before the rest collapse into "more".
+const HEADER_OVERFLOW_VIEWPORT_WIDTH = 1024;
+
+const dropdownHeaderLinks: CustomizationHeaderItem[] = [
+    'Learn',
+    'Documentation',
+    'Support',
+    'Community',
+].map((title) => ({
+    title,
+    to: null,
+    links: [{ title: 'Home', to: { kind: 'url', url: 'https://www.gitbook.com' } }],
+}));
 
 // `InsightsProvider` debounces its flushes by 1.5s.
 const INSIGHTS_FLUSH_TIMEOUT = 3000;
@@ -269,6 +285,41 @@ const searchTestCases: Test[] = [
 
             await page.keyboard.press('Shift+Tab');
             await expect(searchInput).toBeFocused();
+        },
+    },
+    {
+        // The popover used to scroll with the page and snap back a frame later. RND-14820.
+        name: 'Search - Popover stays in place while the page scrolls',
+        url: getCustomizationURL({
+            ai: {
+                mode: CustomizationAIMode.None,
+            },
+        }),
+        screenshot: false,
+        run: async (page) => {
+            await waitForCookiesDialog(page);
+            const searchInput = page.getByTestId('search-input');
+            await searchInput.focus();
+            await searchInput.fill('gitbook');
+
+            const searchPopup = page.getByTestId('search-popover');
+            await expect(searchPopup.getByTestId('search-page-result').first()).toBeVisible({
+                timeout: 10_000,
+            });
+            // Measure synchronously after scrolling, before any scroll listener can reposition it.
+            const { scrollY, topBefore, topAfter } = await searchPopup.evaluate((popup) => {
+                // The test page is barely taller than the viewport.
+                document.body.style.minHeight = '300vh';
+                const topBefore = popup.getBoundingClientRect().top;
+                window.scrollBy(0, 200);
+                return {
+                    scrollY: window.scrollY,
+                    topBefore,
+                    topAfter: popup.getBoundingClientRect().top,
+                };
+            });
+            expect(scrollY).toBeGreaterThan(0);
+            expect(topAfter).toBe(topBefore);
         },
     },
     {
@@ -781,7 +832,7 @@ const searchPassTestCases: Test[] = [
         },
     },
     {
-        name: 'Dropped API request: the search falls back to the route after its time limit',
+        name: 'Dropped API request: search uses the site proxy before falling back to the route',
         url: '',
         screenshot: false,
         run: async (page) => {
@@ -791,6 +842,18 @@ const searchPassTestCases: Test[] = [
             await page.route(SEARCH_API_URL, (route) => {
                 apiCalls.push(route.request());
             });
+            const proxyCalls: Request[] = [];
+            await page.route(
+                /\/~gitbook\/search-direct\/orgs\/[^/]+\/sites\/[^/]+$/,
+                async (route) => {
+                    proxyCalls.push(route.request());
+                    if (proxyCalls.length === 1) {
+                        await route.fulfill({ json: { items: [SEARCH_PASS_RECORD] } });
+                        return;
+                    }
+                    await route.fulfill({ status: 502 });
+                }
+            );
             const routeSearches = trackRouteSearches(page);
             await waitForCookiesDialog(page);
 
@@ -798,12 +861,24 @@ const searchPassTestCases: Test[] = [
             await typeSearch(page, 'gitbook');
             await expect.poll(() => apiCalls.length, { timeout: 30_000 }).toBe(1);
             await page.clock.fastForward(5_000);
-            await expect.poll(() => routeSearches.length, { timeout: 30_000 }).toBe(1);
-            expect(routeSearches[0]?.headers()['x-gitbook-search-fallback']).toBe('timeout');
-            expect((await routeSearches[0]?.response())?.status()).toBe(200);
+            await expect(
+                page
+                    .getByTestId('search-record-result')
+                    .filter({ hasText: SEARCH_PASS_RECORD.title })
+            ).toBeVisible({ timeout: 30_000 });
+            expect(routeSearches).toHaveLength(0);
+            expect((await proxyCalls[0]?.allHeaders())?.['x-gitbook-search-pass']).toBe(
+                'test-search-pass-1'
+            );
 
             await typeSearch(page, ' editor');
+            await expect.poll(() => routeSearches.length, { timeout: 30_000 }).toBe(1);
+            expect(routeSearches[0]?.headers()['x-gitbook-search-fallback']).toBe('502');
+            expect((await routeSearches[0]?.response())?.status()).toBe(200);
+
+            await typeSearch(page, ' blocks');
             await expect.poll(() => routeSearches.length, { timeout: 30_000 }).toBe(2);
+            expect(proxyCalls).toHaveLength(2);
             expect(apiCalls).toHaveLength(1);
         },
     },
@@ -2269,6 +2344,79 @@ const testCases: TestsCase[] = [
         ],
     },
     {
+        name: 'Header links',
+        contentBaseURL: 'https://gitbook.gitbook.io/test-gitbook-open/',
+        tests: [
+            {
+                // An open menu used to shift the CSS overflow rules, so hovering it hid the next link. RND-14782.
+                name: 'Opening a dropdown keeps the links in place',
+                url: getCustomizationURL({
+                    header: {
+                        preset: CustomizationHeaderPreset.Default,
+                        links: dropdownHeaderLinks,
+                    },
+                }),
+                screenshot: false,
+                run: async (page) => {
+                    await waitForCookiesDialog(page);
+                    // Narrow enough that the header collapses some links into "more", but keeps two.
+                    await page.setViewportSize({
+                        width: HEADER_OVERFLOW_VIEWPORT_WIDTH,
+                        height: 800,
+                    });
+                    const nav = page.locator('nav.header-links');
+                    const layout = () =>
+                        nav.evaluate((element) =>
+                            [...element.querySelectorAll('[aria-haspopup]')]
+                                .filter((item) => item.checkVisibility())
+                                .map(
+                                    (item) =>
+                                        `${item.textContent?.trim()}@${Math.round(item.getBoundingClientRect().x)}`
+                                )
+                        );
+
+                    await expect
+                        .poll(layout)
+                        .toEqual([
+                            expect.stringMatching(/^Learn@/),
+                            expect.stringMatching(/^Documentation@/),
+                            expect.stringMatching(/^More@/),
+                        ]);
+                    const before = await layout();
+
+                    await nav.getByText('Learn', { exact: true }).hover();
+                    await expect(page.getByTestId('dropdown-menu')).toBeVisible();
+                    expect(await layout()).toEqual(before);
+                },
+            },
+            {
+                // On a bold header, the open-menu colour used to turn the trigger near-black. RND-14782.
+                name: 'An open dropdown keeps its trigger readable on a bold header',
+                url: getCustomizationURL({
+                    styling: { theme: CustomizationTheme.Bold },
+                    header: { links: dropdownHeaderLinks },
+                }),
+                screenshot: false,
+                run: async (page) => {
+                    await waitForCookiesDialog(page);
+                    const trigger = page
+                        .locator('nav.header-links')
+                        .getByText('Learn', { exact: true });
+                    await trigger.hover();
+                    const menu = page.getByTestId('dropdown-menu');
+                    await expect(menu).toBeVisible();
+                    const hoverColor = await trigger.evaluate(
+                        (element) => getComputedStyle(element).color
+                    );
+
+                    await menu.getByRole('menuitem', { name: 'Home' }).hover();
+                    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+                    await expect(trigger).toHaveCSS('color', hoverColor);
+                },
+            },
+        ],
+    },
+    {
         name: 'Customization',
         contentBaseURL: 'https://gitbook.gitbook.io/test-gitbook-open/',
         tests: allThemeModes.flatMap((themeMode) => [
@@ -2709,7 +2857,7 @@ const testCases: TestsCase[] = [
                     await page.waitForURL(
                         (url) =>
                             url.toString() ===
-                            'https://gitbook-open-e2e-sites.gitbook.io/sections/sections-4/basics/editor'
+                            'https://gitbook-open-e2e-sites.gitbook.io/sections/sections-1/basics/editor'
                     );
                     await expect(
                         page.getByRole('heading', { level: 1, name: 'Editor' })
@@ -3534,6 +3682,41 @@ const testCases: TestsCase[] = [
                         'src',
                         expect.stringContaining('text-page')
                     );
+                },
+            },
+            {
+                name: 'API - navigate event',
+                url: '',
+                screenshot: false,
+                run: async (page) => {
+                    await page.evaluate(() => {
+                        const GitBook = window.GitBook as unknown as GitBookStandalone;
+                        const host = window as unknown as {
+                            navigateEvents: GitBookNavigateEvent[];
+                        };
+                        host.navigateEvents = [];
+                        GitBook('on', 'navigate', (event) => host.navigateEvents.push(event));
+                        GitBook('navigateToPage', '/text-page');
+                    });
+                    const navigateEvents = () =>
+                        page.evaluate(
+                            () =>
+                                (window as unknown as { navigateEvents: GitBookNavigateEvent[] })
+                                    .navigateEvents
+                        );
+
+                    await expect.poll(navigateEvents, { timeout: 20000 }).toContainEqual({
+                        tab: 'docs',
+                        path: '/text-page',
+                        url: expect.stringMatching(/^[^?#]+\/text-page$/),
+                        title: 'Text page',
+                    });
+
+                    const iframe = page.frameLocator('#gitbook-widget-iframe');
+                    await iframe.getByTestId('embed-tab-assistant').click();
+                    await expect
+                        .poll(navigateEvents, { timeout: 20000 })
+                        .toContainEqual({ tab: 'assistant' });
                 },
             },
             {

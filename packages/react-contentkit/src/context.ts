@@ -26,6 +26,8 @@ export type ContentKitWebframePage = {
     /** Path of the page relative to the site root. */
     path: string;
     title: string;
+    /** Filtered query parameters from the host page URL, included when query access is granted. */
+    query?: Record<string, string>;
 };
 
 export type ContentKitClientContextData = {
@@ -42,18 +44,29 @@ export type ContentKitClientContextData = {
     /**
      * Client-only current-page context, merged into the webframe state.
      */
-    getPageContext?: () =>
+    getPageContext?: (
+        sourceUrl?: string
+    ) =>
         | { page: ContentKitWebframePage }
         | null
         | undefined
         | Promise<{ page: ContentKitWebframePage } | null | undefined>;
 
     /**
+     * Update query parameters on the host page in place, in response to a webframe
+     * `@webframe.updateQuery` action. Passing `null` or an empty string deletes a key.
+     */
+    updateQuery?: (query: Record<string, string | null>, sourceUrl: string) => void;
+
+    /**
      * Navigate the host page to another page, in response to a webframe `@webframe.navigate`
      * action. The destination is addressed by `path` (resolved against the site base path); the
      * host restricts navigation to destinations within the current site.
      */
-    navigate?: (target: { path: string; anchor?: string; query?: Record<string, string> }) => void;
+    navigate?: (
+        target: { path: string; anchor?: string; query?: Record<string, string> },
+        sourceUrl?: string
+    ) => void;
 };
 
 export interface ContentKitClientContextType {

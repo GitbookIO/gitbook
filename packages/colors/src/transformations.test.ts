@@ -1,6 +1,76 @@
 import { describe, expect, it } from 'bun:test';
 
-import { colorScale, hexToRgbArray } from './transformations';
+import { DEFAULT_PRIMARY_COLOR, DEFAULT_TINT_COLOR } from './colors';
+import { colorScale, hexToRgbArray, rgbToLinear } from './transformations';
+
+function wcagContrast(hexA: string, hexB: string): number {
+    const [rA, gA, bA] = rgbToLinear(hexToRgbArray(hexA));
+    const [rB, gB, bB] = rgbToLinear(hexToRgbArray(hexB));
+    const lumA = 0.2126 * rA + 0.7152 * gA + 0.0722 * bA;
+    const lumB = 0.2126 * rB + 0.7152 * gB + 0.0722 * bB;
+    const lighter = Math.max(lumA, lumB);
+    const darker = Math.min(lumA, lumB);
+    return (lighter + 0.05) / (darker + 0.05);
+}
+
+describe('colorScale WCAG contrast', () => {
+    const sampleColors = [
+        DEFAULT_TINT_COLOR,
+        DEFAULT_PRIMARY_COLOR,
+        '#0202C4',
+        '#FFFF00',
+        '#00C950',
+        '#FE9A00',
+        '#FB2C36',
+        '#FE551B',
+        '#F5F3EF',
+        '#0B0F19',
+    ];
+
+    it('meets WCAG AA (4.5:1) for step 11 text over base, subtle, and hover surfaces', () => {
+        for (const darkMode of [false, true]) {
+            for (const hex of sampleColors) {
+                for (const baseStep of [undefined, 1, 2] as const) {
+                    const scale = colorScale(hex, { darkMode, baseStep });
+                    const text = scale[10]!;
+                    expect(wcagContrast(text, scale[0]!)).toBeGreaterThanOrEqual(4.5);
+                    expect(wcagContrast(text, scale[1]!)).toBeGreaterThanOrEqual(4.5);
+                    expect(wcagContrast(text, scale[3]!)).toBeGreaterThanOrEqual(4.5);
+                }
+            }
+        }
+    });
+
+    it('meets WCAG AA (4.5:1) for step 11 when tint mixes with neutral or primary', () => {
+        const mixedScales = [
+            colorScale(DEFAULT_TINT_COLOR, {
+                baseStep: 1,
+                mix: { color: DEFAULT_PRIMARY_COLOR, ratio: 0.2 },
+            }),
+            colorScale(DEFAULT_TINT_COLOR, {
+                darkMode: true,
+                baseStep: 1,
+                mix: { color: DEFAULT_PRIMARY_COLOR, ratio: 0.1 },
+            }),
+            colorScale('#0202C4', {
+                baseStep: 1,
+                mix: { color: DEFAULT_TINT_COLOR, ratio: 0.4 },
+            }),
+            colorScale('#FFFF00', {
+                darkMode: true,
+                baseStep: 1,
+                mix: { color: DEFAULT_TINT_COLOR, ratio: 0.4 },
+            }),
+        ];
+
+        for (const scale of mixedScales) {
+            const text = scale[10]!;
+            expect(wcagContrast(text, scale[0]!)).toBeGreaterThanOrEqual(4.5);
+            expect(wcagContrast(text, scale[1]!)).toBeGreaterThanOrEqual(4.5);
+            expect(wcagContrast(text, scale[3]!)).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+});
 
 describe('colorScale exact base', () => {
     it('takes a very light tint as the exact background on step 1 (clean/bold)', () => {

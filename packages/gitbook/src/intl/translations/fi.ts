@@ -36,6 +36,7 @@ export const fi: TranslationLanguage = {
     search_scope_variant_all: 'Kaikki sisältö',
     search_scope_variant_all_description: 'Kaikki saatavilla olevat variantit',
     ask: 'Kysy',
+    reply: 'Vastaa',
     search_ask: 'Kysy "${1}"',
     search_ask_description: 'Etsi vastaus palvelulla ${1}',
     search_ask_sources: 'Lähteet',
@@ -46,6 +47,8 @@ export const fi: TranslationLanguage = {
     on_this_page: 'Tällä sivulla',
     next_page: 'Seuraava',
     previous_page: 'Edellinen',
+    updates_pagination_navigation: 'Sivujen selaus',
+    updates_pagination_range: '${1} - ${2} / ${3} päivitystä',
     toc_back_to_space: 'Takaisin: ${1}',
     page_last_modified: 'Päivitetty viimeksi ${1}',
     was_this_helpful: 'Oliko tästä apua?',
@@ -210,4 +213,11 @@ export const fi: TranslationLanguage = {
     auth_error_invalid_request: 'Virheellinen pyyntö. Aloita uudelleen sovelluksesta.',
     auth_error_failed:
         'Valtuutusta ei voitu viimeistellä. Pyyntö on saattanut vanhentua — aloita uudelleen sovelluksesta.',
+    country_picker_label: 'Maa: ${1}',
+    country_picker_automatic: 'Automaattinen',
+    country_picker_automatic_detected: 'Automaattinen (${1})',
+    country_picker_auto_hint: 'auto',
+    country_picker_search: 'Hae maata',
+    country_picker_no_results: 'Maita ei löytynyt',
+    country_picker_other: 'Muut',
 };

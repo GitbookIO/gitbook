@@ -41,6 +41,7 @@ export type DirectSearchProps = {
     apiURL: string;
     organizationId: string;
     siteId: string;
+    proxyURL: string;
     linker: SiteLinkerInput;
     spaces: SearchSpaceLookup;
     /** Site route that hands out a search pass. */
@@ -121,7 +122,7 @@ export function computePublishedSearchResults(input: {
     const { asEmbeddable, linker, searchResults, spaces } = input;
 
     const hasUnknownSpace = searchResults.some(
-        (item) => item.type === 'space' && item.pages.length > 0 && !spaces[item.id]
+        (item) => item.type === 'space' && item.pages.length > 0 && !Object.hasOwn(spaces, item.id)
     );
     if (hasUnknownSpace) {
         return null;

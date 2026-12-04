@@ -37,7 +37,7 @@ export const variantClasses = {
         'contrast-more:text-contrast-primary-solid',
         'disabled:border-primary-2',
         'disabled:bg-primary-subtle',
-        'disabled:text-primary/8',
+        'disabled:text-primary',
     ],
     blank: [
         'bg-transparent',
@@ -53,8 +53,8 @@ export const variantClasses = {
         'aria-expanded:bg-tint-hover',
         'aria-expanded:text-tint-strong',
         'contrast-more:bg-tint-subtle',
-        'disabled:text-tint/8',
-        'disabled:bg-transparent',
+        'disabled:text-tint',
+        'disabled:bg-tint-subtle',
     ],
     secondary: [
         'bg-tint',
@@ -65,7 +65,7 @@ export const variantClasses = {
         'hover:not-disabled:text-tint',
         'contrast-more:bg-tint-subtle',
         'disabled:bg-transparent',
-        'disabled:text-tint/8',
+        'disabled:text-tint',
     ],
     header: [
         'bg-tint-base text-tint',
@@ -98,7 +98,10 @@ export const activeClasses = {
 export const Button = React.forwardRef<
     HTMLButtonElement | HTMLAnchorElement,
     ButtonProps &
-        React.ButtonHTMLAttributes<HTMLButtonElement> & { target?: React.HTMLAttributeAnchorTarget }
+        React.ButtonHTMLAttributes<HTMLButtonElement> & {
+            target?: React.HTMLAttributeAnchorTarget;
+            rel?: string;
+        }
 >(
     (
         {
@@ -164,6 +167,11 @@ export const Button = React.forwardRef<
             }
         }
 
+        let trailingElement = null;
+        if (trailing) {
+            trailingElement = <span className="button-trailing-icon ms-auto">{trailing}</span>;
+        }
+
         const content = (
             <>
                 {iconElement}
@@ -177,6 +185,7 @@ export const Button = React.forwardRef<
                         {children ?? label}
                     </span>
                 )}
+                {trailingElement}
             </>
         );
 
@@ -207,7 +216,6 @@ export const Button = React.forwardRef<
                 {...rest}
             >
                 {content}
-                {trailing ? <span className="button-trailing-icon ms-auto">{trailing}</span> : null}
             </button>
         );
 

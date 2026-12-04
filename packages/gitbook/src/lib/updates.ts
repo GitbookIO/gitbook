@@ -1,10 +1,50 @@
-import type { JSONDocument, Revision, RevisionTag } from '@gitbook/api';
+import type {
+    DocumentBlock,
+    DocumentBlockUpdate,
+    DocumentBlockUpdates,
+    DocumentInline,
+    JSONDocument,
+    Revision,
+    RevisionTag,
+} from '@gitbook/api';
 
-import { getBlocksByType } from './document';
+import { getBlocksByType, hasMoreThan } from './document';
 import { getRevisionTags, resolveBlockTags } from './tags';
 
-/** URL search param carrying the active tag filter, e.g. `?tag=changelog`. */
-export const UPDATES_FILTER_SEARCH_PARAM = 'tag';
+export {
+    UPDATES_FILTER_SEARCH_PARAM,
+    UPDATES_MAX_PAGE,
+    UPDATES_PAGE_SEARCH_PARAM,
+    parseUpdatesPageParam,
+} from './updates-url';
+
+export const UPDATES_PAGINATION_THRESHOLD = 50;
+export const UPDATES_PAGE_SIZE = 20;
+
+export type UpdatesPageRange = {
+    page: number;
+    totalPages: number;
+    totalItems: number;
+    pageSize: number;
+    start: number;
+    end: number;
+    isClamped: boolean;
+};
+
+export type UpdatesPaginationSkipReason =
+    | 'multiple-updates-blocks'
+    | 'nested-updates-block'
+    | 'non-update-entries';
+
+export type UpdatesPaginationEligibility =
+    | { status: 'eligible'; block: DocumentBlockUpdates; updates: DocumentBlockUpdate[] }
+    | { status: 'below-threshold' }
+    | {
+          status: 'skipped';
+          reason: UpdatesPaginationSkipReason;
+          totalUpdates: number;
+          updatesBlocks: number;
+      };
 
 /** Attribute on `<html>` with the active filter's tag slugs, space-separated (e.g. `"a b"`). */
 export const UPDATES_TAG_FILTER_ATTR = 'data-updates-tag-filter';
@@ -91,6 +131,189 @@ export function getDocumentFilterableTags(
     }
 
     return tags;
+}
+
+/**
+ * Pagination only slices a document with a single top-level `updates` block made of more than
+ * `UPDATES_PAGINATION_THRESHOLD` direct `update` entries.
+ */
+export function getUpdatesPaginationEligibility(
+    document: JSONDocument
+): UpdatesPaginationEligibility {
+    let topLevelBlock: DocumentBlockUpdates | undefined;
+    let topLevelBlockCount = 0;
+    let totalUpdates = 0;
+
+    for (const block of document.nodes) {
+        if (block.type !== 'updates') {
+            continue;
+        }
+        topLevelBlock ??= block;
+        topLevelBlockCount++;
+        totalUpdates += block.nodes.length;
+    }
+
+    if (!topLevelBlock || totalUpdates <= UPDATES_PAGINATION_THRESHOLD) {
+        return { status: 'below-threshold' };
+    }
+
+    if (topLevelBlockCount > 1) {
+        return {
+            status: 'skipped',
+            reason: 'multiple-updates-blocks',
+            totalUpdates,
+            updatesBlocks: topLevelBlockCount,
+        };
+    }
+
+    const updates: DocumentBlockUpdate[] = [];
+    for (const entry of topLevelBlock.nodes) {
+        if (entry.type !== 'update') {
+            return {
+                status: 'skipped',
+                reason: 'non-update-entries',
+                totalUpdates,
+                updatesBlocks: 1,
+            };
+        }
+        updates.push(entry);
+    }
+
+    const allUpdatesBlocks = getBlocksByType(document, 'updates');
+    if (allUpdatesBlocks.length > 1) {
+        let allUpdatesCount = 0;
+        for (const updatesBlock of allUpdatesBlocks) {
+            allUpdatesCount += updatesBlock.nodes.length;
+        }
+        return {
+            status: 'skipped',
+            reason: 'nested-updates-block',
+            totalUpdates: allUpdatesCount,
+            updatesBlocks: allUpdatesBlocks.length,
+        };
+    }
+
+    return { status: 'eligible', block: topLevelBlock, updates };
+}
+
+export function paginateUpdatesDocument(
+    document: JSONDocument,
+    revision: Revision | undefined,
+    { page, tags }: { page: number; tags?: string[] }
+): {
+    document: JSONDocument;
+    pagination: UpdatesPageRange | null;
+    eligibility: UpdatesPaginationEligibility;
+} {
+    const eligibility = getUpdatesPaginationEligibility(document);
+    if (eligibility.status !== 'eligible') {
+        return { document, pagination: null, eligibility };
+    }
+
+    const matching = filterUpdates(eligibility.updates, document, revision, tags);
+    const pagination = getUpdatesPageRange(page, matching.length);
+    const entries = matching.slice(pagination.start - 1, pagination.end);
+    const nodes: JSONDocument['nodes'] = [];
+
+    for (const block of document.nodes) {
+        if (block !== eligibility.block) {
+            nodes.push(block);
+            continue;
+        }
+
+        if (entries.length > 0) {
+            nodes.push({ ...block, nodes: entries });
+        }
+    }
+
+    return { document: { ...document, nodes }, pagination, eligibility };
+}
+
+export function getUpdatesPageRange(requestedPage: number, totalItems: number): UpdatesPageRange {
+    const totalPages = Math.max(1, Math.ceil(totalItems / UPDATES_PAGE_SIZE));
+    const page = Math.min(Math.max(1, requestedPage), totalPages);
+    let start = (page - 1) * UPDATES_PAGE_SIZE + 1;
+    if (totalItems === 0) {
+        start = 0;
+    }
+
+    return {
+        page,
+        totalPages,
+        totalItems,
+        pageSize: UPDATES_PAGE_SIZE,
+        start,
+        end: Math.min(page * UPDATES_PAGE_SIZE, totalItems),
+        isClamped: page !== requestedPage,
+    };
+}
+
+export function findUpdateAnchorPage(
+    document: JSONDocument,
+    revision: Revision | undefined,
+    { anchor, tags }: { anchor: string; tags?: string[] }
+): { found: true; page: number; clearTags: boolean } | { found: false } {
+    const eligibility = getUpdatesPaginationEligibility(document);
+    if (eligibility.status !== 'eligible') {
+        return { found: false };
+    }
+
+    const { updates } = eligibility;
+    const index = updates.findIndex((update) =>
+        hasMoreThan(update, (node) => matchesUpdateAnchor(node, anchor), 0)
+    );
+    const entry = updates[index];
+    if (!entry) {
+        return { found: false };
+    }
+
+    const filteredIndex = filterUpdates(updates, document, revision, tags).indexOf(entry);
+    if (filteredIndex >= 0) {
+        return {
+            found: true,
+            page: Math.floor(filteredIndex / UPDATES_PAGE_SIZE) + 1,
+            clearTags: false,
+        };
+    }
+
+    return { found: true, page: Math.floor(index / UPDATES_PAGE_SIZE) + 1, clearTags: true };
+}
+
+function matchesUpdateAnchor(node: DocumentBlock | DocumentInline, anchor: string): boolean {
+    if (node.object !== 'block') {
+        return false;
+    }
+    if ('meta' in node && node.meta && 'id' in node.meta && node.meta.id === anchor) {
+        return true;
+    }
+    if (node.type === 'tabs-item' && !node.meta?.id && node.key === anchor) {
+        return true;
+    }
+    return false;
+}
+
+function filterUpdates(
+    updates: DocumentBlockUpdate[],
+    document: JSONDocument,
+    revision: Revision | undefined,
+    tags: string[] | undefined
+): DocumentBlockUpdate[] {
+    if (!tags?.length) {
+        return updates;
+    }
+
+    const availableTags = new Set(
+        getDocumentFilterableTags(document, revision).map((tag) => tag.slug)
+    );
+    const selectedTags = new Set(normalizeUpdatesFilterTags(tags, availableTags));
+    if (!selectedTags.size) {
+        return updates;
+    }
+
+    const revisionTags = getRevisionTags(revision);
+    return updates.filter((update) =>
+        resolveBlockTags(update.data.tags, revisionTags).some((tag) => selectedTags.has(tag.slug))
+    );
 }
 
 /**

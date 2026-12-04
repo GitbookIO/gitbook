@@ -36,6 +36,7 @@ export const el: TranslationLanguage = {
     search_scope_variant_all: 'Όλο το περιεχόμενο',
     search_scope_variant_all_description: 'Κάθε διαθέσιμη παραλλαγή',
     ask: 'Ρωτήστε',
+    reply: 'Απάντηση',
     search_ask: 'Ρωτήστε "${1}"',
     search_ask_description: 'Βρείτε την απάντηση με το ${1}',
     search_ask_sources: 'Πηγές',
@@ -46,6 +47,8 @@ export const el: TranslationLanguage = {
     on_this_page: 'Σε αυτήν τη σελίδα',
     next_page: 'Επόμενη',
     previous_page: 'Προηγούμενη',
+    updates_pagination_navigation: 'Πλοήγηση σελίδων',
+    updates_pagination_range: '${1} - ${2} από ${3} ενημερώσεις',
     toc_back_to_space: 'Επιστροφή σε ${1}',
     page_last_modified: 'Τελευταία ενημέρωση ${1}',
     was_this_helpful: 'Ήταν χρήσιμο αυτό;',
@@ -214,4 +217,11 @@ export const el: TranslationLanguage = {
     auth_error_invalid_request: 'Μη έγκυρο αίτημα. Ξεκινήστε ξανά από την εφαρμογή.',
     auth_error_failed:
         'Δεν μπορέσαμε να ολοκληρώσουμε την εξουσιοδότηση. Το αίτημα μπορεί να έχει λήξει — ξεκινήστε ξανά από την εφαρμογή.',
+    country_picker_label: 'Χώρα: ${1}',
+    country_picker_automatic: 'Αυτόματα',
+    country_picker_automatic_detected: 'Αυτόματα (${1})',
+    country_picker_auto_hint: 'αυτόματα',
+    country_picker_search: 'Αναζήτηση χώρας',
+    country_picker_no_results: 'Δεν βρέθηκαν χώρες',
+    country_picker_other: 'Άλλες',
 };

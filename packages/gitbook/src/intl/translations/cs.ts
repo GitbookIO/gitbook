@@ -36,6 +36,7 @@ export const cs: TranslationLanguage = {
     search_scope_variant_all: 'Veškerý obsah',
     search_scope_variant_all_description: 'Každá dostupná varianta',
     ask: 'Zeptat se',
+    reply: 'Odpovědět',
     search_ask: 'Zeptat se "${1}"',
     search_ask_description: 'Najít odpověď pomocí ${1}',
     search_ask_sources: 'Zdroje',
@@ -46,6 +47,8 @@ export const cs: TranslationLanguage = {
     on_this_page: 'Na této stránce',
     next_page: 'Další',
     previous_page: 'Předchozí',
+    updates_pagination_navigation: 'Navigace mezi stránkami',
+    updates_pagination_range: '${1} - ${2} z ${3} aktualizací',
     toc_back_to_space: 'Zpět na ${1}',
     page_last_modified: 'Poslední aktualizace ${1}',
     was_this_helpful: 'Bylo to užitečné?',
@@ -210,4 +213,11 @@ export const cs: TranslationLanguage = {
     auth_error_invalid_request: 'Neplatný požadavek. Začněte prosím znovu z aplikace.',
     auth_error_failed:
         'Autorizaci se nepodařilo dokončit. Požadavek mohl vypršet — začněte prosím znovu z aplikace.',
+    country_picker_label: 'Země: ${1}',
+    country_picker_automatic: 'Automaticky',
+    country_picker_automatic_detected: 'Automaticky (${1})',
+    country_picker_auto_hint: 'auto',
+    country_picker_search: 'Hledat zemi',
+    country_picker_no_results: 'Žádná země nenalezena',
+    country_picker_other: 'Ostatní',
 };

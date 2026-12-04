@@ -36,6 +36,7 @@ export const th: TranslationLanguage = {
     search_scope_variant_all: 'เนื้อหาทั้งหมด',
     search_scope_variant_all_description: 'ทุกตัวแปรที่มี',
     ask: 'ถาม',
+    reply: 'ตอบกลับ',
     search_ask: 'ถาม "${1}"',
     search_ask_description: 'ค้นหาคำตอบด้วย ${1}',
     search_ask_sources: 'แหล่งที่มา',
@@ -45,6 +46,8 @@ export const th: TranslationLanguage = {
     on_this_page: 'ในหน้านี้',
     next_page: 'ถัดไป',
     previous_page: 'ก่อนหน้า',
+    updates_pagination_navigation: 'การนำทางระหว่างหน้า',
+    updates_pagination_range: '${1} - ${2} จากการอัปเดต ${3} รายการ',
     toc_back_to_space: 'กลับไปที่ ${1}',
     page_last_modified: 'อัปเดตล่าสุด ${1}',
     was_this_helpful: 'สิ่งนี้มีประโยชน์หรือไม่?',
@@ -205,4 +208,11 @@ export const th: TranslationLanguage = {
     auth_error_invalid_request: 'คำขอไม่ถูกต้อง โปรดเริ่มอีกครั้งจากแอปพลิเคชัน',
     auth_error_failed:
         'เราไม่สามารถดำเนินการอนุญาตให้เสร็จสิ้นได้ คำขออาจหมดอายุแล้ว — โปรดเริ่มอีกครั้งจากแอปพลิเคชัน',
+    country_picker_label: 'ประเทศ: ${1}',
+    country_picker_automatic: 'อัตโนมัติ',
+    country_picker_automatic_detected: 'อัตโนมัติ (${1})',
+    country_picker_auto_hint: 'อัตโนมัติ',
+    country_picker_search: 'ค้นหาประเทศ',
+    country_picker_no_results: 'ไม่พบประเทศ',
+    country_picker_other: 'อื่นๆ',
 };

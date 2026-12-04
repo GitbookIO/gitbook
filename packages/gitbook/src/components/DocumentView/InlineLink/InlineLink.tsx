@@ -2,6 +2,7 @@ import { type ContentRef, type DocumentInlineLink, SiteInsightsLinkPosition } fr
 import { Icon } from '@gitbook/icons';
 
 import { StyledLink } from '../../primitives';
+import { isExternalLink } from '../../utils/link';
 import type { InlineProps } from '../Inline';
 import { Inlines } from '../Inlines';
 import { NotFoundRefHoverCard } from '../NotFoundRefHoverCard';
@@ -59,7 +60,11 @@ export async function InlineLink(props: InlineProps<DocumentInlineLink>) {
             href={resolved.href}
             contentRef={resolved.resolvedRef ?? inline.data.ref}
             target={inline.data.target}
-            isExternal={(resolved.resolvedRef ?? inline.data.ref).kind === 'url'}
+            // Anchors (`#section`) and relative URLs (`./faq`) stay on the site.
+            isExternal={
+                (resolved.resolvedRef ?? inline.data.ref).kind === 'url' &&
+                isExternalLink(resolved.href)
+            }
         >
             {inlinesElement}
         </InlineLinkAnchor>

@@ -23,6 +23,8 @@ export type ClientBlockProps = Pick<BlockProps<DocumentBlockCode>, 'block' | 'st
     evaluateInlineExpression?: (expression: string) => string;
     mode: BlockProps<DocumentBlockCode>['context']['mode'];
     themes?: CustomizationThemedCodeTheme;
+    /** Base URL of `~gitbook/static`, where the Shiki assets are loaded from. */
+    staticAssetsURL: string;
     embedded?: boolean;
     /** Node key for comments, set only where commenting is possible. */
     commentKey?: string;
@@ -35,8 +37,17 @@ export const CODE_BLOCK_DEFAULT_COLLAPSED_LINE_COUNT = 10;
  * It allows us to defer some load to avoid blocking the rendering of the whole page with block highlighting.
  */
 export function ClientCodeBlock(props: ClientBlockProps) {
-    const { block, mode, style, inlines, evaluateInlineExpression, themes, embedded, commentKey } =
-        props;
+    const {
+        block,
+        mode,
+        style,
+        inlines,
+        evaluateInlineExpression,
+        themes,
+        staticAssetsURL,
+        embedded,
+        commentKey,
+    } = props;
     const blockRef = useRef<HTMLDivElement>(null);
     const isInViewportRef = useRef(false);
     const [isInViewport, setIsInViewport] = useState(false);
@@ -45,13 +56,18 @@ export function ClientCodeBlock(props: ClientBlockProps) {
         () => plainHighlight(block, inlines, { evaluateInlineExpression, themes }),
         [block, inlines, evaluateInlineExpression, themes]
     );
-    const [theme, setTheme] = useState<null | HighlightTheme>(null);
+    const [highlighted, setHighlighted] = useState<{
+        block: DocumentBlockCode;
+        theme: HighlightTheme;
+    } | null>(null);
     const [highlighting, setHighlighting] = useState(false);
 
     // Preload the highlighter when the block is mounted.
     useEffect(() => {
-        import('./highlight').then(({ preloadHighlight }) => preloadHighlight(block, themes));
-    }, [block, themes]);
+        import('./highlight-client').then(({ getClientHighlight }) =>
+            getClientHighlight(staticAssetsURL).preloadHighlight(block, themes)
+        );
+    }, [block, themes, staticAssetsURL]);
 
     // When user scrolls, we need to wait for the scroll to finish before running the highlight
     const isScrollingRef = useRef(false);
@@ -99,14 +115,15 @@ export function ClientCodeBlock(props: ClientBlockProps) {
 
             if (typeof window !== 'undefined') {
                 setHighlighting(true);
-                import('./highlight').then(({ highlight }) => {
+                import('./highlight-client').then(({ getClientHighlight }) => {
+                    const { highlight } = getClientHighlight(staticAssetsURL);
                     highlight(block, inlines, { evaluateInlineExpression, themes }).then(
                         (theme) => {
                             if (cancelled) {
                                 return;
                             }
 
-                            setTheme(theme);
+                            setHighlighted({ block, theme });
                             setHighlighting(false);
                         }
                     );
@@ -119,12 +136,17 @@ export function ClientCodeBlock(props: ClientBlockProps) {
         }
 
         // Otherwise if the block is not in viewport, we reset to the plain lines
-        setTheme(null);
-    }, [isInViewport, block, inlines, evaluateInlineExpression, themes]);
+        setHighlighted(null);
+    }, [isInViewport, block, inlines, evaluateInlineExpression, themes, staticAssetsURL]);
+
+    let activeTheme = plainTheme;
+    if (highlighted && highlighted.block === block) {
+        activeTheme = highlighted.theme;
+    }
 
     const expandable = block.data.expandable;
 
-    const numberOfLinesOfCode = theme?.lines.length ?? plainTheme.lines.length;
+    const numberOfLinesOfCode = activeTheme.lines.length;
     const collapsedLineCount =
         block.data.collapsedLineCount || CODE_BLOCK_DEFAULT_COLLAPSED_LINE_COUNT;
     const isExpandable = Boolean(
@@ -139,7 +161,7 @@ export function ClientCodeBlock(props: ClientBlockProps) {
             aria-busy={highlighting}
             block={block}
             style={style}
-            theme={theme ?? plainTheme}
+            theme={activeTheme}
             id={codeBlockBodyId}
             isPrint={mode === 'print'}
             embedded={embedded}
@@ -149,7 +171,7 @@ export function ClientCodeBlock(props: ClientBlockProps) {
 
     return isExpandable ? (
         <CodeBlockExpandable
-            theme={theme ?? plainTheme}
+            theme={activeTheme}
             controls={codeBlockBodyId}
             collapsedLineCount={collapsedLineCount}
             style={style}

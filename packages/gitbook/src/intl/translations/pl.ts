@@ -36,6 +36,7 @@ export const pl: TranslationLanguage = {
     search_scope_variant_all: 'Cała treść',
     search_scope_variant_all_description: 'Każdy dostępny wariant',
     ask: 'Zapytaj',
+    reply: 'Odpowiedz',
     search_ask: 'Zapytaj "${1}"',
     search_ask_description: 'Znajdź odpowiedź z ${1}',
     search_ask_sources: 'Źródła',
@@ -46,6 +47,8 @@ export const pl: TranslationLanguage = {
     on_this_page: 'Na tej stronie',
     next_page: 'Dalej',
     previous_page: 'Wstecz',
+    updates_pagination_navigation: 'Nawigacja między stronami',
+    updates_pagination_range: '${1} - ${2} z ${3} aktualizacji',
     toc_back_to_space: 'Powrót do ${1}',
     page_last_modified: 'Ostatnia aktualizacja ${1}',
     was_this_helpful: 'Czy to było pomocne?',
@@ -211,4 +214,11 @@ export const pl: TranslationLanguage = {
     auth_error_invalid_request: 'Nieprawidłowe żądanie. Rozpocznij ponownie z aplikacji.',
     auth_error_failed:
         'Nie udało się zakończyć autoryzacji. Żądanie mogło wygasnąć — rozpocznij ponownie z aplikacji.',
+    country_picker_label: 'Kraj: ${1}',
+    country_picker_automatic: 'Automatycznie',
+    country_picker_automatic_detected: 'Automatycznie (${1})',
+    country_picker_auto_hint: 'auto',
+    country_picker_search: 'Szukaj kraju',
+    country_picker_no_results: 'Nie znaleziono krajów',
+    country_picker_other: 'Inne',
 };

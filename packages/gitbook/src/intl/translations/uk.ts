@@ -36,6 +36,7 @@ export const uk: TranslationLanguage = {
     search_scope_variant_all: 'Увесь вміст',
     search_scope_variant_all_description: 'Кожен доступний варіант',
     ask: 'Запитати',
+    reply: 'Відповісти',
     search_ask: 'Запитати "${1}"',
     search_ask_description: 'Знайдіть відповідь за допомогою ${1}',
     search_ask_sources: 'Джерела',
@@ -46,6 +47,8 @@ export const uk: TranslationLanguage = {
     on_this_page: 'На цій сторінці',
     next_page: 'Наступна',
     previous_page: 'Попередня',
+    updates_pagination_navigation: 'Навігація сторінками',
+    updates_pagination_range: '${1} - ${2} з ${3} оновлень',
     toc_back_to_space: 'Назад до ${1}',
     page_last_modified: 'Останнє оновлення ${1}',
     was_this_helpful: 'Це було корисно?',
@@ -209,4 +212,11 @@ export const uk: TranslationLanguage = {
     auth_error_invalid_request: 'Некоректний запит. Почніть знову із застосунку.',
     auth_error_failed:
         'Не вдалося завершити авторизацію. Можливо, термін дії запиту сплив — почніть знову із застосунку.',
+    country_picker_label: 'Країна: ${1}',
+    country_picker_automatic: 'Автоматично',
+    country_picker_automatic_detected: 'Автоматично (${1})',
+    country_picker_auto_hint: 'авто',
+    country_picker_search: 'Пошук країни',
+    country_picker_no_results: 'Країн не знайдено',
+    country_picker_other: 'Інші',
 };

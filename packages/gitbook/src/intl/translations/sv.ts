@@ -36,6 +36,7 @@ export const sv: TranslationLanguage = {
     search_scope_variant_all: 'Allt innehåll',
     search_scope_variant_all_description: 'Varje tillgänglig variant',
     ask: 'Fråga',
+    reply: 'Svara',
     search_ask: 'Fråga "${1}"',
     search_ask_description: 'Hitta svaret med ${1}',
     search_ask_sources: 'Källor',
@@ -46,6 +47,8 @@ export const sv: TranslationLanguage = {
     on_this_page: 'På den här sidan',
     next_page: 'Nästa',
     previous_page: 'Föregående',
+    updates_pagination_navigation: 'Sidnavigering',
+    updates_pagination_range: '${1} - ${2} av ${3} uppdateringar',
     toc_back_to_space: 'Tillbaka till ${1}',
     page_last_modified: 'Senast uppdaterad ${1}',
     was_this_helpful: 'Var detta till hjälp?',
@@ -212,4 +215,11 @@ export const sv: TranslationLanguage = {
     auth_error_invalid_request: 'Ogiltig förfrågan. Börja om från programmet.',
     auth_error_failed:
         'Vi kunde inte slutföra auktoriseringen. Förfrågan kan ha upphört att gälla — börja om från programmet.',
+    country_picker_label: 'Land: ${1}',
+    country_picker_automatic: 'Automatisk',
+    country_picker_automatic_detected: 'Automatisk (${1})',
+    country_picker_auto_hint: 'auto',
+    country_picker_search: 'Sök land',
+    country_picker_no_results: 'Inga länder hittades',
+    country_picker_other: 'Övriga',
 };

@@ -36,6 +36,7 @@ export const id: TranslationLanguage = {
     search_scope_variant_all: 'Semua konten',
     search_scope_variant_all_description: 'Setiap varian yang tersedia',
     ask: 'Tanya',
+    reply: 'Balas',
     search_ask: 'Tanya "${1}"',
     search_ask_description: 'Temukan jawabannya dengan ${1}',
     search_ask_sources: 'Sumber',
@@ -46,6 +47,8 @@ export const id: TranslationLanguage = {
     on_this_page: 'Di halaman ini',
     next_page: 'Berikutnya',
     previous_page: 'Sebelumnya',
+    updates_pagination_navigation: 'Navigasi halaman',
+    updates_pagination_range: '${1} - ${2} dari ${3} pembaruan',
     toc_back_to_space: 'Kembali ke ${1}',
     page_last_modified: 'Terakhir diperbarui ${1}',
     was_this_helpful: 'Apakah ini membantu?',
@@ -209,4 +212,11 @@ export const id: TranslationLanguage = {
     auth_error_invalid_request: 'Permintaan tidak valid. Silakan mulai lagi dari aplikasi.',
     auth_error_failed:
         'Kami tidak dapat menyelesaikan otorisasi. Permintaan mungkin telah kedaluwarsa — silakan mulai lagi dari aplikasi.',
+    country_picker_label: 'Negara: ${1}',
+    country_picker_automatic: 'Otomatis',
+    country_picker_automatic_detected: 'Otomatis (${1})',
+    country_picker_auto_hint: 'otomatis',
+    country_picker_search: 'Cari negara',
+    country_picker_no_results: 'Negara tidak ditemukan',
+    country_picker_other: 'Lainnya',
 };

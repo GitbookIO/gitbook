@@ -36,6 +36,7 @@ export const no: TranslationLanguage = {
     search_scope_variant_all: 'Alt innhold',
     search_scope_variant_all_description: 'Hver tilgjengelig variant',
     ask: 'Spør',
+    reply: 'Svar',
     ai_chat_ask_query: 'Spør ${1} "${2}"',
     search_ask: 'Spør "${1}"',
     search_ask_description: 'Finn svaret med ${1}',
@@ -47,6 +48,8 @@ export const no: TranslationLanguage = {
     on_this_page: 'På denne siden',
     next_page: 'Neste',
     previous_page: 'Forrige',
+    updates_pagination_navigation: 'Sidenavigasjon',
+    updates_pagination_range: '${1} - ${2} av ${3} oppdateringer',
     toc_back_to_space: 'Tilbake til ${1}',
     page_last_modified: 'Sist oppdatert ${1}',
     was_this_helpful: 'Var dette nyttig?',
@@ -211,4 +214,11 @@ export const no: TranslationLanguage = {
     auth_error_invalid_request: 'Ugyldig forespørsel. Start på nytt fra programmet.',
     auth_error_failed:
         'Vi kunne ikke fullføre autorisasjonen. Forespørselen kan ha utløpt — start på nytt fra programmet.',
+    country_picker_label: 'Land: ${1}',
+    country_picker_automatic: 'Automatisk',
+    country_picker_automatic_detected: 'Automatisk (${1})',
+    country_picker_auto_hint: 'auto',
+    country_picker_search: 'Søk etter land',
+    country_picker_no_results: 'Fant ingen land',
+    country_picker_other: 'Andre',
 };

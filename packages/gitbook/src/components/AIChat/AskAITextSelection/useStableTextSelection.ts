@@ -11,10 +11,12 @@ type SelectionAnchor = {
 export type StableTextSelection = {
     anchor: SelectionAnchor;
     text: string;
+    /** The `rootSelector` match that holds the selection. */
+    root: Element;
 };
 
 type Options = {
-    /** Selector of the content root; both selection endpoints must be inside it. */
+    /** Selector of the content roots; both selection endpoints must be inside the same one. */
     rootSelector: string;
     enabled: boolean;
     /** Pointer events inside this element are ignored, so clicking the UI keeps the selection. */
@@ -180,13 +182,15 @@ function readStableSelection(rootSelector: string): StableTextSelection | null {
         return null;
     }
 
-    const root = document.querySelector(rootSelector);
-    if (!root || !root.contains(sel.anchorNode) || !root.contains(sel.focusNode)) {
+    const anchorElement =
+        sel.anchorNode instanceof Element ? sel.anchorNode : sel.anchorNode?.parentElement;
+    const root = anchorElement?.closest(rootSelector);
+    if (!root || !root.contains(sel.focusNode)) {
         return null;
     }
 
     const anchor = getSelectionAnchor(sel);
-    return anchor ? { anchor, text } : null;
+    return anchor ? { anchor, text, root } : null;
 }
 
 /** Box centered above the whole selection, or null if it has no size or is scrolled out of view. */

@@ -36,6 +36,7 @@ export const hu: TranslationLanguage = {
     search_scope_variant_all: 'Minden tartalom',
     search_scope_variant_all_description: 'Minden elérhető változat',
     ask: 'Kérdezés',
+    reply: 'Válasz',
     search_ask: '"${1}" kérdezése',
     search_ask_description: 'Találja meg a választ ezzel: ${1}',
     search_ask_sources: 'Források',
@@ -46,6 +47,8 @@ export const hu: TranslationLanguage = {
     on_this_page: 'Ezen az oldalon',
     next_page: 'Következő',
     previous_page: 'Előző',
+    updates_pagination_navigation: 'Lapozás',
+    updates_pagination_range: '${1} - ${2} / ${3} frissítés',
     toc_back_to_space: 'Vissza ide: ${1}',
     page_last_modified: 'Utoljára frissítve: ${1}',
     was_this_helpful: 'Hasznos volt ez?',
@@ -212,4 +215,11 @@ export const hu: TranslationLanguage = {
     auth_error_invalid_request: 'Érvénytelen kérés. Kérjük, kezdje újra az alkalmazásból.',
     auth_error_failed:
         'Nem tudtuk befejezni az engedélyezést. A kérés lejárhatott — kérjük, kezdje újra az alkalmazásból.',
+    country_picker_label: 'Ország: ${1}',
+    country_picker_automatic: 'Automatikus',
+    country_picker_automatic_detected: 'Automatikus (${1})',
+    country_picker_auto_hint: 'auto',
+    country_picker_search: 'Ország keresése',
+    country_picker_no_results: 'Nincs találat',
+    country_picker_other: 'Egyéb',
 };

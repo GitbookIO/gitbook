@@ -64,7 +64,7 @@ export async function lookupPublishedContentByUrl(
         data: { data },
     } = callResult;
 
-    if (!('redirect' in data)) {
+    if (!Object.hasOwn(data, 'redirect') || !('redirect' in data)) {
         return { data };
     }
 

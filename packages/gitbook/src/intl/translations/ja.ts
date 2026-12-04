@@ -36,6 +36,7 @@ export const ja: TranslationLanguage = {
     search_scope_variant_all: 'すべてのコンテンツ',
     search_scope_variant_all_description: '利用可能なすべてのバリエーション',
     ask: '質問する',
+    reply: '返信',
     ai_chat_ask_query: '"${2}" を ${1} に質問する',
     search_ask: '"${1}" を質問する',
     search_ask_description: '${1}で答えを見つける',
@@ -47,6 +48,8 @@ export const ja: TranslationLanguage = {
     on_this_page: 'このページ内',
     next_page: '次へ',
     previous_page: '前へ',
+    updates_pagination_navigation: 'ページナビゲーション',
+    updates_pagination_range: '全${3}件の更新のうち${1}〜${2}件',
     toc_back_to_space: '${1}に戻る',
     page_last_modified: '最終更新 ${1}',
     was_this_helpful: '役に立ちましたか？',
@@ -209,4 +212,11 @@ export const ja: TranslationLanguage = {
     auth_error_invalid_request: '無効なリクエストです。アプリケーションからやり直してください。',
     auth_error_failed:
         '認証を完了できませんでした。リクエストの有効期限が切れた可能性があります — アプリケーションからやり直してください。',
+    country_picker_label: '国: ${1}',
+    country_picker_automatic: '自動',
+    country_picker_automatic_detected: '自動（${1}）',
+    country_picker_auto_hint: '自動',
+    country_picker_search: '国を検索',
+    country_picker_no_results: '国が見つかりません',
+    country_picker_other: 'その他',
 };

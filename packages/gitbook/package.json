@@ -1,6 +1,6 @@
 {
     "name": "gitbook",
-    "version": "0.28.2",
+    "version": "0.29.0",
     "private": true,
     "dependencies": {
         "@base-ui/react": "catalog:",
@@ -19,9 +19,9 @@
         "@gitbook/react-math": "workspace:*",
         "@gitbook/react-openapi": "workspace:*",
         "@mermaid-js/mermaid-zenuml": "^0.2.2",
-        "@modelcontextprotocol/sdk": "1.17.5",
-        "@opennextjs/aws": "4.2.0",
-        "@opennextjs/cloudflare": "1.20.18",
+        "@modelcontextprotocol/sdk": "1.26.0",
+        "@opennextjs/aws": "4.2.1",
+        "@opennextjs/cloudflare": "1.20.19",
         "@panzoom/panzoom": "^4.6.1",
         "@sindresorhus/fnv1a": "^3.1.0",
         "@tailwindcss/container-queries": "^0.1.1",
@@ -40,7 +40,7 @@
         "jsontoxml": "^1.0.1",
         "jwt-decode": "^4.0.0",
         "leven": "^4.1.0",
-        "mcp-handler": "^1.0.2",
+        "mcp-handler": "^1.1.0",
         "mdast-util-from-markdown": "^2.0.2",
         "mdast-util-frontmatter": "^2.0.1",
         "mdast-util-gfm": "^3.1.0",
@@ -82,7 +82,7 @@
         "url-join": "^5.0.0",
         "usehooks-ts": "catalog:",
         "warn-once": "^0.1.1",
-        "zod": "^3",
+        "zod": "^3.25",
         "zod-to-json-schema": "^3.25.1",
         "zustand": "^5.0.3"
     },
@@ -119,9 +119,9 @@
     },
     "scripts": {
         "generate": "./scripts/generate.sh",
-        "generate:assets": "bun ./scripts/generate-mermaid-runtime.ts && bun ./scripts/generate-scalar-runtime.ts && bun ./scripts/download-fonts.ts",
+        "generate:assets": "bun ./scripts/generate-shiki-assets.ts && bun ./scripts/generate-mermaid-runtime.ts && bun ./scripts/generate-scalar-runtime.ts && bun ./scripts/download-fonts.ts",
         "generate:fonts": "bun ./scripts/generate-font-faces.ts",
-        "clean": "rm -rf ./.next && rm -rf ./public/~gitbook/static/icons && rm -rf ./public/~gitbook/static/math && rm -rf ./public/~gitbook/static/mermaid && rm -rf ./public/~gitbook/static/scalar && rm -rf ./public/~gitbook/static/fonts",
+        "clean": "rm -rf ./.next && rm -rf ./public/~gitbook/static/icons && rm -rf ./public/~gitbook/static/math && rm -rf ./public/~gitbook/static/mermaid && rm -rf ./public/~gitbook/static/scalar && rm -rf ./public/~gitbook/static/fonts && rm -rf ./public/~gitbook/static/shiki",
         "dev": "bun run generate:assets && env-cmd --silent -f ../../.env.local next --webpack",
         "build": "bun run generate:assets && next build --webpack",
         "build:local": "bun run generate:assets && GITBOOK_URL=http://localhost:3000 next build --webpack",
@@ -137,7 +137,7 @@
         "e2e-customers": "playwright test e2e/customers.spec.ts --project=chromium",
         "e2e-style-perf": "playwright test e2e/style-perf.spec.ts --project=chromium --reporter=list",
         "unit": "bun run generate:assets && bun test {src,packages,openNext} --preload ./tests/preload-bun.ts",
-        "e2e-browserless": "bun test ./tests/",
+        "e2e-browserless": "bun test ./tests/ --preload ./tests/preload-browserless.ts",
         "typecheck": "tsc --noEmit"
     },
     "browserslist": [

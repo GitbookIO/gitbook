@@ -34,6 +34,7 @@ export const en = {
     search_scope_variant_all: 'All content',
     search_scope_variant_all_description: 'Every available variant',
     ask: 'Ask',
+    reply: 'Reply',
     search_ask: 'Ask "${1}"',
     search_ask_description: 'Find the answer with ${1}',
     search_ask_sources: 'Sources',
@@ -44,6 +45,8 @@ export const en = {
     on_this_page: 'On this page',
     next_page: 'Next',
     previous_page: 'Previous',
+    updates_pagination_navigation: 'Pagination Navigation',
+    updates_pagination_range: '${1} - ${2} of ${3} updates',
     toc_back_to_space: 'Back to ${1}',
     page_last_modified: 'Last updated ${1}',
     was_this_helpful: 'Was this helpful?',
@@ -208,4 +211,11 @@ export const en = {
     auth_error_invalid_request: 'Invalid request. Please start again from the application.',
     auth_error_failed:
         'We could not complete the authorization. The request may have expired — please start again from the application.',
+    country_picker_label: 'Country: ${1}',
+    country_picker_automatic: 'Automatic',
+    country_picker_automatic_detected: 'Automatic (${1})',
+    country_picker_auto_hint: 'auto',
+    country_picker_search: 'Search countries',
+    country_picker_no_results: 'No countries found',
+    country_picker_other: 'Other',
 };

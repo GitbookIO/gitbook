@@ -1,13 +1,13 @@
 import { jwtDecode } from 'jwt-decode';
 import { forbidden, notFound } from 'next/navigation';
 import { cache } from 'react';
-import rison from 'rison';
 
 import type { SiteAPIToken } from '@gitbook/api';
 
 import { getVisitorAuthClaims, getVisitorAuthClaimsFromToken } from '@/lib/adaptive';
 import { type SiteURLData, fetchSiteContextByURLLookup, getBaseContext } from '@/lib/context';
 import { getDynamicCustomizationSettings } from '@/lib/customization';
+import { decodeRison } from '@/lib/rison';
 
 export type RouteParamMode = 'url-host' | 'url';
 
@@ -38,13 +38,22 @@ const getStaticSiteContextCached = cache((mode: string, siteURL: string, siteDat
     resolveStaticSiteContext({ mode, siteURL, siteData })
 );
 
+function assertSiteAPIToken(siteURLData: SiteURLData): string {
+    if (typeof siteURLData.apiToken !== 'string' || !siteURLData.apiToken) {
+        forbidden();
+    }
+
+    return siteURLData.apiToken;
+}
+
 async function resolveStaticSiteContext(params: RouteLayoutParams) {
     const siteURL = getSiteURLFromParams(params);
     const siteURLData = getSiteURLDataFromParams(params);
+    const apiToken = assertSiteAPIToken(siteURLData);
 
     // For static routes, we check the expiration of the JWT token
     // as the route might be revalidated after expiration
-    const decoded = jwtDecode<SiteAPIToken & { exp: number }>(siteURLData.apiToken);
+    const decoded = jwtDecode<SiteAPIToken & { exp: number }>(apiToken);
     if (decoded.exp && decoded.exp < Date.now() / 1000 + 120) {
         forbidden();
     }
@@ -79,6 +88,7 @@ const getDynamicSiteContextCached = cache((mode: string, siteURL: string, siteDa
 async function resolveDynamicSiteContext(params: RouteLayoutParams) {
     const siteURL = getSiteURLFromParams(params);
     const siteURLData = getSiteURLDataFromParams(params);
+    assertSiteAPIToken(siteURLData);
 
     const context = await fetchSiteContextByURLLookup(
         getBaseContext({
@@ -141,13 +151,36 @@ function getModeFromParams(mode: string): RouteParamMode {
  * Get the decoded site data from the params.
  */
 export function getSiteURLDataFromParams(params: RouteLayoutParams): SiteURLData {
+    let siteURLData: SiteURLData;
     try {
         const decoded = decodeURIComponent(params.siteData);
-        return rison.decode(decoded);
+        siteURLData = decodeRison<SiteURLData>(decoded);
     } catch (error) {
         console.error(
             `Returning 404 after failing to decode site data ${params.siteData}: ${error}`
         );
         notFound();
     }
+
+    if (!isPlainBasePath(siteURLData.siteBasePath) || !isPlainBasePath(siteURLData.basePath)) {
+        notFound();
+    }
+
+    return siteURLData;
+}
+
+// Base paths end up in links and HTML attributes: anything beyond a plain path is forged.
+const UNSAFE_BASE_PATH = /["<>`\\\s\p{Cc}]/u;
+
+function isPlainBasePath(value: unknown): boolean {
+    if (value === undefined) {
+        return true;
+    }
+    if (typeof value !== 'string') {
+        return false;
+    }
+    if (value === '') {
+        return true;
+    }
+    return value.startsWith('/') && !value.startsWith('//') && !UNSAFE_BASE_PATH.test(value);
 }

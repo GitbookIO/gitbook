@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 
 import { SiteInsightsDisplayContext } from '@gitbook/api';
 
+import { PaginatedUpdatesProvider } from '../DocumentView/PaginatedUpdates';
+import { CountryPicker } from '../Header/CountryPicker';
 import { HeaderMobileMenu } from '../Header/HeaderMobileMenu';
 import { SpacesDropdown, TranslationsDropdown } from '../Header/SpacesDropdown';
 import { PageBody } from '../PageBody';
@@ -24,7 +26,9 @@ import {
     EmbeddableIframeButtons,
     EmbeddableIframeCloseButton,
     EmbeddableIframeTabs,
+    EmbeddableNavigateEvent,
 } from './EmbeddableIframeAPI';
+import { getEmbeddableDocsNavigateEvent, getEmbeddablePagePublishedPath } from './navigate-event';
 import { type PagePathParams, getSitePageData } from '@/components/SitePage';
 import type { GitBookSiteContext } from '@/lib/context';
 
@@ -33,6 +37,7 @@ export const dynamic = 'force-static';
 type EmbeddableDocsPageProps = {
     context: GitBookSiteContext;
     pageParams: PagePathParams;
+    updatesPage?: number;
 };
 
 /**
@@ -41,16 +46,62 @@ type EmbeddableDocsPageProps = {
 export async function EmbeddableDocsPage(
     props: EmbeddableDocsPageProps & { staticRoute: boolean }
 ) {
-    const { context, pageParams } = props;
-    const { page, document, ancestors, withPageFeedback } = await getSitePageData({
-        context,
-        pageParams,
-    });
+    const { context } = props;
+    const {
+        page,
+        document,
+        ancestors,
+        withPageFeedback,
+        pagination,
+        updatesBaseHref,
+        filterableTags,
+    } = await getSitePageData(props);
+    let pageBody = (
+        <PageBody
+            context={context}
+            page={page}
+            ancestors={ancestors}
+            document={document}
+            withPageFeedback={withPageFeedback}
+            insightsDisplayContext={SiteInsightsDisplayContext.Embed}
+            staticRoute={props.staticRoute}
+            updatesBaseHref={updatesBaseHref}
+        />
+    );
+    if (pagination) {
+        pageBody = (
+            <PaginatedUpdatesProvider
+                key={`${context.space.id}/${context.revisionId}/${page.id}/${pagination.page}`}
+                pageId={page.id}
+                revisionId={context.revisionId}
+                isEmbeddable
+                tagSlugs={filterableTags.map((tag) => tag.slug)}
+                initialPagination={pagination}
+            >
+                {pageBody}
+            </PaginatedUpdatesProvider>
+        );
+    }
 
     const variants = categorizeVariants(context);
+    const pageInput = { linker: context.linker, pages: context.revision.pages, page };
+    const translationsDropdown =
+        variants.translations.length > 1 ? (
+            <TranslationsDropdown
+                context={context}
+                siteSpace={
+                    variants.translations.find((space) => space.id === context.siteSpace.id) ??
+                    context.siteSpace
+                }
+                siteSpaces={variants.translations}
+                asEmbeddable
+                className="max-md:[&_.button-content]:block"
+            />
+        ) : null;
 
     return (
         <EmbeddableFrame className="site-background">
+            <EmbeddableNavigateEvent {...getEmbeddableDocsNavigateEvent(pageInput)} />
             <EmbeddableFrameSidebar>
                 <EmbeddableIframeTabs
                     active="docs"
@@ -72,12 +123,7 @@ export async function EmbeddableDocsPage(
                         </EmbeddableFrameHeaderMain>
                         <EmbeddableFrameButtons>
                             <EmbeddableDocsPageControlButtons
-                                href={context.linker
-                                    .toPathForPage({
-                                        pages: context.revision.pages,
-                                        page,
-                                    })
-                                    .replace(/~gitbook\/embed\/page\/?/, '')}
+                                href={getEmbeddablePagePublishedPath(pageInput)}
                             />
                         </EmbeddableFrameButtons>
                     </EmbeddableFrameHeader>
@@ -88,6 +134,12 @@ export async function EmbeddableDocsPage(
                                 asEmbeddable: true,
                             })}
                         >
+                            {context.countryPicker ? (
+                                <CountryPicker
+                                    context={context}
+                                    className="my-1.5 ml-2 self-start"
+                                />
+                            ) : null}
                             {variants.translations.length > 1 ? (
                                 <TranslationsDropdown
                                     context={context}
@@ -117,18 +169,16 @@ export async function EmbeddableDocsPage(
                             context={context}
                             withTrademark={false}
                             header={
-                                !context.sections && variants.translations.length > 1 ? (
-                                    <TranslationsDropdown
-                                        context={context}
-                                        siteSpace={
-                                            variants.translations.find(
-                                                (space) => space.id === context.siteSpace.id
-                                            ) ?? context.siteSpace
-                                        }
-                                        siteSpaces={variants.translations}
-                                        asEmbeddable
-                                        className="max-md:[&_.button-content]:block"
-                                    />
+                                !context.sections && context.countryPicker ? (
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <CountryPicker
+                                            context={context}
+                                            className="max-md:[&_.button-content]:block"
+                                        />
+                                        {translationsDropdown}
+                                    </div>
+                                ) : !context.sections ? (
+                                    translationsDropdown
                                 ) : null
                             }
                             innerHeader={
@@ -147,15 +197,7 @@ export async function EmbeddableDocsPage(
                                 ) : null
                             }
                         />
-                        <PageBody
-                            context={context}
-                            page={page}
-                            ancestors={ancestors}
-                            document={document}
-                            withPageFeedback={withPageFeedback}
-                            insightsDisplayContext={SiteInsightsDisplayContext.Embed}
-                            staticRoute={props.staticRoute}
-                        />
+                        {pageBody}
                     </ScrollContainer>
                 </EmbeddableFrameBody>
             </EmbeddableFrameMain>

@@ -6,14 +6,17 @@ import React from 'react';
 import { ContentKit, type ContentKitClientContextData } from '@gitbook/react-contentkit/client';
 
 import type { WebframePageContext } from './adaptive';
+import {
+    buildWebframeNavigateQuery,
+    isAllowedWebframeQuerySource,
+    mergeWebframeQueryUpdate,
+    readWebframePageQuery,
+} from './webframe-query';
 import { useAdaptiveVisitorAsync } from '@/components/Adaptive';
 import { NavigationStatusContext } from '@/components/hooks';
 import { type GitBookLinker, createLinker } from '@/lib/links';
 
 type ContentKitProps<RenderContext> = React.ComponentProps<typeof ContentKit<RenderContext>>;
-
-// Query params a webframe may set when navigating: the search/ask widget params (see `useSearch`).
-const ALLOWED_NAVIGATE_QUERY_PARAMS = ['q', 'ask', 'scope', 'section'];
 
 /** Serializable inputs to rebuild the tested linker on the client (functions can't cross the RSC boundary). */
 export type WebframeLinkerData = Pick<
@@ -23,29 +26,76 @@ export type WebframeLinkerData = Pick<
 
 /**
  * ContentKit wrapper for integration blocks that expose client-only capabilities to webframes:
- * the current page, navigation to other pages, and adaptive visitor claims (only when the
- * integration is allowed to access them).
+ * the current page, navigation to other pages, URL query access (scope gated), and adaptive
+ * visitor claims (scope gated).
  */
 export function ContentKitWithClientContext<RenderContext>(
     props: ContentKitProps<RenderContext> & {
+        /** Integration name owning this block, used to verify webframe query source paths. */
+        integrationName: string;
+        /** Host serving integration webframe content. */
+        integrationsContentHost: string;
         /** Whether visitor claims may be exposed to the webframe (integration scope gated). */
         canAccessVisitorClaims: boolean;
+        /** Whether parent page query parameters may be read and updated (integration scope gated). */
+        canAccessUrlQuery: boolean;
         /** Current page to inject into the webframe, or `null` when unknown. */
         page: WebframePageContext | null;
         /** Data to rebuild the site linker, used to resolve webframe navigation requests. */
         linkerData: WebframeLinkerData;
     }
 ) {
-    const { canAccessVisitorClaims, page, linkerData, ...contentKitProps } = props;
+    const {
+        integrationName,
+        integrationsContentHost,
+        canAccessVisitorClaims,
+        canAccessUrlQuery,
+        page,
+        linkerData,
+        ...contentKitProps
+    } = props;
 
     const router = useRouter();
     const { onNavigationClick } = React.useContext(NavigationStatusContext);
     const loadAdaptiveVisitorClaims = useAdaptiveVisitorAsync();
+    const [queryRevision, setQueryRevision] = React.useState(0);
+
+    // Sync query changes triggered by browser back/forward navigation.
+    // `history.replaceState` does not fire `popstate`, so webframe writes do not loop back.
+    React.useEffect(() => {
+        if (!canAccessUrlQuery) {
+            return;
+        }
+
+        const onPopState = () => {
+            setQueryRevision((revision) => revision + 1);
+        };
+
+        window.addEventListener('popstate', onPopState);
+        return () => {
+            window.removeEventListener('popstate', onPopState);
+        };
+    }, [canAccessUrlQuery]);
 
     const getVisitorContext = React.useCallback(async () => {
         const visitorClaims = await loadAdaptiveVisitorClaims();
         return { visitor: visitorClaims?.visitor ?? null };
     }, [loadAdaptiveVisitorClaims]);
+
+    const isEligibleQuerySource = React.useCallback(
+        (sourceUrl: string | undefined) => {
+            if (!canAccessUrlQuery || !sourceUrl) {
+                return false;
+            }
+
+            return isAllowedWebframeQuerySource(sourceUrl, {
+                contentHost: integrationsContentHost,
+                integrationName,
+                allowInsecureHttp: process.env.NODE_ENV !== 'production',
+            });
+        },
+        [canAccessUrlQuery, integrationName, integrationsContentHost]
+    );
 
     // Rebuild the (tested) linker on the client so navigation resolves paths exactly like the rest
     // of the app, instead of duplicating the join logic here.
@@ -60,25 +110,81 @@ export function ContentKitWithClientContext<RenderContext>(
         },
         [onNavigationClick, router]
     );
-    const clientContext = React.useMemo<ContentKitClientContextData>(
-        () => ({
+    const clientContext = React.useMemo<ContentKitClientContextData>(() => {
+        let getPageContext: ContentKitClientContextData['getPageContext'];
+        if (page) {
+            getPageContext = (sourceUrl) => {
+                // Touch `queryRevision` so back/forward refreshes the pushed page context.
+                void queryRevision;
+                if (isEligibleQuerySource(sourceUrl) && typeof window !== 'undefined') {
+                    return {
+                        page: {
+                            ...page,
+                            query: readWebframePageQuery(window.location.search),
+                        },
+                    };
+                }
+                return { page };
+            };
+        }
+
+        let updateQuery: ContentKitClientContextData['updateQuery'];
+        if (canAccessUrlQuery) {
+            updateQuery = (updates, sourceUrl) => {
+                if (!isEligibleQuerySource(sourceUrl) || typeof window === 'undefined') {
+                    return;
+                }
+
+                const nextSearch = mergeWebframeQueryUpdate(window.location.search, updates);
+                if (nextSearch === null) {
+                    return;
+                }
+
+                let nextUrl = window.location.pathname;
+                if (nextSearch) {
+                    nextUrl += `?${nextSearch}`;
+                }
+                nextUrl += window.location.hash;
+
+                try {
+                    window.history.replaceState(null, '', nextUrl);
+                } catch {
+                    // Safari throws SecurityError if replaceState exceeds its rate limit.
+                }
+            };
+        }
+
+        return {
             getVisitorContext: canAccessVisitorClaims ? getVisitorContext : undefined,
-            getPageContext: page ? () => ({ page }) : undefined,
-            navigate: ({ path, anchor, query }) => {
+            getPageContext,
+            updateQuery,
+            navigate: ({ path, anchor, query }, sourceUrl) => {
+                // Strip any inline query/hash from `path` so query params always pass through filtering.
+                const cleanPath = path.split(/[?#]/, 1)[0] ?? '';
                 // Resolve the requested path relative to the site root so a webframe can navigate
                 // to any section or space within the site (and nowhere outside it).
-                const params = new URLSearchParams(
-                    Object.entries(query ?? {}).filter(([key]) =>
-                        ALLOWED_NAVIGATE_QUERY_PARAMS.includes(key)
-                    )
-                ).toString();
-                const search = params ? `?${params}` : '';
-                const hash = anchor ? `#${anchor}` : '';
-                navigateTo(linker.toPathInSite(path) + search + hash);
+                const params = buildWebframeNavigateQuery(query, isEligibleQuerySource(sourceUrl));
+                let search = '';
+                if (params) {
+                    search = `?${params}`;
+                }
+                let hash = '';
+                if (anchor) {
+                    hash = `#${anchor}`;
+                }
+                navigateTo(linker.toPathInSite(cleanPath) + search + hash);
             },
-        }),
-        [canAccessVisitorClaims, getVisitorContext, page, linker, navigateTo]
-    );
+        };
+    }, [
+        canAccessVisitorClaims,
+        canAccessUrlQuery,
+        getVisitorContext,
+        isEligibleQuerySource,
+        page,
+        queryRevision,
+        linker,
+        navigateTo,
+    ]);
 
     return <ContentKit {...contentKitProps} clientContext={clientContext} />;
 }

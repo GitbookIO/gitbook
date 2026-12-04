@@ -5,17 +5,8 @@ import { type ClassValue, tcls } from '@/lib/tailwind';
 /**
  * Icon shown beside a section in the site section tabs.
  */
-export function SectionIcon(props: { icon: IconName; isActive: boolean; className?: ClassValue }) {
-    const { icon, isActive, className } = props;
+export function SectionIcon(props: { icon: IconName; className?: ClassValue }) {
+    const { icon, className } = props;
 
-    return (
-        <Icon
-            icon={icon}
-            className={tcls(
-                'size-[1em] shrink-0 text-inherit opacity-8',
-                isActive && 'text-inherit opacity-10',
-                className
-            )}
-        />
-    );
+    return <Icon icon={icon} className={tcls('size-[1em] shrink-0 text-inherit', className)} />;
 }

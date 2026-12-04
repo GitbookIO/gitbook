@@ -36,6 +36,7 @@ export const ko: TranslationLanguage = {
     search_scope_variant_all: '전체 콘텐츠',
     search_scope_variant_all_description: '사용 가능한 모든 변형',
     ask: '질문',
+    reply: '답장',
     ai_chat_ask_query: '${1}에게 "${2}" 질문하기',
     search_ask: '"${1}" 질문하기',
     search_ask_description: '${1}로 답변 찾기',
@@ -47,6 +48,8 @@ export const ko: TranslationLanguage = {
     on_this_page: '이 페이지에서',
     next_page: '다음',
     previous_page: '이전',
+    updates_pagination_navigation: '페이지 탐색',
+    updates_pagination_range: '업데이트 ${3}개 중 ${1} - ${2}개',
     toc_back_to_space: '${1}(으)로 돌아가기',
     page_last_modified: '마지막 업데이트 ${1}',
     was_this_helpful: '도움이 되었나요?',
@@ -209,4 +212,11 @@ export const ko: TranslationLanguage = {
     auth_error_invalid_request: '잘못된 요청입니다. 애플리케이션에서 다시 시작하세요.',
     auth_error_failed:
         '인증을 완료할 수 없습니다. 요청이 만료되었을 수 있습니다 — 애플리케이션에서 다시 시작하세요.',
+    country_picker_label: '국가: ${1}',
+    country_picker_automatic: '자동',
+    country_picker_automatic_detected: '자동 (${1})',
+    country_picker_auto_hint: '자동',
+    country_picker_search: '국가 검색',
+    country_picker_no_results: '국가를 찾을 수 없습니다',
+    country_picker_other: '기타',
 };

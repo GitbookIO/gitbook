@@ -36,6 +36,7 @@ export const ar: TranslationLanguage = {
     search_scope_variant_all: 'كل المحتوى',
     search_scope_variant_all_description: 'كل نسخة متاحة',
     ask: 'اسأل',
+    reply: 'رد',
     search_ask: 'اسأل "${1}"',
     search_ask_description: 'اعثر على الإجابة باستخدام ${1}',
     search_ask_sources: 'المصادر',
@@ -46,6 +47,8 @@ export const ar: TranslationLanguage = {
     on_this_page: 'في هذه الصفحة',
     next_page: 'التالي',
     previous_page: 'السابق',
+    updates_pagination_navigation: 'التنقل بين الصفحات',
+    updates_pagination_range: '${1} - ${2} من أصل ${3} تحديثات',
     toc_back_to_space: 'العودة إلى ${1}',
     page_last_modified: 'آخر تحديث ${1}',
     was_this_helpful: 'هل كان هذا مفيدا؟',
@@ -207,4 +210,11 @@ export const ar: TranslationLanguage = {
     auth_error_invalid_request: 'طلب غير صالح. يرجى البدء من جديد من التطبيق.',
     auth_error_failed:
         'لم نتمكن من إكمال التفويض. قد تكون صلاحية الطلب قد انتهت — يرجى البدء من جديد من التطبيق.',
+    country_picker_label: 'البلد: ${1}',
+    country_picker_automatic: 'تلقائي',
+    country_picker_automatic_detected: 'تلقائي (${1})',
+    country_picker_auto_hint: 'تلقائي',
+    country_picker_search: 'ابحث عن بلد',
+    country_picker_no_results: 'لم يتم العثور على أي بلد',
+    country_picker_other: 'أخرى',
 };

@@ -10,6 +10,7 @@ import {
     ContentType,
     CustomizationDefaultThemeMode,
     CustomizationThemeMode,
+    type PublishedContentRedirect,
     SiteInsightsDisplayContext,
     type SiteInsightsEventLocation,
     SiteInsightsLLMSVariant,
@@ -18,6 +19,7 @@ import {
 
 import {
     type ServerInsightsEventInput,
+    getXForwardedFor,
     serveProxyAnalyticsEvent,
     trackServerInsightsEvents,
 } from './lib/tracking';
@@ -37,7 +39,12 @@ import {
     normalizeRequestURL,
     throwIfDataError,
 } from '@/lib/data';
-import { GITBOOK_DISABLE_INSIGHTS, isGitBookAssetsHostURL, isGitBookHostURL } from '@/lib/env';
+import {
+    GITBOOK_API_URL,
+    GITBOOK_DISABLE_INSIGHTS,
+    isGitBookAssetsHostURL,
+    isGitBookHostURL,
+} from '@/lib/env';
 import { getImageResizingContextId } from '@/lib/images';
 import { isAITrainingOrIndexingRequest } from '@/lib/indexing-crawlers';
 import { getLogger } from '@/lib/logger';
@@ -65,15 +72,23 @@ import {
     isRobotsTxtRequest,
 } from '@/lib/robots';
 import {
+    UPDATES_FILTER_SEARCH_PARAM,
+    UPDATES_PAGE_SEARCH_PARAM,
+    parseUpdatesPageParam,
+} from '@/lib/updates-url';
+import { VISITOR_COUNTRY_PATH } from '@/lib/visitor-country';
+import {
     type ResponseCookies,
     getPathScopedCookieName,
     getResponseCookiesForVisitorAuth,
-    getVisitorCountry,
+    getVisitorCountryData,
+    getVisitorCountryResponseCookie,
     getVisitorData,
     getVisitorType,
     isRevalidationRequest,
     normalizeVisitorURL,
     serveVisitorClaimsDataRequest,
+    serveVisitorCountryRequest,
 } from '@/lib/visitors';
 import { waitUntil } from '@/lib/waitUntil';
 import { serveResizedImage } from '@/routes/image';
@@ -86,10 +101,20 @@ export const config = {
 type URLWithMode = { url: URL; mode: 'url' | 'url-host' };
 
 const REVISION_ROBOTS_TAG = 'noindex, nofollow';
+const DIRECT_SEARCH_PATH = /\/~gitbook\/search-direct\/orgs\/([^/]*)\/sites\/([^/]*)\/?$/;
+const DIRECT_SEARCH_ID = /^[a-zA-Z0-9_-]+$/;
+const DIRECT_SEARCH_PASS =
+    /^[a-zA-Z0-9_-]+\.\.[a-zA-Z0-9_-]{16}\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]{22}$/;
+const DIRECT_SEARCH_TIMEOUT_MS = 5_000;
 
 export async function middleware(request: NextRequest) {
     try {
         const requestURL = new URL(request.url);
+        const siteURL = getSiteURLFromRequest(request);
+        const directSearch = siteURL?.url.pathname.match(DIRECT_SEARCH_PATH);
+        if (directSearch) {
+            return await serveDirectSearch(request, directSearch[1], directSearch[2]);
+        }
 
         // Reject malicious requests
         const rejectResponse = await validateServerActionRequest(request);
@@ -97,17 +122,62 @@ export async function middleware(request: NextRequest) {
             return rejectResponse;
         }
 
-        for (const handler of [serveSiteRoutes, serveSpacePDFRoutes]) {
-            const result = await handler(requestURL, request);
-            if (result) {
-                return result;
-            }
+        const siteResponse = await serveSiteRoutes(requestURL, request, siteURL);
+        const response = siteResponse ?? (await serveSpacePDFRoutes(requestURL, request));
+        if (response) {
+            return response;
         }
 
-        return NextResponse.next();
+        // Internal routes trust their params, so they must only be reached through our rewrites.
+        if (!siteURL && isInternalRoutePath(requestURL.pathname)) {
+            return new Response('Not found', {
+                status: 404,
+                headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' },
+            });
+        }
+
+        return NextResponse.next({
+            request: {
+                headers: createSanitizedRequestHeaders(request.headers),
+            },
+        });
     } catch (error) {
         return serveErrorResponse(error as Error);
     }
+}
+
+const INTERNAL_ROUTE_PREFIXES = ['sites', '~space', '~site'];
+
+/**
+ * Whether a pathname targets an App Router route that only our own rewrites should reach.
+ */
+function isInternalRoutePath(pathname: string): boolean {
+    // Only ASCII escapes can spell a prefix; decoding them alone never throws on malformed input.
+    let decoded = pathname;
+    for (let i = 0; i < 3; i++) {
+        const next = decoded.replace(/%([0-7][0-9a-f])/gi, (_, hex: string) =>
+            String.fromCharCode(Number.parseInt(hex, 16))
+        );
+        if (next === decoded) {
+            break;
+        }
+        decoded = next;
+    }
+
+    const segments: string[] = [];
+    for (const segment of decoded.replace(/\\/g, '/').split('/')) {
+        if (segment === '' || segment === '.') {
+            continue;
+        }
+        if (segment === '..') {
+            segments.pop();
+            continue;
+        }
+        segments.push(segment);
+    }
+
+    const first = segments[0]?.toLowerCase();
+    return first !== undefined && INTERNAL_ROUTE_PREFIXES.includes(first);
 }
 
 async function validateServerActionRequest(request: NextRequest) {
@@ -164,8 +234,7 @@ function shouldFilterMaliciousRequests(requestURL: URL): boolean {
 /**
  * Handle request that are targetting the site routes group.
  */
-async function serveSiteRoutes(requestURL: URL, request: NextRequest) {
-    const match = getSiteURLFromRequest(request);
+async function serveSiteRoutes(requestURL: URL, request: NextRequest, match: URLWithMode | null) {
     if (!match) {
         return null;
     }
@@ -183,6 +252,95 @@ async function serveSiteRoutes(requestURL: URL, request: NextRequest) {
     return response;
 }
 
+async function serveDirectSearch(request: NextRequest, organizationId = '', siteId = '') {
+    const responseHeaders = new Headers({
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+    });
+    if (request.method !== 'POST') {
+        responseHeaders.set('Allow', 'POST');
+        return new Response(null, { status: 405, headers: responseHeaders });
+    }
+    if (!DIRECT_SEARCH_ID.test(organizationId) || !DIRECT_SEARCH_ID.test(siteId)) {
+        return new Response(null, { status: 400, headers: responseHeaders });
+    }
+    const pass = request.headers.get('x-gitbook-search-pass');
+    if (!pass || !DIRECT_SEARCH_PASS.test(pass)) {
+        return new Response(null, { status: 401, headers: responseHeaders });
+    }
+
+    const headers = new Headers({
+        Authorization: `Bearer ${pass}`,
+        'Content-Type': 'application/json',
+    });
+    const userAgent = request.headers.get('User-Agent');
+    if (userAgent) headers.set('User-Agent', userAgent);
+    const ip = request.headers.get('x-gitbook-ip') ?? getXForwardedFor(request.headers);
+    if (ip) headers.set('X-Forwarded-For', ip);
+
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    if (request.signal.aborted) {
+        abort();
+    }
+    request.signal.addEventListener('abort', abort, { once: true });
+    const timeout = setTimeout(abort, DIRECT_SEARCH_TIMEOUT_MS);
+    const startedAt = performance.now();
+    try {
+        const upstream = await fetch(
+            `${removeTrailingSlash(GITBOOK_API_URL)}/v1/orgs/${organizationId}/sites/${siteId}/search`,
+            {
+                method: 'POST',
+                headers,
+                body: request.body,
+                redirect: 'manual',
+                signal: controller.signal,
+                duplex: 'half',
+            } as RequestInit
+        );
+        let responseBody: ArrayBuffer | null = null;
+        if (upstream.status !== 204 && upstream.status !== 205 && upstream.status !== 304) {
+            responseBody = await upstream.arrayBuffer();
+        }
+        responseHeaders.set(
+            'Server-Timing',
+            `api;dur=${Math.round(performance.now() - startedAt)}`
+        );
+        for (const name of [
+            'Content-Type',
+            'Retry-After',
+            'X-RateLimit-Scope',
+            'X-RateLimit-Reset',
+        ]) {
+            const value = upstream.headers.get(name);
+            if (value !== null) responseHeaders.set(name, value);
+        }
+        const fallback = request.headers.get('x-gitbook-search-fallback');
+        if (upstream.ok && (fallback === 'network' || fallback === 'timeout')) {
+            getLogger().subLogger('directSiteSearch').info('Direct search recovered via proxy', {
+                reason: fallback,
+                organizationId,
+                siteId,
+            });
+        }
+        return new Response(responseBody, { status: upstream.status, headers: responseHeaders });
+    } catch {
+        responseHeaders.set(
+            'Server-Timing',
+            `api;dur=${Math.round(performance.now() - startedAt)}`
+        );
+        getLogger().subLogger('directSiteSearch').warn('Direct search upstream failed', {
+            status: 502,
+            organizationId,
+            siteId,
+        });
+        return new Response(null, { status: 502, headers: responseHeaders });
+    } finally {
+        clearTimeout(timeout);
+        request.signal.removeEventListener('abort', abort);
+    }
+}
+
 async function serveSiteRequest(requestURL: URL, request: NextRequest, match: URLWithMode) {
     const { url: siteRequestURL, mode } = match;
 
@@ -194,13 +352,15 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
     }
 
     // Normalize URL after extracting the URL from the request to make sure the client is redirected to the proper one
-    const normalization = normalizeRequestURL(siteRequestURL, mode);
+    const normalization = normalizeRequestURL(siteRequestURL, mode, request.method);
     if (normalization instanceof Response) {
         const location = normalization.headers.get('location');
         if (location && hasRevisionSelector(new URL(location).pathname)) {
+            const headers = new Headers(normalization.headers);
+            headers.set('x-robots-tag', REVISION_ROBOTS_TAG);
             return NextResponse.redirect(location, {
                 status: normalization.status,
-                headers: { 'x-robots-tag': REVISION_ROBOTS_TAG },
+                headers,
             });
         }
         return normalization;
@@ -242,6 +402,9 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
     if (siteRequestURL.pathname.endsWith('/~gitbook/visitor')) {
         return serveVisitorClaimsDataRequest(request, siteRequestURL);
     }
+    if (siteRequestURL.pathname.endsWith(`/${VISITOR_COUNTRY_PATH}`)) {
+        return serveVisitorCountryRequest(request, siteRequestURL);
+    }
 
     //
     // Detect and extract the visitor authentication token from the request
@@ -257,7 +420,13 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
     //
     request.headers.delete('x-gitbook-disable-tracking');
 
-    const visitorCountry = getVisitorCountry(request);
+    // The country picker's choice is honoured on every site: the lookup doesn't return the
+    // customization that enables the picker, and fetching it here would slow down every request.
+    const visitorCountry = getVisitorCountryData({
+        cookies: request.cookies.getAll(),
+        headers: request.headers,
+        url: siteRequestURL,
+    });
 
     const withAPIToken = async (apiToken: string | null) => {
         const lookup = await lookupPublishedContentByUrl({
@@ -266,7 +435,7 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
                 jwtToken: visitorToken?.token ?? undefined,
                 unsignedClaims,
                 type: getVisitorType(request),
-                ...(visitorCountry ? { country: visitorCountry } : {}),
+                ...(visitorCountry.country ? { country: visitorCountry.country } : {}),
             },
             // When the visitor auth token is pulled from the cookie, set redirectOnError when calling resolvePublishedContentByUrl to allow
             // redirecting when the token is invalid as we could be dealing with stale token stored in the cookie.
@@ -301,7 +470,7 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         //
         // Handle redirects
         //
-        if ('redirect' in siteURLData) {
+        if (isPublishedContentRedirect(siteURLData)) {
             /**
              * When it is an unauthenticated request to an OAuth protected resources (like MCP) in an authenticated sites
              * we handle it through an OAuth Protected Resource flow (RFC 9728).
@@ -366,6 +535,17 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
             return createRedirectResponse(siteURLData.redirect);
         }
 
+        if (visitorCountry.choiceFromParam) {
+            cookies.push(
+                getVisitorCountryResponseCookie({
+                    // Proxied requests can't read back a cookie scoped to the resolved base path.
+                    siteBasePath: getVisitorAuthBasePath(siteRequestURL, siteURLData),
+                    country: visitorCountry.choiceFromParam.country,
+                    headers: request.headers,
+                })
+            );
+        }
+
         // Handles OAuth protected resource metadata for non-VA adaptive content sites.
         // Only the `~gitbook/mcp/auth` endpoint advertises auth here; the base `~gitbook/mcp`
         // endpoint stays public so clients doing proactive PRM discovery don't start an OAuth
@@ -375,6 +555,7 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
                 siteRequestURL,
                 siteId: siteURLData.site,
                 urlMode: mode,
+                canonicalURL: siteURLData.canonicalUrl,
             });
         }
 
@@ -449,8 +630,7 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
             basePath: siteURLData.basePath,
             space: siteURLData.space,
             organization: siteURLData.organization,
-            changeRequest: siteURLData.changeRequest,
-            revision: siteURLData.revision,
+            ...getPreviewedContent(siteURLData),
             shareKey: siteURLData.shareKey,
             preview: siteURLData.preview,
             apiToken: siteURLData.apiToken,
@@ -469,12 +649,16 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
                     : undefined,
         };
 
-        const requestHeaders = new Headers(request.headers);
+        const requestHeaders = createSanitizedRequestHeaders(request.headers);
         requestHeaders.set(MiddlewareHeaders.RouteType, routeType);
         requestHeaders.set(MiddlewareHeaders.URLMode, mode);
         requestHeaders.set(
             MiddlewareHeaders.SiteURL,
             `${siteCanonicalURL.origin}${siteURLData.basePath}`
+        );
+        requestHeaders.set(
+            MiddlewareHeaders.SiteRequestURL,
+            `${siteRequestURL.origin}${siteRequestURL.pathname}`
         );
         requestHeaders.set(MiddlewareHeaders.SiteURLData, JSON.stringify(stableSiteURLData));
 
@@ -485,33 +669,39 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         // Preview/test deployments opt in via GITBOOK_ALLOW_CUSTOMIZATION_OVERRIDE to drive it in e2e.
         const allowCustomizationOverride =
             siteURLData.preview || process.env.GITBOOK_ALLOW_CUSTOMIZATION_OVERRIDE === 'true';
-        const customizationCookie = request.cookies.get(MiddlewareHeaders.Customization);
-        const customization =
-            siteRequestURL.searchParams.get('customization') ??
-            (customizationCookie
-                ? parsePreviewCustomizationCookie(customizationCookie.value, siteURLData.siteSpace)
-                : undefined);
-        if (
-            allowCustomizationOverride &&
-            customization &&
-            validateSerializedCustomization(customization)
-        ) {
-            routeType = 'dynamic';
-            // We need to encode the customization headers, otherwise it will fail for some customization values containing non ASCII chars on vercel.
-            requestHeaders.set(MiddlewareHeaders.Customization, encodeURIComponent(customization));
-            if (siteURLData.preview) {
-                cookies.push(
-                    getPreviewCookieResponse({
-                        name: MiddlewareHeaders.Customization,
-                        value: serializePreviewCustomizationCookie({
-                            customization,
-                            siteSpace: siteURLData.siteSpace,
-                        }),
-                        mode,
-                        siteRequestURL,
-                        siteURLData,
-                    })
+        if (allowCustomizationOverride) {
+            const customizationCookie = request.cookies.get(MiddlewareHeaders.Customization);
+            const customizationParam = siteRequestURL.searchParams.get('customization');
+            let customization: string | undefined;
+            if (customizationParam !== null) {
+                customization = customizationParam;
+            } else if (customizationCookie) {
+                customization = parsePreviewCustomizationCookie(
+                    customizationCookie.value,
+                    siteURLData.siteSpace
                 );
+            }
+            if (customization && validateSerializedCustomization(customization)) {
+                routeType = 'dynamic';
+                // We need to encode the customization headers, otherwise it will fail for some customization values containing non ASCII chars on vercel.
+                requestHeaders.set(
+                    MiddlewareHeaders.Customization,
+                    encodeURIComponent(customization)
+                );
+                if (siteURLData.preview) {
+                    cookies.push(
+                        getPreviewCookieResponse({
+                            name: MiddlewareHeaders.Customization,
+                            value: serializePreviewCustomizationCookie({
+                                customization,
+                                siteSpace: siteURLData.siteSpace,
+                            }),
+                            mode,
+                            siteRequestURL,
+                            siteURLData,
+                        })
+                    );
+                }
             }
         }
         const theme =
@@ -531,9 +721,17 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
             routeType = 'dynamic';
         }
 
-        // Pass a x-forwarded-host and origin that are equal to ensure Next doesn't block server actions when proxied
+        // Pin x-forwarded-host to this instance so it matches the edge runtime's forwarded host, and only map verified site origins to match it
         requestHeaders.set('x-forwarded-host', request.nextUrl.host);
-        requestHeaders.set('origin', request.nextUrl.origin);
+        const forwardedOrigin = getForwardedOrigin({
+            request,
+            mode,
+            siteRequestURL,
+            siteCanonicalURL,
+        });
+        if (forwardedOrigin) {
+            requestHeaders.set('origin', forwardedOrigin);
+        }
 
         const siteURLWithoutProtocol = `${siteCanonicalURL.host}${siteURLData.basePath}`;
         const {
@@ -647,6 +845,8 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
             response.headers.set('x-robots-tag', 'none');
         } else if (hasRevisionSelector(siteURLData.basePath)) {
             response.headers.set('x-robots-tag', REVISION_ROBOTS_TAG);
+        } else if (rewrittenURL.searchParams.has(UPDATES_FILTER_SEARCH_PARAM)) {
+            response.headers.set('x-robots-tag', 'noindex, follow');
         }
 
         // Allow cross-origin requests from the same parent domain as the site.
@@ -722,10 +922,12 @@ async function serveSpacePDFRoutes(requestURL: URL, request: NextRequest) {
             if (!apiToken) {
                 throw new DataFetcherError('Missing API token', 400);
             }
+            const requestHeaders = createSanitizedRequestHeaders(request.headers);
+            requestHeaders.set(MiddlewareHeaders.APIToken, apiToken);
             // Handle the rest with the router default logic
             return NextResponse.next({
-                headers: {
-                    [MiddlewareHeaders.APIToken]: apiToken,
+                request: {
+                    headers: requestHeaders,
                 },
             });
         },
@@ -965,7 +1167,7 @@ function encodePathInSiteContent(
         siteSpace: siteURLData.siteSpace,
         siteShareKey: siteURLData.shareKey,
         space: siteURLData.space,
-        revision: siteURLData.revision,
+        revision: getPreviewedContent(siteURLData).revision,
         displayContext: SiteInsightsDisplayContext.Server,
     };
 
@@ -1015,11 +1217,13 @@ function encodePathInSiteContent(
     const embedPage = pathname.match(EMBED_PAGE_PATH_REGEX);
     if (embedPage) {
         return {
-            pathname: `~gitbook/embed/page/${encodePagePath(embedPage[1])}`,
+            pathname: `~gitbook/embed/page/${encodeUpdatesPagePath(embedPage[1], request)}`,
         };
     }
 
-    pathname = PATH_ALIASES[pathname] || pathname;
+    if (Object.hasOwn(PATH_ALIASES, pathname)) {
+        pathname = PATH_ALIASES[pathname]!;
+    }
     switch (pathname) {
         case '~gitbook/embed':
         case '~gitbook/embed/assistant':
@@ -1122,13 +1326,65 @@ function encodePathInSiteContent(
                           ],
                 };
             }
-            return { pathname: encodePagePath(pathname) };
+            return { pathname: encodeUpdatesPagePath(pathname, request) };
         }
     }
 }
 
+function encodeUpdatesPagePath(path: string | undefined, request: Request): string {
+    const pathname = encodePagePath(path);
+    const page = parseUpdatesPageParam(
+        new URL(request.url).searchParams.get(UPDATES_PAGE_SEARCH_PARAM)
+    );
+    if (page !== null) {
+        return `${pathname}/${page}`;
+    }
+    return pathname;
+}
+
 function encodePagePath(path: string | undefined): string {
     return encodeURIComponent(path || '/');
+}
+
+/**
+ * Clone incoming request headers without any internal middleware-owned headers.
+ */
+function createSanitizedRequestHeaders(headers: Headers): Headers {
+    const sanitized = new Headers(headers);
+    for (const header of Object.values(MiddlewareHeaders)) {
+        sanitized.delete(header);
+    }
+    return sanitized;
+}
+
+/**
+ * Map a browser Origin matching this site's request or canonical origin to the instance origin, and any other Origin to `null`.
+ */
+function getForwardedOrigin(input: {
+    request: NextRequest;
+    mode: URLWithMode['mode'];
+    siteRequestURL: URL;
+    siteCanonicalURL: URL;
+}): string | null {
+    const { request, mode, siteRequestURL, siteCanonicalURL } = input;
+    const origin = request.headers.get('origin');
+    if (!origin) {
+        return null;
+    }
+
+    let siteOrigins = [siteRequestURL.origin, siteCanonicalURL.origin];
+    if (mode === 'url') {
+        siteOrigins = [request.nextUrl.origin];
+        const requestHost = request.headers.get('host');
+        if (requestHost) {
+            siteOrigins.push(`${request.nextUrl.protocol}//${requestHost}`);
+        }
+    }
+    if (siteOrigins.includes(origin)) {
+        return request.nextUrl.origin;
+    }
+
+    return 'null';
 }
 
 /**
@@ -1228,4 +1484,28 @@ function acceptsMarkdown(request: Request): boolean {
 
     const htmlIndex = mediaTypes.findIndex((type) => type === 'text/html' || type === '*/*');
     return htmlIndex === -1 || markdownIndex < htmlIndex;
+}
+
+function isPublishedContentRedirect(
+    data: PublishedSiteContent | PublishedContentRedirect
+): data is PublishedContentRedirect {
+    return Object.hasOwn(data, 'redirect');
+}
+
+/**
+ * The revision, change request or site revision a URL previews: at most one of them.
+ */
+function getPreviewedContent(
+    content: PublishedSiteContent
+): Pick<SiteURLData, 'revision' | 'changeRequest' | 'siteRevision'> {
+    if (Object.hasOwn(content, 'revision') && 'revision' in content) {
+        return { revision: content.revision };
+    }
+    if (Object.hasOwn(content, 'changeRequest') && 'changeRequest' in content) {
+        return { changeRequest: content.changeRequest };
+    }
+    if (Object.hasOwn(content, 'siteRevision') && 'siteRevision' in content) {
+        return { siteRevision: content.siteRevision };
+    }
+    return {};
 }

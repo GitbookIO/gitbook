@@ -50,6 +50,8 @@ export async function streamSiteAskAnswer(
                 mode: 'default',
                 currentSiteSpace: context.siteSpace.id,
             },
+            // Agents don't use suggestions, and generating them delays the answer.
+            followupQuestions: false,
         },
         { format: 'markdown' },
         { headers: getAskForwardedHeaders(options.visitorAgent) }

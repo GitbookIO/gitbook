@@ -36,6 +36,7 @@ export const tr: TranslationLanguage = {
     search_scope_variant_all: 'Tüm içerik',
     search_scope_variant_all_description: 'Kullanılabilir her varyant',
     ask: 'Sor',
+    reply: 'Yanıtla',
     search_ask: '"${1}" sor',
     search_ask_description: '${1} ile cevabı bul',
     search_ask_sources: 'Kaynaklar',
@@ -46,6 +47,8 @@ export const tr: TranslationLanguage = {
     on_this_page: 'Bu sayfada',
     next_page: 'Sonraki',
     previous_page: 'Önceki',
+    updates_pagination_navigation: 'Sayfa gezinme',
+    updates_pagination_range: '${3} güncellemeden ${1} - ${2}',
     toc_back_to_space: 'Şuraya dön: ${1}',
     page_last_modified: 'Son güncelleme ${1}',
     was_this_helpful: 'Bu yararlı oldu mu?',
@@ -209,4 +212,11 @@ export const tr: TranslationLanguage = {
     auth_error_invalid_request: 'Geçersiz istek. Lütfen uygulamadan yeniden başlayın.',
     auth_error_failed:
         'Yetkilendirmeyi tamamlayamadık. İsteğin süresi dolmuş olabilir — lütfen uygulamadan yeniden başlayın.',
+    country_picker_label: 'Ülke: ${1}',
+    country_picker_automatic: 'Otomatik',
+    country_picker_automatic_detected: 'Otomatik (${1})',
+    country_picker_auto_hint: 'otomatik',
+    country_picker_search: 'Ülke ara',
+    country_picker_no_results: 'Ülke bulunamadı',
+    country_picker_other: 'Diğer',
 };

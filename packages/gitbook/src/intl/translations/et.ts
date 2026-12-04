@@ -36,6 +36,7 @@ export const et: TranslationLanguage = {
     search_scope_variant_all: 'Kogu sisu',
     search_scope_variant_all_description: 'Iga saadaolev variant',
     ask: 'Küsi',
+    reply: 'Vasta',
     search_ask: 'Küsi "${1}"',
     search_ask_description: 'Leia vastus ${1} abil',
     search_ask_sources: 'Allikad',
@@ -46,6 +47,8 @@ export const et: TranslationLanguage = {
     on_this_page: 'Sellel lehel',
     next_page: 'Järgmine',
     previous_page: 'Eelmine',
+    updates_pagination_navigation: 'Lehekülgede vahel liikumine',
+    updates_pagination_range: '${1} - ${2} / ${3} uuendust',
     toc_back_to_space: 'Tagasi: ${1}',
     page_last_modified: 'Viimati uuendatud ${1}',
     was_this_helpful: 'Kas sellest oli abi?',
@@ -210,4 +213,11 @@ export const et: TranslationLanguage = {
     auth_error_invalid_request: 'Vigane päring. Palun alustage rakendusest uuesti.',
     auth_error_failed:
         'Autoriseerimist ei saanud lõpule viia. Päring võis aeguda — palun alustage rakendusest uuesti.',
+    country_picker_label: 'Riik: ${1}',
+    country_picker_automatic: 'Automaatne',
+    country_picker_automatic_detected: 'Automaatne (${1})',
+    country_picker_auto_hint: 'auto',
+    country_picker_search: 'Otsi riiki',
+    country_picker_no_results: 'Riike ei leitud',
+    country_picker_other: 'Muud',
 };

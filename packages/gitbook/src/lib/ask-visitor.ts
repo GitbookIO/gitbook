@@ -10,13 +10,28 @@ export interface AskVisitorAgent {
 // Bounds the header values, as they end up in the static route path of `?ask=`.
 const MAX_HEADER_LENGTH = 512;
 
+function readAskHeader(headers: Pick<Headers, 'get'>, name: string): string | undefined {
+    const value = headers.get(name);
+    if (!value) {
+        return undefined;
+    }
+
+    // Strip `%` so repeated URL decoding of the Rison `[siteData]` param cannot create delimiters.
+    const sanitized = value.slice(0, MAX_HEADER_LENGTH).replace(/%/g, '');
+    if (!sanitized) {
+        return undefined;
+    }
+
+    return sanitized;
+}
+
 /**
  * Read the visitor's `User-Agent` and `Signature-Agent` from the request headers.
  * Missing headers are omitted rather than set to undefined, so the result can be rison-encoded.
  */
 export function getAskVisitorAgent(headers: Pick<Headers, 'get'>): AskVisitorAgent {
-    const userAgent = headers.get('user-agent')?.slice(0, MAX_HEADER_LENGTH);
-    const signatureAgent = headers.get('signature-agent')?.slice(0, MAX_HEADER_LENGTH);
+    const userAgent = readAskHeader(headers, 'user-agent');
+    const signatureAgent = readAskHeader(headers, 'signature-agent');
 
     return {
         ...(userAgent ? { userAgent } : {}),

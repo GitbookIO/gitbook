@@ -36,6 +36,7 @@ export const ms: TranslationLanguage = {
     search_scope_variant_all: 'Semua kandungan',
     search_scope_variant_all_description: 'Setiap varian yang tersedia',
     ask: 'Tanya',
+    reply: 'Balas',
     search_ask: 'Tanya "${1}"',
     search_ask_description: 'Cari jawapan dengan ${1}',
     search_ask_sources: 'Sumber',
@@ -46,6 +47,8 @@ export const ms: TranslationLanguage = {
     on_this_page: 'Pada halaman ini',
     next_page: 'Seterusnya',
     previous_page: 'Sebelumnya',
+    updates_pagination_navigation: 'Navigasi halaman',
+    updates_pagination_range: '${1} - ${2} daripada ${3} kemas kini',
     toc_back_to_space: 'Kembali ke ${1}',
     page_last_modified: 'Terakhir dikemas kini ${1}',
     was_this_helpful: 'Adakah ini membantu?',
@@ -210,4 +213,11 @@ export const ms: TranslationLanguage = {
     auth_error_invalid_request: 'Permintaan tidak sah. Sila mulakan semula dari aplikasi.',
     auth_error_failed:
         'Kami tidak dapat melengkapkan kebenaran. Permintaan mungkin telah tamat tempoh — sila mulakan semula dari aplikasi.',
+    country_picker_label: 'Negara: ${1}',
+    country_picker_automatic: 'Automatik',
+    country_picker_automatic_detected: 'Automatik (${1})',
+    country_picker_auto_hint: 'auto',
+    country_picker_search: 'Cari negara',
+    country_picker_no_results: 'Tiada negara ditemui',
+    country_picker_other: 'Lain-lain',
 };

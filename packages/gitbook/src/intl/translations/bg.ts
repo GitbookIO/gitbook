@@ -36,6 +36,7 @@ export const bg: TranslationLanguage = {
     search_scope_variant_all: 'Цялото съдържание',
     search_scope_variant_all_description: 'Всеки наличен вариант',
     ask: 'Попитайте',
+    reply: 'Отговор',
     search_ask: 'Попитайте "${1}"',
     search_ask_description: 'Намерете отговора с ${1}',
     search_ask_sources: 'Източници',
@@ -46,6 +47,8 @@ export const bg: TranslationLanguage = {
     on_this_page: 'На тази страница',
     next_page: 'Следваща',
     previous_page: 'Предишна',
+    updates_pagination_navigation: 'Навигация между страниците',
+    updates_pagination_range: '${1} - ${2} от ${3} актуализации',
     toc_back_to_space: 'Обратно към ${1}',
     page_last_modified: 'Последна актуализация ${1}',
     was_this_helpful: 'Беше ли полезно?',
@@ -212,4 +215,11 @@ export const bg: TranslationLanguage = {
     auth_error_invalid_request: 'Невалидна заявка. Моля, започнете отново от приложението.',
     auth_error_failed:
         'Не успяхме да завършим оторизацията. Заявката може да е изтекла — моля, започнете отново от приложението.',
+    country_picker_label: 'Държава: ${1}',
+    country_picker_automatic: 'Автоматично',
+    country_picker_automatic_detected: 'Автоматично (${1})',
+    country_picker_auto_hint: 'авто',
+    country_picker_search: 'Търсене на държава',
+    country_picker_no_results: 'Няма намерени държави',
+    country_picker_other: 'Други',
 };

@@ -1,3 +1,5 @@
+import type { TranslationLanguage as APITranslationLanguage } from '@gitbook/api';
+
 import { en } from './en';
 import type { TranslationLanguage } from './types';
 
@@ -117,6 +119,10 @@ const languageDefinitions = {
         metadata: { locale: 'fi', language: 'Suomi', flag: '🇫🇮' },
         load: () => import('./fi').then((module) => module.fi),
     },
+    is: {
+        metadata: { locale: 'is', language: 'Íslenska', flag: '🇮🇸' },
+        load: () => import('./is').then((module) => module.is),
+    },
     el: {
         metadata: { locale: 'el', language: 'Ελληνικά', flag: '🇬🇷' },
         load: () => import('./el').then((module) => module.el),
@@ -185,7 +191,8 @@ const languageDefinitions = {
         metadata: { locale: 'sl', language: 'Slovenščina', flag: '🇸🇮' },
         load: () => import('./sl').then((module) => module.sl),
     },
-} satisfies Record<string, LanguageDefinition>;
+    // Require every API translation language while still allowing locales added ahead of @gitbook/api.
+} satisfies Record<APITranslationLanguage, LanguageDefinition> & Record<string, LanguageDefinition>;
 
 export type TranslationLocale = keyof typeof languageDefinitions;
 

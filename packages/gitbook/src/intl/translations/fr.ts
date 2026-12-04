@@ -36,6 +36,7 @@ export const fr: TranslationLanguage = {
     search_scope_variant_all: 'Tout le contenu',
     search_scope_variant_all_description: 'Chaque variante disponible',
     ask: 'Une question ?',
+    reply: 'Répondre',
     ai_chat_ask_query: 'Demander à ${1} « ${2} »',
     search_ask: 'Demander « ${1} »',
     search_ask_description: 'Trouvez la réponse avec ${1}',
@@ -46,6 +47,8 @@ export const fr: TranslationLanguage = {
     on_this_page: 'Sur cette page',
     next_page: 'Suivant',
     previous_page: 'Précédent',
+    updates_pagination_navigation: 'Navigation entre les pages',
+    updates_pagination_range: '${1} - ${2} sur ${3} mises à jour',
     toc_back_to_space: 'Retour à ${1}',
     page_last_modified: 'Mis à jour ${1}',
     was_this_helpful: 'Ce contenu vous a-t-il été utile ?',
@@ -209,4 +212,11 @@ export const fr: TranslationLanguage = {
     auth_error_invalid_request: 'Requête invalide. Veuillez recommencer depuis l’application.',
     auth_error_failed:
         'Nous n’avons pas pu finaliser l’autorisation. La requête a peut-être expiré — veuillez recommencer depuis l’application.',
+    country_picker_label: 'Pays : ${1}',
+    country_picker_automatic: 'Automatique',
+    country_picker_automatic_detected: 'Automatique (${1})',
+    country_picker_auto_hint: 'auto',
+    country_picker_search: 'Rechercher un pays',
+    country_picker_no_results: 'Aucun pays trouvé',
+    country_picker_other: 'Autres',
 };

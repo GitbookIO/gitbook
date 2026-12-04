@@ -36,6 +36,7 @@ export const da: TranslationLanguage = {
     search_scope_variant_all: 'Alt indhold',
     search_scope_variant_all_description: 'Alle tilgængelige varianter',
     ask: 'Spørg',
+    reply: 'Svar',
     search_ask: 'Spørg "${1}"',
     search_ask_description: 'Find svaret med ${1}',
     search_ask_sources: 'Kilder',
@@ -46,6 +47,8 @@ export const da: TranslationLanguage = {
     on_this_page: 'På denne side',
     next_page: 'Næste',
     previous_page: 'Forrige',
+    updates_pagination_navigation: 'Sidenavigation',
+    updates_pagination_range: '${1} - ${2} af ${3} opdateringer',
     toc_back_to_space: 'Tilbage til ${1}',
     page_last_modified: 'Sidst opdateret ${1}',
     was_this_helpful: 'Var dette nyttigt?',
@@ -209,4 +212,11 @@ export const da: TranslationLanguage = {
     auth_error_invalid_request: 'Ugyldig anmodning. Start venligst forfra fra programmet.',
     auth_error_failed:
         'Vi kunne ikke fuldføre autorisationen. Anmodningen kan være udløbet — start venligst forfra fra programmet.',
+    country_picker_label: 'Land: ${1}',
+    country_picker_automatic: 'Automatisk',
+    country_picker_automatic_detected: 'Automatisk (${1})',
+    country_picker_auto_hint: 'auto',
+    country_picker_search: 'Søg efter land',
+    country_picker_no_results: 'Ingen lande fundet',
+    country_picker_other: 'Andre',
 };
