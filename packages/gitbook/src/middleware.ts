@@ -123,18 +123,61 @@ export async function middleware(request: NextRequest) {
         }
 
         const siteResponse = await serveSiteRoutes(requestURL, request, siteURL);
-        return (
-            siteResponse ??
-            (await serveSpacePDFRoutes(requestURL, request)) ??
-            NextResponse.next({
-                request: {
-                    headers: createSanitizedRequestHeaders(request.headers),
-                },
-            })
-        );
+        const response = siteResponse ?? (await serveSpacePDFRoutes(requestURL, request));
+        if (response) {
+            return response;
+        }
+
+        // Internal routes trust their params, so they must only be reached through our rewrites.
+        if (!siteURL && isInternalRoutePath(requestURL.pathname)) {
+            return new Response('Not found', {
+                status: 404,
+                headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' },
+            });
+        }
+
+        return NextResponse.next({
+            request: {
+                headers: createSanitizedRequestHeaders(request.headers),
+            },
+        });
     } catch (error) {
         return serveErrorResponse(error as Error);
     }
+}
+
+const INTERNAL_ROUTE_PREFIXES = ['sites', '~space', '~site'];
+
+/**
+ * Whether a pathname targets an App Router route that only our own rewrites should reach.
+ */
+function isInternalRoutePath(pathname: string): boolean {
+    // Only ASCII escapes can spell a prefix; decoding them alone never throws on malformed input.
+    let decoded = pathname;
+    for (let i = 0; i < 3; i++) {
+        const next = decoded.replace(/%([0-7][0-9a-f])/gi, (_, hex: string) =>
+            String.fromCharCode(Number.parseInt(hex, 16))
+        );
+        if (next === decoded) {
+            break;
+        }
+        decoded = next;
+    }
+
+    const segments: string[] = [];
+    for (const segment of decoded.replace(/\\/g, '/').split('/')) {
+        if (segment === '' || segment === '.') {
+            continue;
+        }
+        if (segment === '..') {
+            segments.pop();
+            continue;
+        }
+        segments.push(segment);
+    }
+
+    const first = segments[0]?.toLowerCase();
+    return first !== undefined && INTERNAL_ROUTE_PREFIXES.includes(first);
 }
 
 async function validateServerActionRequest(request: NextRequest) {
@@ -787,8 +830,10 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
             },
         });
 
-        // Add Content Security Policy header
-        response.headers.set('content-security-policy', getContentSecurityPolicy());
+        // The embed demo sends a stricter CSP of its own, which a middleware header would override.
+        if (pathname !== '~gitbook/embed/demo') {
+            response.headers.set('content-security-policy', getContentSecurityPolicy());
+        }
         // Basic security headers
         response.headers.set('strict-transport-security', 'max-age=31536000');
         response.headers.set('referrer-policy', 'strict-origin-when-cross-origin');

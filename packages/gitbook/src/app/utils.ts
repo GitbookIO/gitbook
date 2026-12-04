@@ -151,13 +151,36 @@ function getModeFromParams(mode: string): RouteParamMode {
  * Get the decoded site data from the params.
  */
 export function getSiteURLDataFromParams(params: RouteLayoutParams): SiteURLData {
+    let siteURLData: SiteURLData;
     try {
         const decoded = decodeURIComponent(params.siteData);
-        return decodeRison<SiteURLData>(decoded);
+        siteURLData = decodeRison<SiteURLData>(decoded);
     } catch (error) {
         console.error(
             `Returning 404 after failing to decode site data ${params.siteData}: ${error}`
         );
         notFound();
     }
+
+    if (!isPlainBasePath(siteURLData.siteBasePath) || !isPlainBasePath(siteURLData.basePath)) {
+        notFound();
+    }
+
+    return siteURLData;
+}
+
+// Base paths end up in links and HTML attributes: anything beyond a plain path is forged.
+const UNSAFE_BASE_PATH = /["<>`\\\s\p{Cc}]/u;
+
+function isPlainBasePath(value: unknown): boolean {
+    if (value === undefined) {
+        return true;
+    }
+    if (typeof value !== 'string') {
+        return false;
+    }
+    if (value === '') {
+        return true;
+    }
+    return value.startsWith('/') && !value.startsWith('//') && !UNSAFE_BASE_PATH.test(value);
 }
