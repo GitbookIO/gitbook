@@ -1,5 +1,53 @@
 # gitbook
 
+## 0.30.0
+
+### Minor Changes
+
+- 0f7ca03: Let visitors choose their country in a country picker, overriding the detected one, on sites that enable it and declare regions. Countries are grouped by the site's regions, then under "Other".
+
+### Patch Changes
+
+- 9df1331: Add Icelandic (`is`) site UI translations.
+- b7fdddd: Stop asking for follow-up questions in `?ask=` answers and the MCP `askQuestion` tool, so answers come back sooner.
+- 6b4afc5: Bind Site OAuth consent requests and decisions to the site resolved for the request.
+- 7249f0a: Improve handling of malformed requests
+- 04f20c9: Stop the header links from flickering and shifting when hovering a dropdown on smaller screens, and keep an open dropdown's trigger readable on bold headers.
+- db7f9ff: Add `og:type` and `og:url` meta tags to published pages so every page has the required Open Graph tags.
+- 1c8da29: Strip the trailing slash from the API URL used by browser site search.
+- 7d687b8: Strip percent characters from forwarded ask visitor headers and require a non-empty `apiToken` when resolving site contexts.
+- c7ee3e2: Reject reserved prototype keys when parsing visitor claims and Rison payloads.
+- 5f16a35: Improve WCAG contrast across published documentation navigation, disabled buttons, and empty task-list checkboxes.
+- 991e17a: Keep the external-link arrow off anchor and relative links.
+- 18055df: Preserve the search API's global page rank order in published MCP `searchDocumentation` results.
+- b575d92: Point MCP `searchDocumentation` results to the matching section, and let `getPage` return one section from a `#anchor` URL, or the outline of a very long page.
+- 83f3d07: Merged table cells use their own horizontal and vertical alignment when set, and inline images in a merged cell can grow to the cell's width.
+- 87a4f32: Update OpenAPI code samples and HTTP Host headers when switching the selected server, and show the updated code immediately while re-highlighting.
+- 5b326bf: Use a permanent 308 redirect with a bounded Cache-Control header for trailing-slash GET and HEAD requests.
+- d1c916d: Preserve browser Origin validation for Server Actions on resolved site routes
+- d51605f: Advertise the public URL in the MCP OAuth metadata of sites served from a custom subdirectory, so MCP clients accept the connection.
+- c2daee4: Fix MCP sign-in showing "This authorization link has expired" after login on sites served from a custom subdirectory.
+- fde36c3: Expose each published page tag slug in a `gitbook:page-tag` meta element so integrations can read the tags.
+- 6fa16c9: Remember the search scope set in the URL or picked in the search, and restore it when the search is reopened on another page.
+- e672b0c: Reply to selected text in Assistant answers, and stop showing the paragraph Ask button there.
+- 90ae233: Clear internal middleware headers from incoming requests before forwarding
+- 348a04d: Coalesce typing-prefix search_type_query events and skip single-character ASCII queries before flushing insights batches.
+- 61845da: Keep the search popover in place while the page scrolls.
+- 1835cac: Strip `Authorization`, `Proxy-Authorization`, and `Cookie` headers when the OpenAPI proxy follows a redirect to a different origin.
+- f648e55: Enforce `api.TranslationLanguage` parity in site UI translations and support `fr-ca`, `es-mx`, and `es-419` locales in OpenAPI blocks.
+- cbe77e6: Render table header cells that span several columns, so a title such as "Supported on" sits over all the columns it groups.
+- 4657883: Give updates more width: the date now sits above each update when the content area is narrower than the default width, and the side date column is narrower and sized to the date format.
+- f184ae1: Validate the analytics event proxy's org and site parameters, cap its request body at 64 KiB, and stop returning the upstream response.
+- 2ab6f8a: Allow integration webframes with the `site:url:query` scope to read non-reserved parent page query parameters via `state.page.query`, update them in place via `@webframe.updateQuery`, and pass them through `@webframe.navigate`.
+- Updated dependencies [5f16a35]
+- Updated dependencies [87a4f32]
+- Updated dependencies [3c33ebe]
+- Updated dependencies [f648e55]
+- Updated dependencies [2ab6f8a]
+  - @gitbook/colors@0.4.6
+  - @gitbook/react-openapi@2.0.3
+  - @gitbook/react-contentkit@0.7.20
+
 ## 0.29.0
 
 ### Minor Changes
