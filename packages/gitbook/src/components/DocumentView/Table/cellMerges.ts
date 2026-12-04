@@ -1,7 +1,14 @@
-import type { DocumentBlockTable } from '@gitbook/api';
+import type {
+    DocumentBlockTable,
+    DocumentTableDefinition,
+    DocumentTableDefinitionText,
+} from '@gitbook/api';
+
+import { getColumnAlignment, getColumnVerticalAlignment } from './utils';
 
 /**
- * Temporary compatibility type until the published `@gitbook/api` includes `cellMerges`.
+ * Temporary compatibility type until the published `@gitbook/api` includes the merge alignment
+ * fields.
  */
 export interface TableCellMerge {
     anchor: {
@@ -10,6 +17,9 @@ export interface TableCellMerge {
     };
     rowSpan: number;
     colSpan: number;
+    /** Overrides the anchor column's alignment; unset means the merged cell follows the column. */
+    textAlignment?: 'left' | 'center' | 'right';
+    verticalAlignment?: 'top' | 'middle' | 'bottom';
 }
 
 type TableDataWithCellMerges = DocumentBlockTable['data'] & {
@@ -21,6 +31,8 @@ export interface ResolvedTableCellMerge {
     columns: readonly string[];
     rowSpan: number;
     colSpan: number;
+    textAlignment?: DocumentTableDefinitionText['textAlignment'];
+    verticalAlignment?: DocumentTableDefinitionText['verticalAlignment'];
 }
 
 export interface TableCellMergeSlot {
@@ -114,10 +126,33 @@ export function getTableCellMerge(
     return layout.cells.get(recordId)?.get(columnId);
 }
 
+/** Alignment of a rendered cell: a merged Text cell's own alignment wins over its anchor column's. */
+export function getTableCellAlignment(
+    definition: DocumentTableDefinition,
+    merge: ResolvedTableCellMerge | undefined
+) {
+    const cellDefinition =
+        merge && definition.type === 'text'
+            ? {
+                  ...definition,
+                  textAlignment: merge.textAlignment ?? definition.textAlignment,
+                  verticalAlignment: merge.verticalAlignment ?? definition.verticalAlignment,
+              }
+            : definition;
+
+    return {
+        horizontalAlignment: getColumnAlignment(cellDefinition),
+        verticalAlignment: getColumnVerticalAlignment(cellDefinition),
+    } as const;
+}
+
 /** Combine the independent column widths used by a horizontal merged cell. */
 export function getMergedCellWidth(widths: string[]): string {
     return widths.length === 1 && widths[0] ? widths[0] : `calc(${widths.join(' + ')})`;
 }
+
+const TEXT_ALIGNMENTS = ['left', 'center', 'right'] as const;
+const VERTICAL_ALIGNMENTS = ['top', 'middle', 'bottom'] as const;
 
 function getRawTableCellMerges(block: DocumentBlockTable): unknown[] {
     const data = block.data as TableDataWithCellMerges;
@@ -138,6 +173,8 @@ function resolveTableCellMerge(
         anchor?: { record?: unknown; column?: unknown };
         rowSpan?: unknown;
         colSpan?: unknown;
+        textAlignment?: unknown;
+        verticalAlignment?: unknown;
     };
     if (
         typeof merge.anchor?.record !== 'string' ||
@@ -183,6 +220,11 @@ function resolveTableCellMerge(
         columns: [...columns],
         rowSpan: merge.rowSpan,
         colSpan: merge.colSpan,
+        // An unknown value falls back to the column's alignment rather than dropping the merge.
+        textAlignment: TEXT_ALIGNMENTS.find((alignment) => alignment === merge.textAlignment),
+        verticalAlignment: VERTICAL_ALIGNMENTS.find(
+            (alignment) => alignment === merge.verticalAlignment
+        ) as DocumentTableDefinitionText['verticalAlignment'],
     };
 }
 

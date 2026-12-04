@@ -44,6 +44,8 @@ export async function RecordColumnValue<Tag extends React.ElementType = 'div'>(
         record: TableRecordKV;
         column: string;
         verticalAlignment?: VerticalAlignment;
+        /** Overrides the column's text alignment, e.g. for a merged cell. */
+        horizontalAlignment?: ReturnType<typeof getColumnAlignment>;
     }
 ) {
     const {
@@ -56,6 +58,7 @@ export async function RecordColumnValue<Tag extends React.ElementType = 'div'>(
         column,
         context,
         verticalAlignment = 'center',
+        horizontalAlignment,
     } = props;
 
     const definition = block.data.definition[column];
@@ -145,8 +148,8 @@ export async function RecordColumnValue<Tag extends React.ElementType = 'div'>(
                 return <Tag className={tcls(['w-full', verticalAlignment])}>{''}</Tag>;
             }
 
-            const horizontalAlignment = getColumnAlignment(definition);
-            const horizontalClasses = alignmentMap[horizontalAlignment];
+            const horizontalClasses =
+                alignmentMap[horizontalAlignment ?? getColumnAlignment(definition)];
 
             return (
                 <Blocks

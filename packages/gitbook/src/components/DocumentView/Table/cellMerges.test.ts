@@ -2,7 +2,12 @@ import { describe, expect, it } from 'bun:test';
 
 import type { DocumentBlockTable, DocumentTableDefinition } from '@gitbook/api';
 
-import { createTableCellMergeLayout, getMergedCellWidth, getTableCellMerge } from './cellMerges';
+import {
+    createTableCellMergeLayout,
+    getMergedCellWidth,
+    getTableCellAlignment,
+    getTableCellMerge,
+} from './cellMerges';
 
 const RECORD_ORDER = ['first', 'second', 'third'];
 const COLUMN_ORDER = ['a', 'b', 'c'];
@@ -197,6 +202,81 @@ describe('createTableCellMergeLayout', () => {
         expect(unsupportedVertical.cells.size).toBe(0);
         expect(unsupportedVertical.hasVerticalMerges).toBe(false);
         expect(mixed.cells.size).toBe(0);
+    });
+});
+
+describe('merged cell alignment', () => {
+    const textColumn = {
+        id: 'a',
+        title: 'a',
+        type: 'text',
+        textAlignment: 'left',
+        verticalAlignment: 'top',
+    } as DocumentTableDefinition;
+
+    function resolveMerge(merge: object, definition: DocumentTableDefinition = textColumn) {
+        const layout = createTableCellMergeLayout(
+            createBlock([merge], {
+                definitions: { a: definition, b: { ...definition, id: 'b' }, c: definition },
+            }),
+            RECORD_ORDER
+        );
+        return getTableCellMerge(layout, 'first', 'a')?.merge;
+    }
+
+    it('uses the merge alignment over the anchor column', () => {
+        const merge = resolveMerge({
+            ...horizontalMerge('first', 'a', 2),
+            textAlignment: 'center',
+            verticalAlignment: 'bottom',
+        });
+
+        expect(merge).toMatchObject({ textAlignment: 'center', verticalAlignment: 'bottom' });
+        expect(getTableCellAlignment(textColumn, merge)).toEqual({
+            horizontalAlignment: 'text-center',
+            verticalAlignment: 'self-end',
+        });
+    });
+
+    it('follows the anchor column for each alignment the merge leaves unset', () => {
+        const merge = resolveMerge({ ...horizontalMerge('first', 'a', 2), textAlignment: 'right' });
+
+        expect(getTableCellAlignment(textColumn, merge)).toEqual({
+            horizontalAlignment: 'text-right',
+            verticalAlignment: 'self-start',
+        });
+        expect(getTableCellAlignment(textColumn, undefined)).toEqual({
+            horizontalAlignment: 'text-left',
+            verticalAlignment: 'self-start',
+        });
+    });
+
+    it('keeps the merge but ignores unknown alignment values', () => {
+        const merge = resolveMerge({
+            ...horizontalMerge('first', 'a', 2),
+            textAlignment: 'justify',
+            verticalAlignment: 42,
+        });
+
+        expect(merge).toMatchObject({ colSpan: 2, columns: ['a', 'b'] });
+        expect(getTableCellAlignment(textColumn, merge)).toEqual({
+            horizontalAlignment: 'text-left',
+            verticalAlignment: 'self-start',
+        });
+    });
+
+    it('only applies to Text merges', () => {
+        const numberColumn = createDefinition('number', 'a');
+        const merge = resolveMerge(
+            { ...horizontalMerge('first', 'a', 2), textAlignment: 'center' },
+            numberColumn
+        );
+
+        expect(merge).toBeDefined();
+        expect(getTableCellAlignment(numberColumn, merge)).toEqual({
+            horizontalAlignment: 'text-left',
+            verticalAlignment: 'self-center',
+        });
     });
 });
 

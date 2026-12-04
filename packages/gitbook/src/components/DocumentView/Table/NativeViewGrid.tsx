@@ -1,5 +1,5 @@
 import { getCommentCellProps } from '../utils';
-import { getTableCellMerge } from './cellMerges';
+import { getTableCellAlignment, getTableCellMerge } from './cellMerges';
 import { getHeaderColSpan } from './headerSpans';
 import {
     getColumnWidth,
@@ -12,7 +12,7 @@ import { StickyViewGrid } from './StickyViewGrid';
 import type { TableGridViewProps } from './Table';
 import { TableHoverTable } from './TableHoverTable';
 import { TableSearchTableBody } from './TableSearch';
-import { getColumnAlignment, getColumnVerticalAlignment, type VerticalAlignment } from './utils';
+import { getColumnAlignment, type VerticalAlignment } from './utils';
 import { tcls } from '@/lib/tailwind';
 
 /** Semantic table renderer used when a cell spans multiple records. */
@@ -213,8 +213,8 @@ function NativeViewGridBody(
                                         return null;
                                     }
 
-                                    const verticalAlignment =
-                                        getColumnVerticalAlignment(definition);
+                                    const { horizontalAlignment, verticalAlignment } =
+                                        getTableCellAlignment(definition, cellMerge?.merge);
                                     const renderedColumns = cellMerge?.merge.columns ?? [column];
                                     const isLastColumn =
                                         renderedColumns.at(-1) === lastVisibleColumn;
@@ -253,9 +253,15 @@ function NativeViewGridBody(
                                         >
                                             <RecordColumnValue
                                                 {...props}
+                                                context={
+                                                    cellMerge
+                                                        ? { ...context, wideInlineImages: true }
+                                                        : context
+                                                }
                                                 record={record}
                                                 column={column}
                                                 verticalAlignment={verticalAlignment}
+                                                horizontalAlignment={horizontalAlignment}
                                             />
                                         </td>
                                     );

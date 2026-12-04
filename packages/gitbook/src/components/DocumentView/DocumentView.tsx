@@ -50,6 +50,13 @@ export interface DocumentContext {
      * @default false
      */
     isPageBody?: boolean;
+
+    /**
+     * True where inline images may grow past their 300px cap to the container's width, such as in a
+     * merged table cell. Lifted server-side so the image is also fetched at a matching size.
+     * @default false
+     */
+    wideInlineImages?: boolean;
 }
 
 export interface DocumentContextProps {
