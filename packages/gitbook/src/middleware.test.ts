@@ -734,3 +734,120 @@ describe('Server action origin', () => {
         expect(forwarded).toEqual({ origin: null, forwardedHost: 'docs.example.com' });
     });
 });
+
+describe('Internal site routes', () => {
+    const SITE_DATA = encodeURIComponent(
+        `(apiToken:'t',siteBasePath:'x"></script><script>alert(1)//')`
+    );
+    const INTERNAL_PATHS = [
+        `/sites/static/url/docs.example.com/${SITE_DATA}/~gitbook/embed/demo`,
+        `/sites/dynamic/url/docs.example.com/${SITE_DATA}/page`,
+        `//sites/static/url/docs.example.com/${SITE_DATA}/~gitbook/embed/demo`,
+        `/%73ites/static/url/docs.example.com/${SITE_DATA}/~gitbook/embed/demo`,
+        `/%2573ites/static/url/docs.example.com/${SITE_DATA}/~gitbook/embed/demo`,
+        `/SITES/static/url/docs.example.com/${SITE_DATA}/~gitbook/embed/demo`,
+        `/./sites/static/url/docs.example.com/${SITE_DATA}/~gitbook/embed/demo`,
+        `/x/../sites/static/url/docs.example.com/${SITE_DATA}/~gitbook/embed/demo`,
+        '/sites',
+        '/%73ites/static/url/a/%E0%A4%A/x',
+        '/%73ites/static/a%',
+        '/%2573ites/a%',
+        '//~space/space_1/~gitbook/pdf',
+        '/%7Espace/space_1/~gitbook/pdf',
+        '/~SITE/site_1/~gitbook/pdf',
+    ];
+
+    describe.each([
+        ['main', 'isGitBookHostURL', 'https://app.example.com'],
+        ['assets', 'isGitBookAssetsHostURL', 'https://assets.example.com'],
+    ] as const)('on the %s host', (_name, hostCheck, origin) => {
+        let hostSpy: ReturnType<typeof spyOn>;
+        beforeEach(() => {
+            hostSpy = spyOn(env, hostCheck).mockReturnValue(true);
+        });
+        afterEach(() => hostSpy.mockRestore());
+
+        it.each(INTERNAL_PATHS)('refuses %s', async (path) => {
+            const response = await middleware(new NextRequest(`${origin}${path}`));
+
+            expect(response.status).toBe(404);
+            expect(response.headers.get('x-middleware-next')).toBeNull();
+            expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+            expect(fetchSpy).not.toHaveBeenCalled();
+        });
+
+        it.each(['/~gitbook/env', '/_next/data/build/page.json', '/favicon.ico', '/sitesmap'])(
+            'still passes %s through',
+            async (path) => {
+                const response = await middleware(new NextRequest(`${origin}${path}`));
+
+                expect(response.headers.get('x-middleware-next')).toBe('1');
+            }
+        );
+    });
+
+    it('still serves /url/ requests on the main host', async () => {
+        const hostSpy = spyOn(env, 'isGitBookHostURL').mockReturnValue(true);
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({
+                site: 'site',
+                siteSpace: 'variant',
+                space: 'space',
+                organization: 'org',
+                apiToken: 'content-token',
+                pathname: 'page',
+                basePath: '/docs/',
+                siteBasePath: '/docs/',
+                canonicalUrl: 'https://docs.example.com/docs/page',
+                complete: true,
+            })
+        );
+        const request = new NextRequest('https://app.example.com/url/docs.example.com/docs/page');
+        const cookiesSpy = spyOn(nextHeaders, 'cookies').mockResolvedValue(
+            RequestCookiesAdapter.seal(request.cookies)
+        );
+        let response;
+        try {
+            response = await middleware(request);
+        } finally {
+            cookiesSpy.mockRestore();
+            hostSpy.mockRestore();
+        }
+
+        const rewrite = response.headers.get('x-middleware-rewrite');
+        expect(rewrite).not.toBeNull();
+        expect(new URL(rewrite!).pathname).toStartWith('/sites/static/url/');
+    });
+
+    it('treats a custom-domain path starting with sites/ as a page path', async () => {
+        const url = new URL('https://docs.example.com/sites/static/page');
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({
+                site: 'site',
+                siteSpace: 'variant',
+                space: 'space',
+                organization: 'org',
+                apiToken: 'content-token',
+                pathname: 'sites/static/page',
+                basePath: '',
+                siteBasePath: '',
+                canonicalUrl: url.toString(),
+                complete: true,
+            })
+        );
+        const request = new NextRequest(url, { headers: { 'x-forwarded-host': url.host } });
+        const cookiesSpy = spyOn(nextHeaders, 'cookies').mockResolvedValue(
+            RequestCookiesAdapter.seal(request.cookies)
+        );
+        let response;
+        try {
+            response = await middleware(request);
+        } finally {
+            cookiesSpy.mockRestore();
+        }
+
+        const rewrite = response.headers.get('x-middleware-rewrite');
+        expect(rewrite).not.toBeNull();
+        expect(new URL(rewrite!).pathname).toEndWith('/sites%2Fstatic%2Fpage');
+    });
+});
