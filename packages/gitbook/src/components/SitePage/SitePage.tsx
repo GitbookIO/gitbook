@@ -37,6 +37,7 @@ import { getPagePath } from '@/lib/pages';
 import { resolveContentRef } from '@/lib/references';
 import { isPageIndexable, isSiteIndexable } from '@/lib/seo';
 import { getSiteSpacePagePaths, resolveSiteSpaceCustomHomePage } from '@/lib/sites';
+import { getRevisionTags, resolveTag } from '@/lib/tags';
 import { tcls } from '@/lib/tailwind';
 import {
     generateUpdatesFilterCSS,
@@ -286,12 +287,19 @@ export async function generateSitePageMetadata(props: SitePageProps): Promise<Me
         { languages: {}, generic: [] }
     );
 
+    const revisionTags = getRevisionTags(revision);
+    const pageTagSlugs =
+        page.tags?.flatMap(({ tag }) => {
+            const resolved = resolveTag(tag.tag, revisionTags);
+            return resolved ? [resolved.slug] : [];
+        }) ?? [];
+
     return {
         title,
         description: page.description ?? '',
         keywords: page.keywords?.length ? page.keywords : undefined,
         other: {
-            'gitbook:page-tag': page.tags?.map(({ tag }) => tag.tag) ?? [],
+            'gitbook:page-tag': pageTagSlugs,
         },
         alternates: {
             canonical,
