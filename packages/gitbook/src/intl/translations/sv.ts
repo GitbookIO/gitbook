@@ -222,4 +222,5 @@ export const sv: TranslationLanguage = {
     country_picker_search: 'Sök land',
     country_picker_no_results: 'Inga länder hittades',
     country_picker_other: 'Övriga',
+    picker_placeholder: 'Välj…',
 };

@@ -213,4 +213,5 @@ export const zh: TranslationLanguage = {
     country_picker_search: '搜索国家/地区',
     country_picker_no_results: '未找到国家/地区',
     country_picker_other: '其他',
+    picker_placeholder: '选择…',
 };

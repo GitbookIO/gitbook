@@ -219,4 +219,5 @@ export const id: TranslationLanguage = {
     country_picker_search: 'Cari negara',
     country_picker_no_results: 'Negara tidak ditemukan',
     country_picker_other: 'Lainnya',
+    picker_placeholder: 'Pilih…',
 };

@@ -219,4 +219,5 @@ export const fr: TranslationLanguage = {
     country_picker_search: 'Rechercher un pays',
     country_picker_no_results: 'Aucun pays trouvé',
     country_picker_other: 'Autres',
+    picker_placeholder: 'Choisir…',
 };

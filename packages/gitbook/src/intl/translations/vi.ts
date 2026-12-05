@@ -219,4 +219,5 @@ export const vi: TranslationLanguage = {
     country_picker_search: 'Tìm quốc gia',
     country_picker_no_results: 'Không tìm thấy quốc gia nào',
     country_picker_other: 'Khác',
+    picker_placeholder: 'Chọn…',
 };

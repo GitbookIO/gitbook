@@ -215,4 +215,5 @@ export const he: TranslationLanguage = {
     country_picker_search: 'חיפוש מדינה',
     country_picker_no_results: 'לא נמצאו מדינות',
     country_picker_other: 'אחרות',
+    picker_placeholder: 'בחר…',
 };

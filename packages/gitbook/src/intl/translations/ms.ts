@@ -220,4 +220,5 @@ export const ms: TranslationLanguage = {
     country_picker_search: 'Cari negara',
     country_picker_no_results: 'Tiada negara ditemui',
     country_picker_other: 'Lain-lain',
+    picker_placeholder: 'Pilih…',
 };

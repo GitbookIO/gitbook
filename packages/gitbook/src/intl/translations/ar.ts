@@ -217,4 +217,5 @@ export const ar: TranslationLanguage = {
     country_picker_search: 'ابحث عن بلد',
     country_picker_no_results: 'لم يتم العثور على أي بلد',
     country_picker_other: 'أخرى',
+    picker_placeholder: 'اختر…',
 };

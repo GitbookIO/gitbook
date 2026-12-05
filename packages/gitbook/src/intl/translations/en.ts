@@ -218,4 +218,5 @@ export const en = {
     country_picker_search: 'Search countries',
     country_picker_no_results: 'No countries found',
     country_picker_other: 'Other',
+    picker_placeholder: 'Choose…',
 };

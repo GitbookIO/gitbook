@@ -18,6 +18,7 @@ import { ListItem } from './ListItem';
 import { BlockMath } from './Math';
 import { OpenAPIOperation, OpenAPISchemas, OpenAPIWebhook } from './OpenAPI';
 import { Paragraph } from './Paragraph';
+import { Picker, asPickerBlock } from './Picker';
 import { Prompt } from './Prompt';
 import { Quote } from './Quote';
 import { ReusableContent } from './ReusableContent';
@@ -49,6 +50,12 @@ export interface BlockProps<Block extends DocumentBlock> extends DocumentContext
 
 export function Block<T extends DocumentBlock>(props: BlockProps<T>) {
     const { block } = props;
+
+    // TODO Fold into the switch once `DocumentBlock` includes the picker (see ./Picker/types.ts).
+    const pickerBlock = asPickerBlock(block);
+    if (pickerBlock) {
+        return <Picker {...props} block={pickerBlock} />;
+    }
 
     const content = (() => {
         switch (block.type) {

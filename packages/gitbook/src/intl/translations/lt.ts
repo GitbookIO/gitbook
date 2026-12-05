@@ -220,4 +220,5 @@ export const lt: TranslationLanguage = {
     country_picker_search: 'Ieškoti šalies',
     country_picker_no_results: 'Šalių nerasta',
     country_picker_other: 'Kitos',
+    picker_placeholder: 'Pasirinkite…',
 };

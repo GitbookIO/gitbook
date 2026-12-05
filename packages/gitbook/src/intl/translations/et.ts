@@ -220,4 +220,5 @@ export const et: TranslationLanguage = {
     country_picker_search: 'Otsi riiki',
     country_picker_no_results: 'Riike ei leitud',
     country_picker_other: 'Muud',
+    picker_placeholder: 'Vali…',
 };

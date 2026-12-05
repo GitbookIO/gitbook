@@ -220,4 +220,5 @@ export const nl: TranslationLanguage = {
     country_picker_search: 'Land zoeken',
     country_picker_no_results: 'Geen landen gevonden',
     country_picker_other: 'Overige',
+    picker_placeholder: 'Kies…',
 };
