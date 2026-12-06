@@ -1,3 +1,4 @@
+import ipaddr from 'ipaddr.js';
 import { type NextRequest, NextResponse } from 'next/server';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
@@ -10,6 +11,7 @@ import { isAllowedByOrigins, verifyProxyRequest } from '@/lib/openapi/proxy-toke
 const MAX_REDIRECTS = 10;
 const FETCH_TIMEOUT_MS = 30_000;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const IPV4_COMPATIBLE_IPV6 = ipaddr.IPv6.parseCIDR('::/96');
 
 /** Headers that should not be forwarded from the incoming request to the target */
 const REQUEST_HEADERS_TO_STRIP = new Set([
@@ -78,54 +80,21 @@ function isServedOnGitBookOrigin(request: NextRequest): boolean {
 }
 
 /**
- * Check if an IPv4 address is in a private/reserved range.
- */
-function isPrivateIPv4(ip: string): boolean {
-    const parts = ip.split('.').map(Number);
-    const [a, b] = parts;
-    if (a === undefined || b === undefined) return false;
-    return (
-        a === 0 || // 0.0.0.0/8
-        a === 10 || // 10.0.0.0/8
-        a === 127 || // 127.0.0.0/8
-        (a === 169 && b === 254) || // 169.254.0.0/16
-        (a === 172 && b >= 16 && b <= 31) || // 172.16.0.0/12
-        (a === 192 && b === 168) || // 192.168.0.0/16
-        (a === 100 && b >= 64 && b <= 127) || // 100.64.0.0/10
-        a >= 224 // 224.0.0.0/4 multicast + 240.0.0.0/4 reserved + 255.255.255.255 broadcast
-    );
-}
-
-/**
- * Check if an IPv6 address is in a private/reserved range.
- * Also handles IPv4-mapped IPv6 addresses (::ffff:x.x.x.x).
- */
-function isPrivateIPv6(ip: string): boolean {
-    const lower = ip.toLowerCase();
-
-    // IPv4-mapped IPv6 (::ffff:127.0.0.1) — extract and check the IPv4 part
-    const v4MappedMatch = lower.match(/^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
-    if (v4MappedMatch?.[1]) {
-        return isPrivateIPv4(v4MappedMatch[1]);
-    }
-
-    return (
-        lower === '::1' ||
-        lower === '::' ||
-        lower.startsWith('fe80:') || // Link-local
-        lower.startsWith('fc') || // Unique local (fc00::/7)
-        lower.startsWith('fd') // Unique local (fc00::/7)
-    );
-}
-
-/**
- * Check if an IP address (v4 or v6) is in a private/reserved range.
+ * Check if an IP address (v4 or v6) is outside public unicast space.
+ * IPv4-mapped IPv6 is classified as the IPv4 address it embeds, in any spelling.
  */
 function isPrivateIP(ip: string): boolean {
-    const version = isIP(ip);
-    if (version === 4) return isPrivateIPv4(ip);
-    if (version === 6) return isPrivateIPv6(ip);
-    return false;
+    let address: ipaddr.IPv4 | ipaddr.IPv6;
+    try {
+        address = ipaddr.process(ip);
+    } catch {
+        return true;
+    }
+    // ipaddr.js reports the deprecated IPv4-compatible range (::a.b.c.d) as unicast.
+    if (address instanceof ipaddr.IPv6 && address.match(IPV4_COMPATIBLE_IPV6)) {
+        return true;
+    }
+    return address.range() !== 'unicast';
 }
 
 /**

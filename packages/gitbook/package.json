@@ -36,6 +36,7 @@
         "feed": "^5.1.0",
         "flexsearch": "^0.8.212",
         "image-size": "^2.0.2",
+        "ipaddr.js": "^2.5.0",
         "js-cookie": "^3.0.5",
         "jsontoxml": "^1.0.1",
         "jwt-decode": "^4.0.0",
