@@ -348,6 +348,246 @@ describe('resolveMissingPagePath', () => {
 
         expect(await resolveMissingPagePath(context, 'old')).toBeUndefined();
     });
+
+    it('dispatches site-relative and space-relative redirect lookups in parallel', async () => {
+        let inFlight = 0;
+        let maxInFlight = 0;
+        const calledSources: string[] = [];
+        let releaseFirst: (() => void) | undefined;
+
+        const base = createRedirectContext({});
+        const context = {
+            ...base,
+            linker: createLinker({
+                host: 'docs.example.com',
+                siteBasePath: '/',
+                spaceBasePath: '/docs/',
+            }),
+            dataFetcher: {
+                ...base.dataFetcher,
+                getSiteRedirectBySource: mock(async ({ source }: { source: string }) => {
+                    calledSources.push(source);
+                    inFlight += 1;
+                    if (inFlight > maxInFlight) {
+                        maxInFlight = inFlight;
+                    }
+                    if (calledSources.length === 1) {
+                        await new Promise<void>((resolve) => {
+                            releaseFirst = resolve;
+                            setTimeout(resolve, 150);
+                        });
+                    } else if (releaseFirst) {
+                        releaseFirst();
+                    }
+                    inFlight -= 1;
+                    if (source === '/old') {
+                        return {
+                            data: {
+                                target: 'https://docs.example.com/new',
+                                redirect: { permanent: false },
+                            },
+                        };
+                    }
+                    return { error: { code: 404, message: 'Not found' } };
+                }),
+            },
+        } as unknown as GitBookSiteContext;
+
+        const resolved = await resolveMissingPagePath(context, 'old');
+        expect(resolved).toEqual({
+            type: 'redirect',
+            destination: '/new',
+            permanent: false,
+        });
+        expect(calledSources).toEqual(['/docs/old', '/old']);
+        expect(maxInFlight).toBe(2);
+    });
+
+    it('prefers the site-relative redirect even when the space-relative lookup resolves first', async () => {
+        let releaseSiteRelative: (() => void) | undefined;
+        const base = createRedirectContext({});
+        const context = {
+            ...base,
+            linker: createLinker({
+                host: 'docs.example.com',
+                siteBasePath: '/',
+                spaceBasePath: '/docs/',
+            }),
+            dataFetcher: {
+                ...base.dataFetcher,
+                getSiteRedirectBySource: mock(async ({ source }: { source: string }) => {
+                    if (source === '/docs/old') {
+                        await new Promise<void>((resolve) => {
+                            releaseSiteRelative = resolve;
+                        });
+                        return {
+                            data: {
+                                target: 'https://docs.example.com/from-site-relative',
+                                redirect: { permanent: true },
+                            },
+                        };
+                    }
+                    queueMicrotask(() => releaseSiteRelative?.());
+                    return {
+                        data: {
+                            target: 'https://docs.example.com/from-space-relative',
+                            redirect: { permanent: false },
+                        },
+                    };
+                }),
+            },
+        } as unknown as GitBookSiteContext;
+
+        expect(await resolveMissingPagePath(context, 'old')).toEqual({
+            type: 'redirect',
+            destination: '/from-site-relative',
+            permanent: true,
+        });
+    });
+
+    it('returns the site-relative redirect without waiting for a pending space-relative lookup', async () => {
+        let releaseFallback: (() => void) | undefined;
+        let fallbackSettled = false;
+        const base = createRedirectContext({});
+        const context = {
+            ...base,
+            linker: createLinker({
+                host: 'docs.example.com',
+                siteBasePath: '/',
+                spaceBasePath: '/docs/',
+            }),
+            dataFetcher: {
+                ...base.dataFetcher,
+                getSiteRedirectBySource: mock(async ({ source }: { source: string }) => {
+                    if (source === '/docs/old') {
+                        return {
+                            data: {
+                                target: 'https://docs.example.com/new',
+                                redirect: { permanent: false },
+                            },
+                        };
+                    }
+                    await new Promise<void>((resolve) => {
+                        releaseFallback = resolve;
+                    });
+                    fallbackSettled = true;
+                    return { error: { code: 404, message: 'Not found' } };
+                }),
+            },
+        } as unknown as GitBookSiteContext;
+
+        const resolved = await resolveMissingPagePath(context, 'old');
+        expect(resolved).toEqual({
+            type: 'redirect',
+            destination: '/new',
+            permanent: false,
+        });
+        expect(fallbackSettled).toBe(false);
+        releaseFallback?.();
+    });
+
+    it('stops on a blocked site-relative redirect without falling through to a space-relative match', async () => {
+        const base = createRedirectContext({ contextId: 'adaptive-ctx' });
+        const makeContext = (firstResponse: Record<string, unknown>) =>
+            ({
+                ...base,
+                linker: createLinker({
+                    host: 'docs.example.com',
+                    siteBasePath: '/',
+                    spaceBasePath: '/docs/',
+                }),
+                dataFetcher: {
+                    ...base.dataFetcher,
+                    getSiteRedirectBySource: mock(async ({ source }: { source: string }) => {
+                        if (source === '/docs/old') {
+                            return firstResponse;
+                        }
+                        return {
+                            data: {
+                                target: 'https://docs.example.com/fallback',
+                                redirect: { permanent: false },
+                            },
+                        };
+                    }),
+                },
+            }) as unknown as GitBookSiteContext;
+
+        const selfRedirectCtx = makeContext({
+            data: {
+                target: 'https://docs.example.com/docs/old',
+                redirect: { permanent: false },
+            },
+        });
+        expect(await resolveMissingPagePath(selfRedirectCtx, 'old')).toBeUndefined();
+
+        const hiddenTargetCtx = makeContext({
+            data: {
+                target: 'https://docs.example.com/hidden',
+                redirect: {
+                    permanent: false,
+                    destination: {
+                        kind: 'site-page',
+                        siteSpaceId: 'site-space-hidden',
+                        pageId: 'page-hidden',
+                    },
+                },
+            },
+        });
+        expect(await resolveMissingPagePath(hiddenTargetCtx, 'old')).toBeUndefined();
+    });
+
+    it('preserves error precedence when parallel candidate lookups settle differently', async () => {
+        const base = createRedirectContext({});
+        const makeContext = (
+            responses: Record<string, Record<string, unknown>>
+        ): GitBookSiteContext =>
+            ({
+                ...base,
+                linker: createLinker({
+                    host: 'docs.example.com',
+                    siteBasePath: '/',
+                    spaceBasePath: '/docs/',
+                }),
+                dataFetcher: {
+                    ...base.dataFetcher,
+                    getSiteRedirectBySource: mock(async ({ source }: { source: string }) => {
+                        return responses[source] ?? { error: { code: 404, message: 'Not found' } };
+                    }),
+                },
+            }) as unknown as GitBookSiteContext;
+
+        const hitThenError = makeContext({
+            '/docs/old': {
+                data: {
+                    target: 'https://docs.example.com/new',
+                    redirect: { permanent: false },
+                },
+            },
+            '/old': { error: { code: 500, message: 'Server error' } },
+        });
+        expect(await resolveMissingPagePath(hitThenError, 'old')).toEqual({
+            type: 'redirect',
+            destination: '/new',
+            permanent: false,
+        });
+
+        const errorThenHit = makeContext({
+            '/docs/old': { error: { code: 500, message: 'Server error' } },
+            '/old': {
+                data: {
+                    target: 'https://docs.example.com/new',
+                    redirect: { permanent: false },
+                },
+            },
+        });
+        await expect(resolveMissingPagePath(errorThenHit, 'old')).rejects.toThrow('Server error');
+
+        const missThenError = makeContext({
+            '/docs/old': { error: { code: 404, message: 'Not found' } },
+            '/old': { error: { code: 500, message: 'Server error' } },
+        });
+        await expect(resolveMissingPagePath(missThenError, 'old')).rejects.toThrow('Server error');
+    });
 });
 
 describe('resolveSitePageFromURL', () => {
