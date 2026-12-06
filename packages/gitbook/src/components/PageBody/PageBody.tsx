@@ -98,8 +98,13 @@ export async function PageBody(props: {
     if (updatesBaseHref) {
         content = (
             <>
+                <UpdatesPagination language={language} baseHref={updatesBaseHref} placement="top" />
                 <PaginatedUpdatesBody>{content}</PaginatedUpdatesBody>
-                <UpdatesPagination language={language} baseHref={updatesBaseHref} />
+                <UpdatesPagination
+                    language={language}
+                    baseHref={updatesBaseHref}
+                    placement="bottom"
+                />
             </>
         );
     }

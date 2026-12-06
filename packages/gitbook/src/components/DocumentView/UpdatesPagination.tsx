@@ -21,8 +21,12 @@ import {
     setUpdatesPageParam,
 } from '@/lib/updates-url';
 
-export function UpdatesPagination(props: { language: TranslationLanguage; baseHref: string }) {
-    const { language, baseHref } = props;
+export function UpdatesPagination(props: {
+    language: TranslationLanguage;
+    baseHref: string;
+    placement: 'top' | 'bottom';
+}) {
+    const { language, baseHref, placement } = props;
     const updates = usePaginatedUpdates();
     const searchParams = useSearchParams();
     if (!updates?.view.pagination || updates.view.pagination.totalPages <= 1) {
@@ -31,6 +35,10 @@ export function UpdatesPagination(props: { language: TranslationLanguage; baseHr
 
     const { view, goToPage } = updates;
     const { page, totalPages, totalItems, start, end } = updates.view.pagination;
+    const isTop = placement === 'top';
+    if (isTop && page === 1) {
+        return null;
+    }
     const number = new Intl.NumberFormat(language.locale);
     const previousLabel = tString(language, 'previous_page');
     const nextLabel = tString(language, 'next_page');
@@ -65,15 +73,23 @@ export function UpdatesPagination(props: { language: TranslationLanguage; baseHr
         };
     }
 
+    let placementClassName = 'mt-8 border-t pt-4';
+    let ariaLive: 'polite' | undefined = 'polite';
+    if (isTop) {
+        placementClassName = 'mb-8 border-b pb-4';
+        ariaLive = undefined;
+    }
+
     return (
         <div
             className={tcls(
                 CONTENT_STYLE_REDUCED,
-                'mt-8 flex items-center justify-between gap-2 border-t border-tint-subtle pt-4',
+                'flex flex-wrap items-center justify-between gap-2 border-tint-subtle',
+                placementClassName,
                 view.status === 'unfiltered' && HIDE_PENDING_UPDATES
             )}
         >
-            <div aria-live="polite" className="text-sm text-tint">
+            <div aria-live={ariaLive} className="text-sm text-tint">
                 {tString(
                     language,
                     'updates_pagination_range',
