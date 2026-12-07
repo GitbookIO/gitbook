@@ -25,7 +25,7 @@ export function ToggleableLinkItem(
     const currentPagePath = useCurrentPagePath();
     const isActive = pathnames.some((pathname) => pathname === currentPagePath);
     const defaultIsOpen =
-        Boolean(defaultExpanded) ||
+        defaultExpanded ||
         isActive ||
         pathnames.some((pathname) => currentPagePath.startsWith(`${pathname}/`));
     const [isOpen, setIsOpen] = React.useState(defaultIsOpen);
