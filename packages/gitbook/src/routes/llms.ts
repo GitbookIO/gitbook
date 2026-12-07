@@ -1,5 +1,5 @@
 import assertNever from 'assert-never';
-import type { ListItem, Paragraph, RootContent } from 'mdast';
+import type { ListItem, Paragraph, PhrasingContent, RootContent } from 'mdast';
 
 import type { RevisionPageDocument, RevisionPageGroup, SiteSection, SiteSpace } from '@gitbook/api';
 
@@ -11,6 +11,7 @@ import {
 } from '@/lib/context';
 import { throwIfDataError } from '@/lib/data';
 import { type GitBookLinker, linkerWithMarkdownPages } from '@/lib/links';
+import { getAdvertisedMcpEndpoint } from '@/lib/llms-directive';
 import { type LLMsIndexNode, renderLLMsIndex } from '@/lib/llms-index';
 import { joinPath } from '@/lib/paths';
 import { type FlatPageEntry, type PageTreeEntry, getIndexablePageTree } from '@/lib/sitemap';
@@ -37,10 +38,7 @@ export async function serveLLMsTxt(context: GitBookSiteContext, pagePath?: strin
 
     const output = renderLLMsIndex({
         title: index.title,
-        summary:
-            index.url === rootURL
-                ? undefined
-                : `This index lists part of the site. The index for the whole site is at ${rootURL}.`,
+        summary: getSummary(context, index.url === rootURL ? undefined : rootURL),
         url: index.url,
         nodes: index.nodes,
         info: renderSiteAgentInstructionsText(context),
@@ -51,6 +49,31 @@ export async function serveLLMsTxt(context: GitBookSiteContext, pagePath?: strin
             'Content-Type': 'text/markdown; charset=utf-8',
         },
     });
+}
+
+/**
+ * Agents read the summary first, so it points them to the whole-site index and the MCP server.
+ */
+function getSummary(context: GitBookSiteContext, rootURL: string | undefined): PhrasingContent[] {
+    const summary: PhrasingContent[] = [];
+    if (rootURL) {
+        summary.push({
+            type: 'text',
+            value: `This index lists part of the site. The index for the whole site is at ${rootURL}.`,
+        });
+    }
+    const mcpEndpoint = getAdvertisedMcpEndpoint(context);
+    if (mcpEndpoint) {
+        summary.push(
+            {
+                type: 'text',
+                value: `${rootURL ? ' ' : ''}Agents can also search and read this documentation through its `,
+            },
+            { type: 'link', url: mcpEndpoint, children: [{ type: 'text', value: 'MCP server' }] },
+            { type: 'text', value: '.' }
+        );
+    }
+    return summary;
 }
 
 async function getLLMsIndex(

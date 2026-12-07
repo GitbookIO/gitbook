@@ -1,4 +1,4 @@
-import type { Heading, List, ListItem, Paragraph, Root, RootContent } from 'mdast';
+import type { Heading, List, ListItem, Paragraph, PhrasingContent, Root, RootContent } from 'mdast';
 import { toMarkdown } from 'mdast-util-to-markdown';
 
 /**
@@ -22,7 +22,7 @@ export type LLMsIndexNode = {
 export type LLMsIndexFile = {
     title: string;
     /** Rendered as the summary blockquote below the title. */
-    summary?: string;
+    summary?: PhrasingContent[];
     /** URL this file is served at, so nodes sharing it are never collapsed into a link to itself. */
     url: string;
     nodes: LLMsIndexNode[];
@@ -215,11 +215,11 @@ function renderFile(file: LLMsIndexFile, collapsed: Set<LLMsIndexNode>): string 
         type: 'root',
         children: [
             { type: 'heading', depth: 1, children: [{ type: 'text', value: file.title }] },
-            ...(file.summary
+            ...(file.summary && file.summary.length > 0
                 ? [
                       {
                           type: 'blockquote' as const,
-                          children: [toParagraph(file.summary)],
+                          children: [{ type: 'paragraph' as const, children: file.summary }],
                       },
                   ]
                 : []),
@@ -371,10 +371,6 @@ function toLinkParagraph(
         children.push({ type: 'text', value: `: ${node.description}` });
     }
     return { type: 'paragraph', children };
-}
-
-function toParagraph(value: string): Paragraph {
-    return { type: 'paragraph', children: [{ type: 'text', value }] };
 }
 
 function toList(children: ListItem[]): List {

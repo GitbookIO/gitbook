@@ -65,7 +65,7 @@ function section(
 function createRootContext(
     sections: SiteSection[],
     revisions: Record<string, RevisionPage[]>,
-    options: { ai?: boolean } = {}
+    options: { mcp?: boolean; ai?: boolean } = {}
 ) {
     const rootSection = sections[0]!;
     const rootSiteSpace = rootSection.siteSpaces[0]!;
@@ -81,6 +81,7 @@ function createRootContext(
         revision: { pages: revisions[rootSiteSpace.id] },
         customization: {
             ai: { mode: options.ai ? CustomizationAIMode.Assistant : undefined },
+            pageActions: { items: options.mcp ? ['mcp'] : [] },
         },
         linker: createLinker({
             host: 'docs.example.com',
@@ -200,6 +201,26 @@ describe('serveLLMsTxt', () => {
         expect(output).toContain('## reference');
         expect(output).toContain('/docs/reference/v1/llms.txt)');
         expect(output).not.toContain('(https://docs.example.com/docs/reference/llms.txt)');
+    });
+
+    it('points agents to the MCP server below the title', async () => {
+        const context = createRootContext(
+            [
+                section('guides', {
+                    path: 'guides',
+                    default: true,
+                    siteSpaces: [siteSpace('guides-en', { path: 'en', default: true })],
+                }),
+            ],
+            { 'guides-en': pages('guides', 5) },
+            { mcp: true }
+        );
+
+        const output = await (await serveLLMsTxt(context)).text();
+
+        expect(output).toStartWith(
+            '# Docs\n\n> Agents can also search and read this documentation through its [MCP server](https://docs.example.com/docs/~gitbook/mcp).\n'
+        );
     });
 
     it('serves split-out files whose links llms.txt parsers can extract', async () => {
