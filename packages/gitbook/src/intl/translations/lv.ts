@@ -31,6 +31,7 @@ export const lv: TranslationLanguage = {
     search_scope_section_current_description: 'Tikai pašreizējā sadaļa',
     search_scope_section_all: 'Visa dokumentācija',
     search_scope_section_all_description: 'Visas dokumentācijas sadaļas',
+    search_scope_section_group_all: 'Viss: ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Tikai pašreizējais variants',
     search_scope_variant_all: 'Viss saturs',

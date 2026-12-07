@@ -31,6 +31,7 @@ export const is: TranslationLanguage = {
     search_scope_section_current_description: 'Aðeins núverandi kafli',
     search_scope_section_all: 'Öll skjöl',
     search_scope_section_all_description: 'Allir kaflar skjalanna',
+    search_scope_section_group_all: 'Allt í ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Aðeins núverandi útgáfa',
     search_scope_variant_all: 'Allt efni',

@@ -31,6 +31,7 @@ export const sk: TranslationLanguage = {
     search_scope_section_current_description: 'Iba aktuálna sekcia',
     search_scope_section_all: 'Celá dokumentácia',
     search_scope_section_all_description: 'Všetky sekcie dokumentácie',
+    search_scope_section_group_all: 'Všetko v ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Iba aktuálny variant',
     search_scope_variant_all: 'Všetok obsah',

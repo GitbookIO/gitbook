@@ -106,18 +106,24 @@ export async function resolveMissingPagePath(
     const SITE_REDIRECT_SOURCE_PATH_REGEX = new RegExp(SITE_REDIRECT_SOURCE_PATH_PATTERN);
     const redirectPathname = withLeadingSlash(rawPathname);
     // If a page can't be found, we try with the API, in case we have a redirect at site level.
-    const redirectSources = new Set(
-        [
-            // Test the pathname relative to the root
-            // For example hello/world -> section/variant/hello/world
-            linker.toRelativePathInSite(linker.toPathInSpace(redirectPathname)),
-            // Test the pathname relative to the content/space
-            // For example hello/world -> /hello/world
-            redirectPathname,
-        ]
-            .map(toSiteRedirectSourceCandidate)
-            .filter((source) => SITE_REDIRECT_SOURCE_PATH_REGEX.test(source))
-    );
+    const redirectSources = [
+        ...new Set(
+            [
+                // Test the pathname relative to the root
+                // For example hello/world -> section/variant/hello/world
+                linker.toRelativePathInSite(linker.toPathInSpace(redirectPathname)),
+                // Test the pathname relative to the content/space
+                // For example hello/world -> /hello/world
+                redirectPathname,
+            ]
+                .map(toSiteRedirectSourceCandidate)
+                .filter(
+                    (source) =>
+                        source.length < SITE_REDIRECT_SOURCE_PATH_MAX_LENGTH &&
+                        SITE_REDIRECT_SOURCE_PATH_REGEX.test(source)
+                )
+        ),
+    ];
 
     const currentPath = linker.toPathInSpace(redirectPathname);
     let currentPathWithDefaultVariant: string | null = null;
@@ -127,18 +133,26 @@ export async function resolveMissingPagePath(
         );
     }
 
-    for (const source of redirectSources) {
-        // We try to resolve the site redirect
-        const resolvedSiteRedirect =
-            source.length < SITE_REDIRECT_SOURCE_PATH_MAX_LENGTH &&
-            (await getDataOrNull(
-                context.dataFetcher.getSiteRedirectBySource({
-                    organizationId,
-                    siteId: site.id,
-                    source,
-                    siteShareKey: shareKey,
-                })
-            ));
+    const redirectLookups = redirectSources.map((source) =>
+        getDataOrNull(
+            context.dataFetcher.getSiteRedirectBySource({
+                organizationId,
+                siteId: site.id,
+                source,
+                siteShareKey: shareKey,
+            })
+        ).then(
+            (value) => ({ status: 'fulfilled' as const, value }),
+            (reason: unknown) => ({ status: 'rejected' as const, reason })
+        )
+    );
+
+    for (const lookup of redirectLookups) {
+        const redirectResult = await lookup;
+        if (redirectResult.status === 'rejected') {
+            throw redirectResult.reason;
+        }
+        const resolvedSiteRedirect = redirectResult.value;
         if (resolvedSiteRedirect) {
             const destination = linker.toLinkForContent(resolvedSiteRedirect.target);
             // Skip self-redirects (including default-variant canonical aliases) and hidden adaptive targets.

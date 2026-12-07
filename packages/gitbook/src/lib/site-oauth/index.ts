@@ -2,6 +2,22 @@ import 'server-only';
 import { createHmac } from 'node:crypto';
 
 import { GITBOOK_OAUTH_SERVER_URL, GITBOOK_SITE_OAUTH_SIGNING_SECRET } from '@/lib/env';
+import { getLogger } from '@/lib/logger';
+
+/**
+ * Schemes a browser handles itself instead of handing off to an app. Navigating to one of them runs
+ * or renders content on the site's origin, so they are never valid consent redirect URLs.
+ */
+const BLOCKED_REDIRECT_URL_SCHEMES = new Set([
+    'javascript:',
+    'vbscript:',
+    'data:',
+    'blob:',
+    'filesystem:',
+    'file:',
+    'about:',
+    'view-source:',
+]);
 
 /**
  * Details about the OAuth client requesting authorization, as returned by the OAuth server. The
@@ -75,13 +91,26 @@ export async function submitSiteOAuthConsentDecision(args: {
     trusted: boolean;
 }): Promise<{ redirectURL: string }> {
     const { siteId, consentSessionId, decision, trusted } = args;
-    return postToConsentEndpoint<{ redirectURL: string }>(siteId, 'consent/decision', {
+    const payload = await postToConsentEndpoint<unknown>(siteId, 'consent/decision', {
         consentSessionId,
         decision,
         // Only forward the trust acknowledgement when the visitor actually gave it; the server
         // re-checks and rejects an unverified client approved without it.
         ...(trusted ? { trusted: true } : {}),
     });
+
+    let redirectURL: unknown;
+    if (payload && typeof payload === 'object' && 'redirectURL' in payload) {
+        redirectURL = payload.redirectURL;
+    }
+
+    const validatedRedirectURL = parseNavigableRedirectURL(redirectURL);
+    if (!validatedRedirectURL) {
+        getLogger().error('Refused site OAuth consent redirect URL', { site: siteId, decision });
+        throw new SiteOAuthConsentError('OAuth server returned an invalid redirect URL', 502);
+    }
+
+    return { redirectURL: validatedRedirectURL };
 }
 
 /**
@@ -126,4 +155,36 @@ async function postToConsentEndpoint<T>(
     }
 
     return (await response.json()) as T;
+}
+
+/**
+ * Parse a consent redirect URL and return its serialized form when it is absolute, uses https or
+ * loopback http for web targets, and does not use a scheme the browser would run or render on the
+ * site's origin.
+ */
+function parseNavigableRedirectURL(redirectURL: unknown): string | null {
+    if (typeof redirectURL !== 'string') {
+        return null;
+    }
+
+    let url: URL;
+    try {
+        url = new URL(redirectURL);
+    } catch {
+        return null;
+    }
+
+    if (BLOCKED_REDIRECT_URL_SCHEMES.has(url.protocol)) {
+        return null;
+    }
+
+    if (url.protocol === 'http:' && !isLoopbackHost(url.hostname)) {
+        return null;
+    }
+
+    return url.href;
+}
+
+function isLoopbackHost(hostname: string): boolean {
+    return hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '[::1]';
 }

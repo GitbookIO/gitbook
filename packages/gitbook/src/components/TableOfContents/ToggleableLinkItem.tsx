@@ -12,18 +12,22 @@ export function ToggleableLinkItem(
     props: {
         href: string;
         pathnames: string[];
+        /** Show the descendants even when the link is not active. */
+        defaultExpanded?: boolean;
         children: React.ReactNode;
         descendants: React.ReactNode;
         icon?: React.ReactNode;
         tag?: React.ReactNode;
     } & LinkInsightsProps
 ) {
-    const { href, children, descendants, pathnames, insights, icon, tag } = props;
+    const { href, children, descendants, pathnames, defaultExpanded, insights, icon, tag } = props;
 
     const currentPagePath = useCurrentPagePath();
     const isActive = pathnames.some((pathname) => pathname === currentPagePath);
     const defaultIsOpen =
-        isActive || pathnames.some((pathname) => currentPagePath.startsWith(`${pathname}/`));
+        defaultExpanded ||
+        isActive ||
+        pathnames.some((pathname) => currentPagePath.startsWith(`${pathname}/`));
     const [isOpen, setIsOpen] = React.useState(defaultIsOpen);
     const hasBeenToggled = useRef(false);
     const linkId = React.useId();
@@ -198,7 +202,8 @@ const hide = {
 function Descendants(props: { isVisible: boolean; children: React.ReactNode }) {
     const { isVisible, children } = props;
     return (
-        <AnimatePresence>
+        // Render the initially open tree expanded on the server, so it doesn't grow in after hydration.
+        <AnimatePresence initial={false}>
             {isVisible ? (
                 <motion.div
                     initial={hide}

@@ -18,7 +18,7 @@ export async function GET(
 ) {
     const { context } = await getEmbeddableStaticContext(await params);
     const initOptions: CreateGitBookOptions = {
-        siteURL: context.linker.toPathInSite(''),
+        siteURL: context.linker.toPathInSpace(''),
     };
 
     // The theme this site pins its embeds to, if it has one. The widget paints the panel around the

@@ -31,6 +31,7 @@ export const ms: TranslationLanguage = {
     search_scope_section_current_description: 'Bahagian semasa sahaja',
     search_scope_section_all: 'Semua dokumen',
     search_scope_section_all_description: 'Semua bahagian dokumentasi',
+    search_scope_section_group_all: 'Semua dalam ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Varian semasa sahaja',
     search_scope_variant_all: 'Semua kandungan',

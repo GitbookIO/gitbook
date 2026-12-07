@@ -78,21 +78,15 @@ describe('verifyImageSignature', () => {
         );
         expect(verified).toBe(false);
     });
-
-    // Older signatures still exist in previously generated and cached content.
-    it('should still verify a v2 signature', async () => {
-        expect(await verifyImageSignature(input, { signature: 'd52f183b', version: '2' })).toBe(
-            true
-        );
-    });
 });
 
 describe('isSignatureVersion', () => {
-    it('should accept all known versions', () => {
-        expect(['0', '1', '2', '3'].every(isSignatureVersion)).toBe(true);
+    it('should accept v3', () => {
+        expect(isSignatureVersion('3')).toBe(true);
     });
 
-    it('should reject unknown versions', () => {
+    it('should reject legacy and unknown versions', () => {
+        expect(['0', '1', '2'].some(isSignatureVersion)).toBe(false);
         expect(isSignatureVersion('4')).toBe(false);
         expect(isSignatureVersion('')).toBe(false);
     });

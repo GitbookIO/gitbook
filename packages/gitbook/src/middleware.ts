@@ -45,6 +45,13 @@ import {
     isGitBookAssetsHostURL,
     isGitBookHostURL,
 } from '@/lib/env';
+import {
+    GITBOOK_URL_HEADER,
+    GITBOOK_URL_SIGNATURE_HEADER,
+    getGitBookURLSignatureStatus,
+    getGitBookURLSigningSecret,
+    logGitBookURLSignatureStatus,
+} from '@/lib/gitbook-url-signature';
 import { getImageResizingContextId } from '@/lib/images';
 import { isAITrainingOrIndexingRequest } from '@/lib/indexing-crawlers';
 import { getLogger } from '@/lib/logger';
@@ -110,6 +117,7 @@ const DIRECT_SEARCH_TIMEOUT_MS = 5_000;
 export async function middleware(request: NextRequest) {
     try {
         const requestURL = new URL(request.url);
+        await reportGitBookURLSignature(request.headers);
         const siteURL = getSiteURLFromRequest(request);
         const directSearch = siteURL?.url.pathname.match(DIRECT_SEARCH_PATH);
         if (directSearch) {
@@ -996,6 +1004,26 @@ async function serveWithQueryAPIToken(input: {
 }
 
 /**
+ * Log whether the `x-gitbook-url` header is signed. Report-only: the header is still honored.
+ */
+async function reportGitBookURLSignature(headers: Headers) {
+    const url = headers.get(GITBOOK_URL_HEADER);
+    if (!url) {
+        return;
+    }
+    try {
+        const status = await getGitBookURLSignatureStatus({
+            url,
+            signature: headers.get(GITBOOK_URL_SIGNATURE_HEADER),
+            secret: getGitBookURLSigningSecret(),
+        });
+        logGitBookURLSignatureStatus(url, status);
+    } catch (error) {
+        getLogger().subLogger('gitbookURLSignature').error('Signature check failed', error);
+    }
+}
+
+/**
  * The URL of the GitBook content can be passed in 3 different ways (in order of priority):
  * - The request has a `X-GitBook-URL` header:
  *      URL is taken from the header.
@@ -1005,7 +1033,7 @@ async function serveWithQueryAPIToken(input: {
  *      URL is taken from the pathname.
  */
 function getSiteURLFromRequest(request: NextRequest): URLWithMode | null {
-    const xGitbookUrl = request.headers.get('x-gitbook-url');
+    const xGitbookUrl = request.headers.get(GITBOOK_URL_HEADER);
     if (xGitbookUrl) {
         return {
             url: appendQueryParams(new URL(xGitbookUrl), request.nextUrl.searchParams),
@@ -1354,6 +1382,9 @@ function createSanitizedRequestHeaders(headers: Headers): Headers {
     for (const header of Object.values(MiddlewareHeaders)) {
         sanitized.delete(header);
     }
+    // Routes get the site URL from the middleware headers, never from the proxy's input.
+    sanitized.delete(GITBOOK_URL_HEADER);
+    sanitized.delete(GITBOOK_URL_SIGNATURE_HEADER);
     return sanitized;
 }
 

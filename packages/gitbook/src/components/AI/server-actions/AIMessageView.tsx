@@ -17,6 +17,8 @@ export function AIMessageView(
     }
 ) {
     const { message, context, withToolCalls = true, withLinkPreviews = true } = props;
+    // Image URLs in answers can be invented by the model, so never sign them for resizing.
+    const contentContext: GitBookSiteContext = { ...context, imageResizer: undefined };
 
     return message.steps.length > 0 ? (
         <div className="flex flex-col space-y-2">
@@ -37,7 +39,7 @@ export function AIMessageView(
                                 document={step.content}
                                 context={{
                                     mode: 'default',
-                                    contentContext: context,
+                                    contentContext,
                                     wrapBlocksInSuspense: false,
                                     withLinkPreviews,
                                 }}

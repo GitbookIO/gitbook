@@ -31,6 +31,7 @@ export const fi: TranslationLanguage = {
     search_scope_section_current_description: 'Vain nykyinen osio',
     search_scope_section_all: 'Kaikki dokumentit',
     search_scope_section_all_description: 'Dokumentaation kaikki osiot',
+    search_scope_section_group_all: 'Kaikki: ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Vain nykyinen variantti',
     search_scope_variant_all: 'Kaikki sisältö',

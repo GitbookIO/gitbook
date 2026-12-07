@@ -7,7 +7,6 @@ set -o pipefail
 bun run generate:assets
 
 # Copy the assets
-gitbook-icons ./public/~gitbook/static/icons custom-icons
 gitbook-math ./public/~gitbook/static/math
 cp -r ../embed/standalone/ ./public/~gitbook/static/embed
 

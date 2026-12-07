@@ -56,7 +56,13 @@ describe('isBlockedHost', () => {
     });
 
     it('blocks cloud metadata and multicast/reserved ranges', async () => {
-        for (const ip of ['169.254.169.254', '224.0.0.1', '240.0.0.1', '255.255.255.255']) {
+        for (const ip of [
+            '169.254.169.254',
+            '198.18.0.1',
+            '224.0.0.1',
+            '240.0.0.1',
+            '255.255.255.255',
+        ]) {
             expect(await isBlockedHost(ip)).toBe(true);
         }
     });
@@ -67,9 +73,47 @@ describe('isBlockedHost', () => {
         }
     });
 
+    it('blocks IPv6 hostnames as URL serializes them, including embedded private IPv4', async () => {
+        for (const literal of [
+            '[::ffff:127.0.0.1]',
+            '[::ffff:a9fe:a9fe]',
+            '[::ffff:c0a8:101]',
+            '[0:0:0:0:0:0:0:1]',
+            '[::7f00:1]',
+            '[64:ff9b::7f00:1]',
+            '[64:ff9b:1::7f00:1]',
+            '[2002:7f00:1::]',
+            '[fe90::1]',
+            '[fec0::1]',
+            '[fd00::1]',
+            '[ff02::1]',
+        ]) {
+            const hostname = new URL(`http://${literal}/`).hostname;
+            expect({ hostname, blocked: await isBlockedHost(hostname) }).toEqual({
+                hostname,
+                blocked: true,
+            });
+        }
+    });
+
+    it('blocks when DNS resolves to a private IPv6 address', async () => {
+        mockDnsLookup.mockResolvedValueOnce([
+            { address: '93.184.215.14', family: 4 },
+            { address: '64:ff9b::a9fe:a9fe', family: 6 },
+        ]);
+        expect(await isBlockedHost('evil.example.com')).toBe(true);
+    });
+
     it('allows public IPs', async () => {
-        expect(await isBlockedHost('93.184.215.14')).toBe(false);
-        expect(await isBlockedHost('::ffff:93.184.215.14')).toBe(false);
+        for (const ip of [
+            '93.184.215.14',
+            '::ffff:93.184.215.14',
+            '[::ffff:5db8:d70e]',
+            '[2606:4700:4700::1111]',
+            '[2001:4860:4860:0:0:0:0:8888]',
+        ]) {
+            expect({ ip, blocked: await isBlockedHost(ip) }).toEqual({ ip, blocked: false });
+        }
     });
 
     it('blocks when DNS resolves to a private IP', async () => {
@@ -144,6 +188,18 @@ describe('handleOpenAPIProxyRequest', () => {
         await expectJsonError(res, 403, 'Forbidden: access to private addresses is not allowed');
     });
 
+    it('returns 403 for hex IPv4-mapped loopback targets', async () => {
+        for (const target of ['http://[::ffff:127.0.0.1]/secret', 'http://[::ffff:7f00:1]/']) {
+            const res = await handleOpenAPIProxyRequest(createRequest(signedProxyUrl(target)));
+            await expectJsonError(
+                res,
+                403,
+                'Forbidden: access to private addresses is not allowed'
+            );
+        }
+        expect(globalThis.fetch).not.toHaveBeenCalled();
+    });
+
     it('returns 403 when hostname resolves to a private IP', async () => {
         mockDnsLookup.mockResolvedValueOnce([{ address: '10.0.0.1', family: 4 }]);
         const res = await handleOpenAPIProxyRequest(
@@ -181,12 +237,16 @@ describe('handleOpenAPIProxyRequest', () => {
                     cookie: 'gitbook_visitor=secret',
                     'x-scalar-cookie': 'session=abc123',
                     'x-scalar-user-agent': 'ScalarClient/1.0',
+                    'x-gitbook-url': 'https://docs.example.com/~scalar/proxy',
+                    'x-gitbook-url-signature': 'a'.repeat(64),
                 },
             })
         );
 
         const headers = getForwardedHeaders();
         // Stripped
+        expect(headers.get('x-gitbook-url')).toBeNull();
+        expect(headers.get('x-gitbook-url-signature')).toBeNull();
         expect(headers.get('origin')).toBeNull();
         expect(headers.get('referer')).toBeNull();
         expect(headers.get('x-forwarded-for')).toBeNull();
@@ -293,6 +353,23 @@ describe('handleOpenAPIProxyRequest', () => {
             );
             await expectJsonError(res, 502, 'Failed to fetch from target URL');
         }
+    });
+
+    it('blocks redirects to an allowed IPv4-mapped loopback host', async () => {
+        globalThis.fetch = mock(() =>
+            Promise.resolve(
+                new Response(null, {
+                    status: 302,
+                    headers: { location: 'http://[::ffff:127.0.0.1]/secret' },
+                })
+            )
+        );
+
+        const res = await handleOpenAPIProxyRequest(
+            createRequest(signedProxyUrl('https://api.example.com', ['[::ffff:7f00:1]']))
+        );
+        await expectJsonError(res, 502, 'Failed to fetch from target URL');
+        expect(globalThis.fetch).toHaveBeenCalledTimes(1);
     });
 
     it('allows redirects to a second allowed host', async () => {

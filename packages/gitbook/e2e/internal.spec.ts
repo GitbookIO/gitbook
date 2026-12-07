@@ -1659,6 +1659,37 @@ const testCases: TestsCase[] = [
                 },
             },
             {
+                name: 'Search filtered by a section group',
+                url: '',
+                screenshot: false,
+                run: async (page) => {
+                    await waitForHydration(page);
+                    const heldSearch = await holdSearchRequests(page);
+                    const searchInput = page.getByTestId('search-input');
+                    await searchInput.focus();
+                    await page.waitForURL(/[?&]q=/);
+                    await searchInput.pressSequentially('space');
+                    const allDocsSearch = await heldSearch('space');
+                    expect(allDocsSearch.request().postDataJSON().scope.mode).toBe('current');
+
+                    const searchPopup = page.getByTestId('search-popover');
+                    await searchPopup.getByRole('button', { name: 'All docs' }).click();
+                    await page.getByRole('menuitem', { name: 'Test Section Group 1' }).hover();
+                    await page
+                        .getByRole('menuitem', { name: 'All of Test Section Group 1' })
+                        .click();
+
+                    // Section A and Section B, the two sections of the group.
+                    const groupSearch = await heldSearch('space');
+                    const { scope } = groupSearch.request().postDataJSON();
+                    expect(scope.mode).toBe('specific');
+                    expect(scope.siteSpaceIds).toHaveLength(2);
+                    await expect(
+                        searchPopup.getByRole('button', { name: 'Test Section Group 1' })
+                    ).toBeVisible();
+                },
+            },
+            {
                 name: 'Root external link renders in the configured position',
                 url: '',
                 screenshot: false,
@@ -4068,4 +4099,50 @@ test('Docs Embed inherits the site questions unless the host supplies questions'
 
     await page.getByRole('button', { name: 'Use host questions' }).click();
     await expect(questions).toHaveText(hostQuestions);
+});
+
+test('Docs Embed keeps the selected language variant across tabs and host commands', async ({
+    page,
+}) => {
+    const variantURL = 'https://gitbook-open-e2e-sites.gitbook.io/yjs/nl/';
+    const hostURL = getContentTestURL(new URL('~gitbook/embed/demo/', variantURL).href);
+    const loaderURL = getContentTestURL(new URL('~gitbook/embed/script.js', variantURL).href);
+
+    await page.route(hostURL, (route) =>
+        route.fulfill({
+            contentType: 'text/html',
+            body: `<!doctype html>
+                <script src="${loaderURL}"></script>
+                <script>
+                    GitBook('configure', {
+                        tabs: ['assistant', 'search', 'docs'],
+                        assistantName: 'Docs Assistant',
+                    });
+                    GitBook('open');
+                </script>`,
+        })
+    );
+
+    await page.goto(hostURL, { waitUntil: 'domcontentloaded' });
+    const frame = page.frameLocator('#gitbook-widget-iframe');
+    await expect(frame.getByTestId('ai-chat')).toBeVisible({ timeout: 30_000 });
+    await expect(frame.getByText('Docs Assistant', { exact: true })).toBeVisible({
+        timeout: 30_000,
+    });
+    await expect(frame.locator('html')).toHaveAttribute('lang', 'nl');
+    const embedFrame = page.frames().find((candidate) => candidate !== page.mainFrame());
+    expect(embedFrame?.url()).toContain('/yjs/nl/~gitbook/embed/assistant');
+
+    await frame.getByTestId('embed-tab-docs').click();
+    await expect(frame.getByTestId('embed-docs-page')).toBeVisible({ timeout: 30_000 });
+    await expect(frame.locator('html')).toHaveAttribute('lang', 'nl');
+    expect(embedFrame?.url()).toContain('/yjs/nl/~gitbook/embed/page');
+
+    await page.evaluate(() => {
+        const GitBook = window.GitBook as unknown as GitBookStandalone;
+        GitBook('navigateToAssistant');
+    });
+    await expect(frame.getByTestId('ai-chat')).toBeVisible({ timeout: 30_000 });
+    await expect(frame.locator('html')).toHaveAttribute('lang', 'nl');
+    expect(embedFrame?.url()).toContain('/yjs/nl/~gitbook/embed/assistant');
 });

@@ -19,6 +19,11 @@ const { submitSiteOAuthConsent } = await import('@/components/SiteOAuthConsent/a
 
 const RESOLVED_SITE_ID = 'site_resolved';
 const OTHER_SITE_ID = 'site_other';
+const DECISION_INPUT = {
+    consentSessionId: 'consent-session',
+    decision: 'approve' as const,
+    trusted: false,
+};
 
 let fetchSpy: ReturnType<typeof spyOn<typeof globalThis, 'fetch'>>;
 let headersSpy: ReturnType<typeof spyOn<typeof nextHeaders, 'headers'>>;
@@ -106,6 +111,60 @@ describe('Site OAuth consent decision', () => {
         expect(consentRequestURLs()).toEqual([
             `${realGlobals.GITBOOK_OAUTH_SERVER_URL}/${RESOLVED_SITE_ID}/consent/decision`,
         ]);
+    });
+
+    it.each([
+        'javascript:alert(1)',
+        'java\tscript:alert(1)',
+        'data:text/html,<script>alert(1)</script>',
+        'about:blank',
+        'http://example.com/callback?code=1',
+        '//evil.example.com/callback',
+    ])('refuses to return the redirect URL %p', async (redirectURL) => {
+        fetchSpy.mockImplementation(async () => Response.json({ redirectURL }));
+
+        expect(await submitSiteOAuthConsent(DECISION_INPUT)).toEqual({
+            error: 'auth_error_failed',
+        });
+    });
+
+    it('refuses a blocked redirect URL on deny', async () => {
+        fetchSpy.mockImplementation(async () =>
+            Response.json({ redirectURL: 'javascript:alert(1)' })
+        );
+
+        expect(await submitSiteOAuthConsent({ ...DECISION_INPUT, decision: 'deny' })).toEqual({
+            error: 'auth_error_failed',
+        });
+    });
+
+    it.each([
+        'http://localhost:3000/callback?code=1',
+        'http://127.0.0.1:8080/callback?code=1',
+        'http://[::1]:8080/callback?code=1',
+        'cursor://anysphere.cursor-mcp/oauth/callback?code=1',
+        'com.example.app:/oauth/callback?code=1',
+    ])('returns the client redirect URL %p', async (redirectURL) => {
+        fetchSpy.mockImplementation(async () => Response.json({ redirectURL }));
+
+        expect(await submitSiteOAuthConsent(DECISION_INPUT)).toEqual({ redirectURL });
+    });
+
+    it('preserves the error and state parameters on deny', async () => {
+        const denyURL = 'https://client.example.com/callback?error=access_denied&state=opaque';
+        fetchSpy.mockImplementation(async () => Response.json({ redirectURL: denyURL }));
+
+        expect(await submitSiteOAuthConsent({ ...DECISION_INPUT, decision: 'deny' })).toEqual({
+            redirectURL: denyURL,
+        });
+    });
+
+    it('returns the serialized URL for scheme-without-slashes web redirects', async () => {
+        fetchSpy.mockImplementation(async () => Response.json({ redirectURL: 'https:callback' }));
+
+        expect(await submitSiteOAuthConsent(DECISION_INPUT)).toEqual({
+            redirectURL: 'https://callback/',
+        });
     });
 
     it('submits nothing without the site resolved by the middleware', async () => {

@@ -31,6 +31,7 @@ export const hu: TranslationLanguage = {
     search_scope_section_current_description: 'Csak az aktuális szakasz',
     search_scope_section_all: 'Összes dokumentum',
     search_scope_section_all_description: 'A dokumentáció összes szakasza',
+    search_scope_section_group_all: 'Minden: ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Csak az aktuális változat',
     search_scope_variant_all: 'Minden tartalom',
