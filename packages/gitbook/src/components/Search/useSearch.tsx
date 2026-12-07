@@ -24,7 +24,7 @@ export interface SearchState {
     query: string | null;
     ask: string | null;
     scope: SearchScope;
-    /** A section selected independently from the page currently being viewed. */
+    /** A section or section group selected independently from the page currently being viewed. */
     section?: string | null;
 
     // Local UI state

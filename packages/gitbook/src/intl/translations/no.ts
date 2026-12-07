@@ -31,6 +31,7 @@ export const no: TranslationLanguage = {
     search_scope_section_current_description: 'Kun den nåværende seksjonen',
     search_scope_section_all: 'Hele dokumentasjonen',
     search_scope_section_all_description: 'Alle seksjoner i dokumentasjonen',
+    search_scope_section_group_all: 'Alt i ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Kun den nåværende varianten',
     search_scope_variant_all: 'Alt innhold',

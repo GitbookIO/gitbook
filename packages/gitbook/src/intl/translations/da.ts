@@ -31,6 +31,7 @@ export const da: TranslationLanguage = {
     search_scope_section_current_description: 'Kun det aktuelle afsnit',
     search_scope_section_all: 'Alle dokumenter',
     search_scope_section_all_description: 'Alle afsnit i dokumentationen',
+    search_scope_section_group_all: 'Alt i ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Kun den aktuelle variant',
     search_scope_variant_all: 'Alt indhold',

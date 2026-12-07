@@ -31,6 +31,7 @@ export const th: TranslationLanguage = {
     search_scope_section_current_description: 'เฉพาะส่วนปัจจุบัน',
     search_scope_section_all: 'เอกสารทั้งหมด',
     search_scope_section_all_description: 'ทุกส่วนของเอกสาร',
+    search_scope_section_group_all: 'ทั้งหมดใน ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'เฉพาะตัวแปรปัจจุบัน',
     search_scope_variant_all: 'เนื้อหาทั้งหมด',

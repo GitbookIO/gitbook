@@ -31,6 +31,7 @@ export const ro: TranslationLanguage = {
     search_scope_section_current_description: 'Doar secțiunea curentă',
     search_scope_section_all: 'Toată documentația',
     search_scope_section_all_description: 'Toate secțiunile documentației',
+    search_scope_section_group_all: 'Tot din ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Doar varianta curentă',
     search_scope_variant_all: 'Tot conținutul',

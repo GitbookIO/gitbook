@@ -31,6 +31,7 @@ export const hr: TranslationLanguage = {
     search_scope_section_current_description: 'Samo trenutačni odjeljak',
     search_scope_section_all: 'Sva dokumentacija',
     search_scope_section_all_description: 'Svi odjeljci dokumentacije',
+    search_scope_section_group_all: 'Sve u ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Samo trenutačna varijanta',
     search_scope_variant_all: 'Sav sadržaj',

@@ -31,6 +31,7 @@ export const zh_tw: TranslationLanguage = {
     search_scope_section_current_description: '僅目前章節',
     search_scope_section_all: '所有文件',
     search_scope_section_all_description: '文件中的所有章節',
+    search_scope_section_group_all: '${1} 全部',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: '僅目前版本',
     search_scope_variant_all: '所有內容',

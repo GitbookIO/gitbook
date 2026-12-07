@@ -31,6 +31,7 @@ export const es: TranslationLanguage = {
     search_scope_section_current_description: 'Solo la sección actual',
     search_scope_section_all: 'Toda la documentación',
     search_scope_section_all_description: 'Todas las secciones de la documentación',
+    search_scope_section_group_all: 'Todo en ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Solo la variante actual',
     search_scope_variant_all: 'Todo el contenido',

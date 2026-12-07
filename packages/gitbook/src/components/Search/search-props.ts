@@ -104,24 +104,39 @@ function encodeSearchSections(
     return sections;
 }
 
-export function findSearchSection(
+/** Find a section or a section group, at any depth. */
+export function findSearchSectionItem(
     items: SearchSectionItem[],
-    sectionId: string
-): SearchSection | undefined {
+    id: string
+): SearchSectionItem | undefined {
     for (const item of items) {
-        if (item.object === 'site-section') {
-            if (item.id === sectionId) {
-                return item;
-            }
-        } else {
-            const section = findSearchSection(item.children, sectionId);
-            if (section) {
-                return section;
+        if (item.id === id) {
+            return item;
+        }
+        if (item.object === 'site-section-group') {
+            const child = findSearchSectionItem(item.children, id);
+            if (child) {
+                return child;
             }
         }
     }
 
     return undefined;
+}
+
+export function findSearchSection(
+    items: SearchSectionItem[],
+    sectionId: string
+): SearchSection | undefined {
+    const item = findSearchSectionItem(items, sectionId);
+    return item?.object === 'site-section' ? item : undefined;
+}
+
+/** Site spaces searched when an item is selected: the section's, or those of every section in the group. */
+export function getSearchSectionItemSiteSpaceIds(item: SearchSectionItem): string[] {
+    return item.object === 'site-section'
+        ? item.siteSpaceIds
+        : item.children.flatMap(getSearchSectionItemSiteSpaceIds);
 }
 
 /**

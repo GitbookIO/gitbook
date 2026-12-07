@@ -31,6 +31,7 @@ export const id: TranslationLanguage = {
     search_scope_section_current_description: 'Hanya bagian saat ini',
     search_scope_section_all: 'Semua dokumen',
     search_scope_section_all_description: 'Semua bagian dokumentasi',
+    search_scope_section_group_all: 'Semua di ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Hanya varian saat ini',
     search_scope_variant_all: 'Semua konten',

@@ -15,7 +15,11 @@ import {
 } from './last-query';
 import { getLastSearchScope, isCustomSearchScope, setLastSearchScope } from './last-scope';
 import { addRecentSearchQuery } from './recent-queries';
-import { findSearchSection, type SearchBaseProps } from './search-props';
+import {
+    findSearchSectionItem,
+    getSearchSectionItemSiteSpaceIds,
+    type SearchBaseProps,
+} from './search-props';
 import type { SearchResultsRef } from './SearchResults';
 import { type SearchState, useSearchState, useSetSearchState } from './useSearch';
 import { useSearchResults } from './useSearchResults';
@@ -397,7 +401,10 @@ export function useSearchController(
         siteSpaces,
         language: siteSpace.space.language,
     });
-    const selectedSection = state?.section ? findSearchSection(sections, state.section) : undefined;
+    const selectedSectionSiteSpaceIds = React.useMemo(() => {
+        const item = state?.section ? findSearchSectionItem(sections, state.section) : undefined;
+        return item ? getSearchSectionItemSiteSpaceIds(item) : undefined;
+    }, [sections, state?.section]);
 
     const { consumeImmediate, flushRef, inputHandlers } = useSearchInputIntent();
     const { results, resultsQuery, fetching, error, requestKey, flush, abort } = useSearchResults({
@@ -407,7 +414,7 @@ export function useSearchController(
         query: normalizedQuery,
         siteSpaceId: siteSpace.id,
         siteSpaceIds,
-        selectedSectionSiteSpaceIds: selectedSection?.siteSpaceIds,
+        selectedSectionSiteSpaceIds,
         scope: state?.scope ?? 'default',
         suggestions: config.suggestions,
         searchURL,

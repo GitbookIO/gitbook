@@ -31,6 +31,7 @@ export const lt: TranslationLanguage = {
     search_scope_section_current_description: 'Tik dabartinis skyrius',
     search_scope_section_all: 'Visa dokumentacija',
     search_scope_section_all_description: 'Visi dokumentacijos skyriai',
+    search_scope_section_group_all: 'Viskas: ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Tik dabartinis variantas',
     search_scope_variant_all: 'Visas turinys',

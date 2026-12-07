@@ -31,6 +31,7 @@ export const ja: TranslationLanguage = {
     search_scope_section_current_description: '現在のセクションのみ',
     search_scope_section_all: 'ドキュメント全体',
     search_scope_section_all_description: 'ドキュメントのすべてのセクション',
+    search_scope_section_group_all: '${1} のすべて',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: '現在のバリエーションのみ',
     search_scope_variant_all: 'すべてのコンテンツ',

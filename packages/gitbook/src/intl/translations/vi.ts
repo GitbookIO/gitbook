@@ -31,6 +31,7 @@ export const vi: TranslationLanguage = {
     search_scope_section_current_description: 'Chỉ phần hiện tại',
     search_scope_section_all: 'Tất cả tài liệu',
     search_scope_section_all_description: 'Tất cả các phần của tài liệu',
+    search_scope_section_group_all: 'Tất cả trong ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Chỉ biến thể hiện tại',
     search_scope_variant_all: 'Tất cả nội dung',

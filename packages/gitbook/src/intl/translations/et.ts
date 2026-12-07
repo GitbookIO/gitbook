@@ -31,6 +31,7 @@ export const et: TranslationLanguage = {
     search_scope_section_current_description: 'Ainult praegune jaotis',
     search_scope_section_all: 'Kõik dokumendid',
     search_scope_section_all_description: 'Kõik dokumentatsiooni jaotised',
+    search_scope_section_group_all: 'Kõik: ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Ainult praegune variant',
     search_scope_variant_all: 'Kogu sisu',
