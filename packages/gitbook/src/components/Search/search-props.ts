@@ -8,6 +8,7 @@ import { getLocalizedTitle } from '@/lib/sites';
 
 export type SearchSection = Pick<SiteSection, 'id' | 'icon' | 'object'> & {
     title: string;
+    /** Variants searched when the section is selected, see {@link getSectionSearchSiteSpaces}. */
     siteSpaceIds: string[];
 };
 
@@ -61,30 +62,15 @@ function encodeSearchSections(
     for (const item of items) {
         switch (item.object) {
             case 'site-section':
-                const languageCompatibleSiteSpaces = item.siteSpaces.filter(
-                    (candidate) =>
-                        !context.siteSpace.space.language ||
-                        !candidate.space.language ||
-                        candidate.space.language === context.siteSpace.space.language
-                );
-                const defaultLanguage = item.siteSpaces.find((candidate) => candidate.default)
-                    ?.space.language;
-                const fallbackSiteSpaces = defaultLanguage
-                    ? item.siteSpaces.filter(
-                          (candidate) =>
-                              !candidate.space.language ||
-                              candidate.space.language === defaultLanguage
-                      )
-                    : item.siteSpaces;
                 sections.push({
                     id: item.id,
                     icon: item.icon,
                     object: item.object,
                     title: getLocalizedTitle(item, context.locale),
-                    siteSpaceIds: (languageCompatibleSiteSpaces.length > 0
-                        ? languageCompatibleSiteSpaces
-                        : fallbackSiteSpaces
-                    ).map((candidate) => candidate.id),
+                    siteSpaceIds: getSectionSearchSiteSpaces(
+                        item.siteSpaces,
+                        context.siteSpace
+                    ).map((siteSpace) => siteSpace.id),
                 });
                 break;
             case 'site-section-group':
@@ -102,6 +88,30 @@ function encodeSearchSections(
     }
 
     return sections;
+}
+
+/**
+ * Variants of a section to search, in the current language when the section has it: the one with
+ * the current variant's path, or else all of them. Versions must not mix, but variants can also
+ * hold distinct content (e.g. release notes).
+ */
+export function getSectionSearchSiteSpaces(
+    siteSpaces: SiteSpace[],
+    currentSiteSpace: SiteSpace
+): SiteSpace[] {
+    const inLanguage = (language: string | undefined) =>
+        siteSpaces.filter(
+            (candidate) =>
+                !language || !candidate.space.language || candidate.space.language === language
+        );
+    const languageCompatible = inLanguage(currentSiteSpace.space.language);
+    const candidates =
+        languageCompatible.length > 0
+            ? languageCompatible
+            : inLanguage(siteSpaces.find((candidate) => candidate.default)?.space.language);
+    const matching = candidates.find((candidate) => candidate.path === currentSiteSpace.path);
+
+    return matching ? [matching] : candidates;
 }
 
 /** Find a section or a section group, at any depth. */
