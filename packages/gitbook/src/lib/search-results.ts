@@ -189,7 +189,7 @@ export function buildSearchPageResult(input: {
                 score: section.score,
             })) ?? [];
 
-    // The API returns at most one section per page, ordered for use as the section destination preview.
+    // The API lists a page's best section first: the search bar previews only that one.
     const bestSection = pageSections[0];
     if (bestSection) {
         page.bestSection = {

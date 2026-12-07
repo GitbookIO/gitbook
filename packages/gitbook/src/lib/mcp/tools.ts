@@ -80,7 +80,7 @@ export function createSiteMcpTools(
     const tools: SiteMcpTool[] = [
         defineTool({
             name: 'searchDocumentation',
-            description: `Search across the documentation to find relevant information, code examples, API references, and guides. Use this tool when you need to answer questions about ${site.title}, find specific documentation, understand how features work, or locate implementation details. It is a keyword search: query with the words the documentation would use, such as a feature, setting, option, function or error message, rather than a full question. Each result links to its best-matching section; pass that link to \`getPage\` to read the section.${aiEnabled ? ' To get a direct answer to a question in natural language, use `askQuestion`.' : ''}`,
+            description: `Search across the documentation to find relevant information, code examples, API references, and guides. Use this tool when you need to answer questions about ${site.title}, find specific documentation, understand how features work, or locate implementation details. It is a keyword search: query with the words the documentation would use, such as a feature, setting, option, function or error message, rather than a full question. Each result links to its best-matching sections; pass a link to \`getPage\` to read that section.${aiEnabled ? ' To get a direct answer to a question in natural language, use `askQuestion`.' : ''}`,
             inputSchema: {
                 query: z.string(),
                 ...languageArgument(siteLanguages, endpointLanguage),
@@ -154,31 +154,27 @@ export function createSiteMcpTools(
                         return {
                             type: 'pages',
                             results: result.pages.map((pageResult) => {
-                                // The search API returns sections ordered highest-score-first, so
-                                // the first section with a body is the best-scoring preview.
-                                const section = (pageResult.sections ?? []).find(
+                                const toURL = (path: string) =>
+                                    linker.toAbsoluteURL(
+                                        linker.toLinkForContent(joinPathWithBaseURL(spaceURL, path))
+                                    );
+                                const sections = (pageResult.sections ?? []).filter(
                                     (entry) => entry.body
-                                );
-                                // A page-level match comes with an arbitrary section: link the page.
-                                let matchedSection: typeof section;
-                                if (section?.resultType !== 'page') {
-                                    matchedSection = section;
-                                }
-                                const url = linker.toAbsoluteURL(
-                                    linker.toLinkForContent(
-                                        joinPathWithBaseURL(
-                                            spaceURL,
-                                            matchedSection?.path ?? pageResult.path
-                                        )
-                                    )
                                 );
 
                                 const lines = [`Title: ${pageResult.title}`];
-                                if (matchedSection?.title) {
-                                    lines.push(`Section: ${matchedSection.title}`);
+                                if (sections.length === 0) {
+                                    lines.push(`Link: ${toURL(pageResult.path)}`);
                                 }
-                                lines.push(`Link: ${url}`);
-                                if (section) {
+                                for (const section of sections) {
+                                    // A page-level match comes with an arbitrary section: link the page.
+                                    const isPageMatch = section.resultType === 'page';
+                                    if (!isPageMatch && section.title) {
+                                        lines.push(`Section: ${section.title}`);
+                                    }
+                                    lines.push(
+                                        `Link: ${toURL(isPageMatch ? pageResult.path : section.path)}`
+                                    );
                                     lines.push(`Content: ${section.body}`);
                                 }
 
