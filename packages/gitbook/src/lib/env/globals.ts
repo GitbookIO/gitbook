@@ -100,10 +100,9 @@ export const GITBOOK_INTEGRATIONS_HOST =
     process.env.GITBOOK_INTEGRATIONS_HOST || 'integrations.gitbook.com';
 
 /**
- * Hostname serving integration-rendered content (e.g. WebFrames), isolated from the
- * cookie-bearing integrations origin to remediate stored-XSS on the main origin.
- * Defaults to `GITBOOK_INTEGRATIONS_HOST` until a distinct content origin is configured,
- * which keeps behavior unchanged.
+ * Base hostname serving per-integration rendered content origins (`<label>.<host>`),
+ * isolated from the cookie-bearing integrations origin and from sibling integrations.
+ * Defaults to `GITBOOK_INTEGRATIONS_HOST` until a distinct content domain is configured.
  */
 export const GITBOOK_INTEGRATIONS_CONTENT_HOST =
     process.env.GITBOOK_INTEGRATIONS_CONTENT_HOST || GITBOOK_INTEGRATIONS_HOST;

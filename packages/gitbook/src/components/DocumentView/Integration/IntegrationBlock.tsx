@@ -13,6 +13,7 @@ import {
 } from './ContentKitWithClientContext';
 import { fetchSafeIntegrationUI } from './render';
 import { renderIntegrationUi } from './server-actions';
+import { getExpectedScopedWebframeHost, getIntegrationFirstPartyDomains } from './webframe-origin';
 import { GITBOOK_INTEGRATIONS_CONTENT_HOST, GITBOOK_INTEGRATIONS_HOST } from '@/lib/env';
 import type { GitBookLinker } from '@/lib/links';
 import { tcls } from '@/lib/tailwind';
@@ -110,19 +111,23 @@ export async function IntegrationBlock(props: BlockProps<DocumentBlockIntegratio
             integrationName: block.data.integration,
         },
         security: {
-            // Trust both the integrations host and the (cookieless) content host that
-            // serves rendered WebFrames. `ElementWebframe` gates inbound and outbound
-            // postMessage on this list, so a WebFrame served from the content host would
-            // break (no resize/ready/actions) if the content host weren't trusted.
-            // The hosts are identical until a distinct content origin is configured.
-            firstPartyDomains: [
-                ...new Set([GITBOOK_INTEGRATIONS_HOST, GITBOOK_INTEGRATIONS_CONTENT_HOST]),
-            ],
+            firstPartyDomains: getIntegrationFirstPartyDomains({
+                integrationName: block.data.integration,
+                contentHost: GITBOOK_INTEGRATIONS_CONTENT_HOST,
+                integrationsHost: GITBOOK_INTEGRATIONS_HOST,
+            }),
         },
         initialInput,
         initialOutput,
         render: renderIntegrationUi,
     };
+
+    const expectedContentHost = getExpectedScopedWebframeHost({
+        integrationName: block.data.integration,
+        contentHost: GITBOOK_INTEGRATIONS_CONTENT_HOST,
+        integrationsHost: GITBOOK_INTEGRATIONS_HOST,
+        allowSharedHost: process.env.NODE_ENV !== 'production',
+    });
 
     return (
         <div
@@ -134,7 +139,7 @@ export async function IntegrationBlock(props: BlockProps<DocumentBlockIntegratio
             <ContentKitWithClientContext
                 {...contentKitProps}
                 integrationName={block.data.integration}
-                integrationsContentHost={GITBOOK_INTEGRATIONS_CONTENT_HOST}
+                expectedContentHost={expectedContentHost}
                 canAccessVisitorClaims={canAccessVisitorClaims}
                 canAccessUrlQuery={canAccessUrlQuery}
                 page={page}

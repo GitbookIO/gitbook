@@ -8,7 +8,7 @@ import { ContentKit, type ContentKitClientContextData } from '@gitbook/react-con
 import type { WebframePageContext } from './adaptive';
 import {
     buildWebframeNavigateQuery,
-    isAllowedWebframeQuerySource,
+    isAllowedScopedWebframeSource,
     mergeWebframeQueryUpdate,
     readWebframePageQuery,
 } from './webframe-query';
@@ -31,10 +31,10 @@ export type WebframeLinkerData = Pick<
  */
 export function ContentKitWithClientContext<RenderContext>(
     props: ContentKitProps<RenderContext> & {
-        /** Integration name owning this block, used to verify webframe query source paths. */
+        /** Integration name owning this block, used to verify webframe origins and paths. */
         integrationName: string;
-        /** Host serving integration webframe content. */
-        integrationsContentHost: string;
+        /** Expected per-integration host for scoped capabilities, or `null` if unavailable. */
+        expectedContentHost: string | null;
         /** Whether visitor claims may be exposed to the webframe (integration scope gated). */
         canAccessVisitorClaims: boolean;
         /** Whether parent page query parameters may be read and updated (integration scope gated). */
@@ -47,7 +47,7 @@ export function ContentKitWithClientContext<RenderContext>(
 ) {
     const {
         integrationName,
-        integrationsContentHost,
+        expectedContentHost,
         canAccessVisitorClaims,
         canAccessUrlQuery,
         page,
@@ -77,24 +77,37 @@ export function ContentKitWithClientContext<RenderContext>(
         };
     }, [canAccessUrlQuery]);
 
-    const getVisitorContext = React.useCallback(async () => {
-        const visitorClaims = await loadAdaptiveVisitorClaims();
-        return { visitor: visitorClaims?.visitor ?? null };
-    }, [loadAdaptiveVisitorClaims]);
-
-    const isEligibleQuerySource = React.useCallback(
+    const isEligibleScopedSource = React.useCallback(
         (sourceUrl: string | undefined) => {
-            if (!canAccessUrlQuery || !sourceUrl) {
+            if (!sourceUrl) {
                 return false;
             }
 
-            return isAllowedWebframeQuerySource(sourceUrl, {
-                contentHost: integrationsContentHost,
+            return isAllowedScopedWebframeSource(sourceUrl, {
+                expectedContentHost,
                 integrationName,
                 allowInsecureHttp: process.env.NODE_ENV !== 'production',
             });
         },
-        [canAccessUrlQuery, integrationName, integrationsContentHost]
+        [expectedContentHost, integrationName]
+    );
+
+    const getVisitorContext = React.useCallback(
+        async (sourceUrl: string | undefined) => {
+            if (!canAccessVisitorClaims || !isEligibleScopedSource(sourceUrl)) {
+                return null;
+            }
+            const visitorClaims = await loadAdaptiveVisitorClaims();
+            return { visitor: visitorClaims?.visitor ?? null };
+        },
+        [canAccessVisitorClaims, isEligibleScopedSource, loadAdaptiveVisitorClaims]
+    );
+
+    const isEligibleQuerySource = React.useCallback(
+        (sourceUrl: string | undefined) => {
+            return canAccessUrlQuery && isEligibleScopedSource(sourceUrl);
+        },
+        [canAccessUrlQuery, isEligibleScopedSource]
     );
 
     // Rebuild the (tested) linker on the client so navigation resolves paths exactly like the rest
