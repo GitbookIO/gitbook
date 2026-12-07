@@ -1,5 +1,5 @@
 'use client';
-import type { Assistant } from '../AI';
+import { type Assistant, useAIConfig } from '../AI';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useTrackEvent } from '../Insights';
 import { Button } from '../primitives';
@@ -21,6 +21,7 @@ export function AIChatButton(props: {
     const language = useLanguage();
     const trackEvent = useTrackEvent();
     const isMobile = useIsMobile(MOBILE_BREAKPOINT, '[data-gb-header-content]');
+    const { prominentButton } = useAIConfig();
 
     return (
         <Button
@@ -28,7 +29,7 @@ export function AIChatButton(props: {
             data-testid="ai-chat-button"
             iconOnly={!showLabel || isMobile}
             size="medium"
-            variant="header"
+            variant={prominentButton ? 'header-primary' : 'header'}
             label={
                 <div className="flex items-center gap-2">
                     {t(language, 'ai_chat_ask', assistant.label)}
