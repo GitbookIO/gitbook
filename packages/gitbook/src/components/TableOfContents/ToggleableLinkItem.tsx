@@ -198,7 +198,8 @@ const hide = {
 function Descendants(props: { isVisible: boolean; children: React.ReactNode }) {
     const { isVisible, children } = props;
     return (
-        <AnimatePresence>
+        // Render the initially open tree expanded on the server, so it doesn't grow in after hydration.
+        <AnimatePresence initial={false}>
             {isVisible ? (
                 <motion.div
                     initial={hide}
