@@ -28,6 +28,8 @@ export interface SearchBaseProps {
     sections: SearchSectionItem[];
     withVariants: boolean;
     withSiteVariants: boolean;
+    /** The reader is on a version other than the section's default, see {@link isOnNonDefaultVersion}. */
+    onNonDefaultVersion: boolean;
     searchURL: string;
 }
 
@@ -50,7 +52,26 @@ export function getSearchBaseProps(context: GitBookSiteContext): SearchBaseProps
                 (section) => section.object === 'site-section' && section.siteSpaces.length > 1
             ) ?? false,
         withVariants: visibleSiteSpaces.length > 1,
+        onNonDefaultVersion: isOnNonDefaultVersion(siteSpace, visibleSiteSpaces),
     };
+}
+
+/**
+ * Whether the reader is on a variant other than the section's default that shares its language
+ * with another one, such as an older version reached from a search engine.
+ */
+export function isOnNonDefaultVersion(
+    siteSpace: SiteSpace,
+    siteSpaces: readonly SiteSpace[]
+): boolean {
+    return (
+        !siteSpace.default &&
+        siteSpaces.some(
+            (candidate) =>
+                candidate.id !== siteSpace.id &&
+                candidate.space.language === siteSpace.space.language
+        )
+    );
 }
 
 function encodeSearchSections(

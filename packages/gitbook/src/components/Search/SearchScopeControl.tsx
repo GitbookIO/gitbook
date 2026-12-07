@@ -21,6 +21,7 @@ interface SearchScopeControlProps {
     withVariants: boolean;
     withSiteVariants: boolean;
     withSections: boolean;
+    onNonDefaultVersion: boolean;
 }
 
 /**
@@ -28,7 +29,7 @@ interface SearchScopeControlProps {
  * Only visible when the space is in a collection.
  */
 export function SearchScopeControl(props: SearchScopeControlProps) {
-    const { section, sections, withVariants, withSections } = props;
+    const { section, sections, withVariants, withSections, onNonDefaultVersion } = props;
 
     const state = useSearchState();
 
@@ -54,9 +55,10 @@ export function SearchScopeControl(props: SearchScopeControlProps) {
                 <SearchScopeSectionControl isExtended={sectionScopeIsExtended} {...props} />
             ) : null}
 
+            {/* Readers on an older version see it even across sections, and can widen the search. */}
             {withVariants &&
             !hasIndependentlySelectedSection &&
-            (!withSections || !sectionScopeIsExtended) ? (
+            (!withSections || !sectionScopeIsExtended || onNonDefaultVersion) ? (
                 <SearchScopeVariantControl isExtended={variantScopeIsExtended} {...props} />
             ) : null}
         </div>
@@ -202,6 +204,9 @@ function SearchScopeVariantControl(props: SearchScopeControlProps & { isExtended
 
     const language = useLanguage();
     const setSearchScope = useSetSearchScope();
+    const state = useSearchState();
+    // Picking the current version keeps searching every section when it already does.
+    const currentVariantScope = withSections && state?.scope !== 'default' ? 'current' : 'default';
 
     return (
         <DropdownMenu
@@ -221,7 +226,7 @@ function SearchScopeVariantControl(props: SearchScopeControlProps & { isExtended
             <DropdownMenuItem
                 className="gap-3"
                 active={!isExtended}
-                onClick={() => setSearchScope(withSections ? 'current' : 'default')}
+                onClick={() => setSearchScope(currentVariantScope)}
             >
                 <div className="flex flex-col">
                     <span className="text-tint-strong">
