@@ -33,6 +33,8 @@ export type ClientTOCPageDocument = {
     icon?: string;
     pathnames: string[];
     descendants?: ClientTOCPage[];
+    /** Whether the descendants are shown by default, even when the page is not active. */
+    expanded?: boolean;
     primaryTag?: RevisionTag;
     openAPIOperation?: { method: string; deprecated: boolean };
 };
@@ -91,6 +93,8 @@ export async function encodeClientTableOfContents(
                         icon: page.icon,
                         pathnames: getSiteSpacePagePaths(context.siteSpace, rootPages, page),
                         descendants,
+                        // @ts-expect-error -- `expanded` isn't in the pinned @gitbook/api yet; remove when bumping it.
+                        expanded: descendants && page.expanded ? true : undefined,
                         primaryTag,
                         openAPIOperation: getOpenAPIOperationPageProps(page),
                         type: 'document',

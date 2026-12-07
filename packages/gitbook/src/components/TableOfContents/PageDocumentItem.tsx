@@ -18,6 +18,7 @@ export function PageDocumentItem(props: { page: ClientTOCPageDocument }) {
             <ToggleableLinkItem
                 href={page.href ?? '#'}
                 pathnames={page.pathnames}
+                defaultExpanded={page.expanded}
                 insights={{
                     type: 'link_click',
                     link: {
