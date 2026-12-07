@@ -33,8 +33,8 @@ export function ContentKitWithClientContext<RenderContext>(
     props: ContentKitProps<RenderContext> & {
         /** Integration name owning this block, used to verify webframe origins and paths. */
         integrationName: string;
-        /** Expected per-integration host for scoped capabilities, or `null` if unavailable. */
-        expectedContentHost: string | null;
+        /** Content hosts allowed for scoped capabilities, or empty if unavailable. */
+        allowedScopedContentHosts: string[];
         /** Whether visitor claims may be exposed to the webframe (integration scope gated). */
         canAccessVisitorClaims: boolean;
         /** Whether parent page query parameters may be read and updated (integration scope gated). */
@@ -47,7 +47,7 @@ export function ContentKitWithClientContext<RenderContext>(
 ) {
     const {
         integrationName,
-        expectedContentHost,
+        allowedScopedContentHosts,
         canAccessVisitorClaims,
         canAccessUrlQuery,
         page,
@@ -84,12 +84,12 @@ export function ContentKitWithClientContext<RenderContext>(
             }
 
             return isAllowedScopedWebframeSource(sourceUrl, {
-                expectedContentHost,
+                allowedContentHosts: allowedScopedContentHosts,
                 integrationName,
                 allowInsecureHttp: process.env.NODE_ENV !== 'production',
             });
         },
-        [expectedContentHost, integrationName]
+        [allowedScopedContentHosts, integrationName]
     );
 
     const getVisitorContext = React.useCallback(

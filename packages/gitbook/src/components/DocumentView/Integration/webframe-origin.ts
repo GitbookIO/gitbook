@@ -109,6 +109,34 @@ export function getExpectedScopedWebframeHost(options: {
 }
 
 /**
+ * Return the hosts allowed for scoped capabilities (`site:visitor:claims` and `site:url:query`),
+ * accepting both the per-integration host (`<label>.<base>`) and the legacy shared content host
+ * (`content.<base>`) during the origin migration.
+ */
+export function getAllowedScopedWebframeHosts(options: {
+    integrationName: string;
+    contentHost: string;
+    integrationsHost: string;
+    allowSharedHost?: boolean;
+}): string[] {
+    const expectedHost = getExpectedScopedWebframeHost(options);
+    if (!expectedHost) {
+        return [];
+    }
+
+    const hosts = new Set<string>([expectedHost]);
+    const legacyHost = getLegacyIntegrationContentHost(
+        options.contentHost,
+        options.integrationsHost
+    );
+    if (legacyHost) {
+        hosts.add(legacyHost);
+    }
+
+    return Array.from(hosts);
+}
+
+/**
  * Return the legacy shared content host (`content.<base>`) used during cache transition,
  * or `null` when no isolated content domain is configured.
  */

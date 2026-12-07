@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { createHash } from 'node:crypto';
 
 import {
+    getAllowedScopedWebframeHosts,
     getExpectedScopedWebframeHost,
     getIntegrationContentHost,
     getIntegrationContentSubdomain,
@@ -90,6 +91,13 @@ describe('getIntegrationFirstPartyDomains and getExpectedScopedWebframeHost', ()
                     integrationsHost: 'integrations.gitbook.com',
                 })
             ).toBe('my-explorer.gitbookintegrations.com');
+            expect(
+                getAllowedScopedWebframeHosts({
+                    integrationName: 'my-explorer',
+                    contentHost,
+                    integrationsHost: 'integrations.gitbook.com',
+                })
+            ).toEqual(['my-explorer.gitbookintegrations.com', 'content.gitbookintegrations.com']);
         }
     });
 
@@ -119,13 +127,20 @@ describe('getIntegrationFirstPartyDomains and getExpectedScopedWebframeHost', ()
             })
         ).toBeNull();
         expect(
-            getExpectedScopedWebframeHost({
+            getAllowedScopedWebframeHosts({
+                integrationName: 'my-explorer',
+                contentHost: 'integrations.gitbook.com',
+                integrationsHost: 'integrations.gitbook.com',
+            })
+        ).toEqual([]);
+        expect(
+            getAllowedScopedWebframeHosts({
                 integrationName: 'my-explorer',
                 contentHost: 'localhost:8080',
                 integrationsHost: 'localhost:8080',
                 allowSharedHost: true,
             })
-        ).toBe('localhost:8080');
+        ).toEqual(['localhost:8080']);
     });
 });
 

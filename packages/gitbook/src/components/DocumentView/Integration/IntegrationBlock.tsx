@@ -13,7 +13,7 @@ import {
 } from './ContentKitWithClientContext';
 import { fetchSafeIntegrationUI } from './render';
 import { renderIntegrationUi } from './server-actions';
-import { getExpectedScopedWebframeHost, getIntegrationFirstPartyDomains } from './webframe-origin';
+import { getAllowedScopedWebframeHosts, getIntegrationFirstPartyDomains } from './webframe-origin';
 import { GITBOOK_INTEGRATIONS_CONTENT_HOST, GITBOOK_INTEGRATIONS_HOST } from '@/lib/env';
 import type { GitBookLinker } from '@/lib/links';
 import { tcls } from '@/lib/tailwind';
@@ -122,7 +122,7 @@ export async function IntegrationBlock(props: BlockProps<DocumentBlockIntegratio
         render: renderIntegrationUi,
     };
 
-    const expectedContentHost = getExpectedScopedWebframeHost({
+    const allowedScopedContentHosts = getAllowedScopedWebframeHosts({
         integrationName: block.data.integration,
         contentHost: GITBOOK_INTEGRATIONS_CONTENT_HOST,
         integrationsHost: GITBOOK_INTEGRATIONS_HOST,
@@ -139,7 +139,7 @@ export async function IntegrationBlock(props: BlockProps<DocumentBlockIntegratio
             <ContentKitWithClientContext
                 {...contentKitProps}
                 integrationName={block.data.integration}
-                expectedContentHost={expectedContentHost}
+                allowedScopedContentHosts={allowedScopedContentHosts}
                 canAccessVisitorClaims={canAccessVisitorClaims}
                 canAccessUrlQuery={canAccessUrlQuery}
                 page={page}

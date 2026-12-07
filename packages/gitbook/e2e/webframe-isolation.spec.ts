@@ -3,7 +3,7 @@ import { build } from 'esbuild';
 import path from 'node:path';
 
 import {
-    getExpectedScopedWebframeHost,
+    getAllowedScopedWebframeHosts,
     getIntegrationContentHost,
     getIntegrationFirstPartyDomains,
 } from '../src/components/DocumentView/Integration/webframe-origin';
@@ -118,7 +118,7 @@ function BlockContainer(props) {
                 initialOutput,
                 render,
                 integrationName: block.integrationName,
-                expectedContentHost: block.expectedContentHost,
+                allowedScopedContentHosts: block.allowedScopedContentHosts,
                 canAccessVisitorClaims: block.canAccessVisitorClaims,
                 canAccessUrlQuery: block.canAccessUrlQuery,
                 page,
@@ -284,7 +284,7 @@ function buildBlockProps(block: HarnessBlockConfig) {
             contentHost: CONTENT_HOST,
             integrationsHost: INTEGRATIONS_HOST,
         }),
-        expectedContentHost: getExpectedScopedWebframeHost({
+        allowedScopedContentHosts: getAllowedScopedWebframeHosts({
             integrationName: block.integrationName,
             contentHost: CONTENT_HOST,
             integrationsHost: INTEGRATIONS_HOST,
@@ -598,7 +598,76 @@ test.describe('integration webframe per-integration origin isolation', () => {
         expect(new URL(page.url()).search).toBe('?filter=alpha');
     });
 
-    test('denies scoped capabilities on the legacy shared content host while keeping resize working', async ({
+    test('denies scoped capabilities on the integrations host while keeping resize working', async ({
+        page,
+    }) => {
+        const integrationsHostUrl = `https://${INTEGRATIONS_HOST}/v1/integrations/scoped-app/integration/webframe`;
+
+        await page.route('https://docs.example.test/**', async (route) => {
+            const url = new URL(route.request().url());
+            if (url.pathname === '/harness.js') {
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/javascript',
+                    body: harnessBundle,
+                });
+                return;
+            }
+            await route.fulfill({
+                status: 200,
+                contentType: 'text/html',
+                body: renderHostPageHtml({
+                    visitor: { id: 'vis_123', plan: 'enterprise' },
+                    blocks: [
+                        {
+                            integrationName: 'scoped-app',
+                            sourceUrl: integrationsHostUrl,
+                            canAccessVisitorClaims: true,
+                            canAccessUrlQuery: true,
+                            page: { id: 'page_1', path: '/guide', title: 'Guide' },
+                            includeData: true,
+                        },
+                    ],
+                }),
+            });
+        });
+
+        await page.route(integrationsHostUrl, async (route) => {
+            await route.fulfill({
+                status: 200,
+                contentType: 'text/html',
+                body: renderFrameHtml(`
+                    window.parent.postMessage({ action: { action: '@webframe.ready' } }, '*');
+                    window.parent.postMessage({ action: { action: '@webframe.resize', size: { height: 240 } } }, '*');
+                    window.parent.postMessage(
+                        { action: { action: '@webframe.updateQuery', query: { filter: 'host-hack' } } },
+                        '*'
+                    );
+                `),
+            });
+        });
+
+        await page.goto('https://docs.example.test/guide?filter=alpha');
+
+        await expect.poll(() => page.frame({ url: integrationsHostUrl }) !== null).toBe(true);
+        const integrationsFrame = page.frame({ url: integrationsHostUrl })!;
+        await expect(integrationsFrame.locator('#status')).toContainText('"title":"Guide"');
+
+        // Unscoped resize still works on the integrations host.
+        await expect(page.locator('iframe.contentkit-webframe')).toHaveCSS('height', '240px');
+
+        // Scoped visitor claims and query read/write are denied on the integrations host.
+        const state = await integrationsFrame.evaluate(() => {
+            const states = (window as unknown as { __receivedStates: Record<string, unknown>[] })
+                .__receivedStates;
+            return states[states.length - 1];
+        });
+        expect(state?.visitor).toBeUndefined();
+        expect((state?.page as Record<string, unknown> | undefined)?.query).toBeUndefined();
+        expect(new URL(page.url()).search).toBe('?filter=alpha');
+    });
+
+    test('keeps scoped capabilities working on the legacy content host during migration when the integration path matches', async ({
         page,
     }) => {
         const legacyUrl = `https://content.${CONTENT_HOST}/v1/integrations/scoped-app/integration/webframe`;
@@ -638,9 +707,8 @@ test.describe('integration webframe per-integration origin isolation', () => {
                 contentType: 'text/html',
                 body: renderFrameHtml(`
                     window.parent.postMessage({ action: { action: '@webframe.ready' } }, '*');
-                    window.parent.postMessage({ action: { action: '@webframe.resize', size: { height: 240 } } }, '*');
                     window.parent.postMessage(
-                        { action: { action: '@webframe.updateQuery', query: { filter: 'legacy-hack' } } },
+                        { action: { action: '@webframe.updateQuery', query: { filter: 'legacy-ok' } } },
                         '*'
                     );
                 `),
@@ -651,20 +719,9 @@ test.describe('integration webframe per-integration origin isolation', () => {
 
         await expect.poll(() => page.frame({ url: legacyUrl }) !== null).toBe(true);
         const legacyFrame = page.frame({ url: legacyUrl })!;
-        await expect(legacyFrame.locator('#status')).toContainText('"title":"Guide"');
-
-        // Unscoped resize still works during transition.
-        await expect(page.locator('iframe.contentkit-webframe')).toHaveCSS('height', '240px');
-
-        // Scoped visitor claims and query read/write are denied on the shared host.
-        const state = await legacyFrame.evaluate(() => {
-            const states = (window as unknown as { __receivedStates: Record<string, unknown>[] })
-                .__receivedStates;
-            return states[states.length - 1];
-        });
-        expect(state?.visitor).toBeUndefined();
-        expect((state?.page as Record<string, unknown> | undefined)?.query).toBeUndefined();
-        expect(new URL(page.url()).search).toBe('?filter=alpha');
+        await expect(legacyFrame.locator('#status')).toContainText('enterprise');
+        await expect(legacyFrame.locator('#status')).toContainText('"filter":"alpha"');
+        await expect.poll(() => new URL(page.url()).search).toBe('?filter=legacy-ok');
     });
 
     test('discards queued visitor claims when a reused webframe switches source before ready', async ({
@@ -672,7 +729,7 @@ test.describe('integration webframe per-integration origin isolation', () => {
     }) => {
         const scopedHost = getIntegrationContentHost('scoped-app', CONTENT_HOST, INTEGRATIONS_HOST);
         const scopedUrl = `https://${scopedHost}/v1/integrations/scoped-app/integration/webframe`;
-        const legacyUrl = `https://content.${CONTENT_HOST}/v1/integrations/scoped-app/integration/webframe`;
+        const ineligibleUrl = `https://${INTEGRATIONS_HOST}/v1/integrations/scoped-app/integration/webframe`;
 
         await page.route('https://docs.example.test/**', async (route) => {
             const url = new URL(route.request().url());
@@ -695,7 +752,7 @@ test.describe('integration webframe per-integration origin isolation', () => {
                             sourceUrl: scopedUrl,
                             canAccessVisitorClaims: true,
                             canAccessUrlQuery: false,
-                            // No page metadata or data bindings so the legacy source produces no replacement state.
+                            // No page metadata or data bindings so the ineligible source produces no replacement state.
                             page: null,
                             includeData: false,
                         },
@@ -714,7 +771,7 @@ test.describe('integration webframe per-integration origin isolation', () => {
             });
         });
 
-        await page.route(legacyUrl, async (route) => {
+        await page.route(ineligibleUrl, async (route) => {
             await route.fulfill({
                 status: 200,
                 contentType: 'text/html',
@@ -730,20 +787,20 @@ test.describe('integration webframe per-integration origin isolation', () => {
         // Allow async visitor claims resolution to queue for `scopedUrl`.
         await page.waitForTimeout(100);
 
-        // Reuse the same `ElementWebframe` instance via a ContentKit rerender with the legacy host URL.
+        // Reuse the same `ElementWebframe` instance via a ContentKit rerender with an ineligible first-party URL.
         await page.evaluate(async (nextUrl) => {
             await (
                 window as unknown as {
                     __switchBlockSource: (url: string) => Promise<void>;
                 }
             ).__switchBlockSource(nextUrl);
-        }, legacyUrl);
+        }, ineligibleUrl);
 
-        await expect.poll(() => page.frame({ url: legacyUrl }) !== null).toBe(true);
-        const legacyFrame = page.frame({ url: legacyUrl })!;
+        await expect.poll(() => page.frame({ url: ineligibleUrl }) !== null).toBe(true);
+        const switchedFrame = page.frame({ url: ineligibleUrl })!;
         await page.waitForTimeout(150);
 
-        const receivedStates = await legacyFrame.evaluate(
+        const receivedStates = await switchedFrame.evaluate(
             () =>
                 (window as unknown as { __receivedStates: Record<string, unknown>[] })
                     .__receivedStates

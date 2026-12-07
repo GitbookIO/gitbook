@@ -88,18 +88,18 @@ export function extractIntegrationNameFromPath(pathname: string): string | null 
 
 /**
  * Check whether a webframe source URL is eligible for scoped capabilities
- * (`site:visitor:claims` or `site:url:query`): it must be served from the
- * expected per-integration content origin under its own integration path.
+ * (`site:visitor:claims` or `site:url:query`): it must be served from an
+ * allowed content origin under its own integration path.
  */
 export function isAllowedScopedWebframeSource(
     sourceUrl: string,
     options: {
-        expectedContentHost: string | null;
+        allowedContentHosts: readonly string[];
         integrationName: string;
         allowInsecureHttp?: boolean;
     }
 ): boolean {
-    if (!options.expectedContentHost || !options.integrationName) {
+    if (options.allowedContentHosts.length === 0 || !options.integrationName) {
         return false;
     }
 
@@ -114,7 +114,9 @@ export function isAllowedScopedWebframeSource(
         return false;
     }
 
-    if (url.host.toLowerCase() !== options.expectedContentHost.toLowerCase()) {
+    const urlHost = url.host.toLowerCase();
+    const matchesHost = options.allowedContentHosts.some((host) => host.toLowerCase() === urlHost);
+    if (!matchesHost) {
         return false;
     }
 

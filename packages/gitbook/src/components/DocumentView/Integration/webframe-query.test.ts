@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
-import { getExpectedScopedWebframeHost } from './webframe-origin';
+import { getAllowedScopedWebframeHosts } from './webframe-origin';
 import {
     MAX_WEBFRAME_QUERY_LENGTH,
     buildWebframeNavigateQuery,
@@ -61,7 +61,7 @@ describe('isReservedWebframeQueryParam', () => {
 
 describe('isAllowedScopedWebframeSource', () => {
     const options = {
-        expectedContentHost: getExpectedScopedWebframeHost({
+        allowedContentHosts: getAllowedScopedWebframeHosts({
             integrationName: 'my-explorer',
             contentHost: 'gitbookintegrations.com',
             integrationsHost: 'integrations.gitbook.com',
@@ -69,7 +69,7 @@ describe('isAllowedScopedWebframeSource', () => {
         integrationName: 'my-explorer',
     };
 
-    it('accepts https URLs on the per-integration content origin under the integration path', () => {
+    it('accepts https URLs on the per-integration or legacy content origin under the integration path', () => {
         expect(
             isAllowedScopedWebframeSource(
                 'https://my-explorer.gitbookintegrations.com/v1/integrations/my-explorer/integration/webframe',
@@ -82,30 +82,30 @@ describe('isAllowedScopedWebframeSource', () => {
                 options
             )
         ).toBe(true);
+        expect(
+            isAllowedScopedWebframeSource(
+                'https://content.gitbookintegrations.com/v1/integrations/my-explorer/integration/webframe',
+                options
+            )
+        ).toBe(true);
 
-        const legacyExpectedHost = getExpectedScopedWebframeHost({
+        const legacyAllowedHosts = getAllowedScopedWebframeHosts({
             integrationName: 'My_Legacy.App',
             contentHost: 'gitbookintegrations.com',
             integrationsHost: 'integrations.gitbook.com',
         });
         expect(
             isAllowedScopedWebframeSource(
-                `https://${legacyExpectedHost}/v1/integrations/My_Legacy.App/integration/webframe`,
+                `https://${legacyAllowedHosts[0]}/v1/integrations/My_Legacy.App/integration/webframe`,
                 {
-                    expectedContentHost: legacyExpectedHost,
+                    allowedContentHosts: legacyAllowedHosts,
                     integrationName: 'My_Legacy.App',
                 }
             )
         ).toBe(true);
     });
 
-    it('rejects shared hosts, sibling origins, wrong paths or casing, traversal, and insecure http by default', () => {
-        expect(
-            isAllowedScopedWebframeSource(
-                'https://content.gitbookintegrations.com/v1/integrations/my-explorer/integration',
-                options
-            )
-        ).toBe(false);
+    it('rejects integrations host, sibling origins, wrong paths or casing, traversal, and insecure http by default', () => {
         expect(
             isAllowedScopedWebframeSource(
                 'https://integrations.gitbook.com/v1/integrations/my-explorer/integration',
@@ -115,6 +115,12 @@ describe('isAllowedScopedWebframeSource', () => {
         expect(
             isAllowedScopedWebframeSource(
                 'https://other-app.gitbookintegrations.com/v1/integrations/my-explorer/integration',
+                options
+            )
+        ).toBe(false);
+        expect(
+            isAllowedScopedWebframeSource(
+                'https://content.gitbookintegrations.com/v1/integrations/other-app/integration',
                 options
             )
         ).toBe(false);
@@ -152,7 +158,7 @@ describe('isAllowedScopedWebframeSource', () => {
             isAllowedScopedWebframeSource(
                 'https://integrations.gitbook.com/v1/integrations/my-explorer/integration',
                 {
-                    expectedContentHost: null,
+                    allowedContentHosts: [],
                     integrationName: 'my-explorer',
                 }
             )
@@ -161,7 +167,7 @@ describe('isAllowedScopedWebframeSource', () => {
             isAllowedScopedWebframeSource(
                 'http://localhost:8080/v1/integrations/my-explorer/integration',
                 {
-                    expectedContentHost: 'localhost:8080',
+                    allowedContentHosts: ['localhost:8080'],
                     integrationName: 'my-explorer',
                     allowInsecureHttp: true,
                 }
