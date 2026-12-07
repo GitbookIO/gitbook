@@ -119,17 +119,18 @@ Save as `.changeset/<name>.md`, then commit it separately with message: `changes
 
 ## Screenshots in pull requests
 
-Share screenshots and recordings in a pull request with Argos media, not by committing them or using another host: GitHub has no API to upload images into a pull request.
+GitHub has no API to upload images into a pull request, so screenshots and recordings need a host. Argos media is one option, and the preferred one for before/after screenshots: Argos shows each pair side by side and keeps one comment on the pull request listing the media.
 
 ```bash
 bunx @argos-ci/cli media upload --project GitbookIO/gitbook --pr <number> --description "<what it shows>" <files...>
 ```
 
-- Name a pair `<name>-before.png` and `<name>-after.png` so Argos shows them side by side.
-- Argos keeps one comment on the pull request listing the media. To show them in the description too, paste the Markdown embeds the command prints.
+- Name a pair `<name>-before.png` and `<name>-after.png` so Argos pairs them.
+- To show the media in the description too, paste the Markdown embeds the command prints.
 - Before the pull request exists, pass `--branch <branch>` instead of `--pr`: Argos publishes the media once it opens.
 - Authenticate with `bunx @argos-ci/cli login`, or set `ARGOS_TOKEN`.
-- The media is public, like this repository: capture GitBook's own sites, never a customer's.
+
+Screenshots are public, like this repository: capture GitBook's own sites, never a customer's.
 
 ## Formatting
 
