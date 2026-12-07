@@ -99,6 +99,10 @@ Type checks and unit tests miss runtime regressions: OpenNext 4.1.15 changed the
 
 The bump is safe when every page returns 200 on both runtimes and the server logs show no cache errors (grep `Failed to` and `regional cache`). Report the pages checked and the log result in the PR.
 
+## API fields not yet in `@gitbook/api`
+
+When code needs a field the API already returns but the pinned `@gitbook/api` version doesn't declare yet, read it directly under a `// @ts-expect-error` that says why, for example `// @ts-expect-error -- \`expanded\` isn't in the pinned @gitbook/api yet; remove when bumping it.` Don't use an `in` check, a cast or a local type. When `@gitbook/api` is bumped to a version that declares the field, the directive becomes unused and typecheck fails until it is removed, so the workaround can't outlive its reason. Keep the directive on the line that reads the field, so it covers only that error.
+
 ## Changesets
 
 After committing code changes, create a changeset for the affected package:
