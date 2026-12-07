@@ -622,6 +622,53 @@ const searchTestCases: Test[] = [
         normalizeBeforeScreenshot: (page) => page.evaluate(overrideAIInitialState),
     },
     {
+        name: 'Ask - AI Mode: Assistant - Prominent button',
+        url: getCustomizationURL({
+            ai: {
+                mode: CustomizationAIMode.Assistant,
+                // @ts-expect-error -- `buttonStyle` isn't in the pinned @gitbook/api yet; remove when bumping it.
+                buttonStyle: 'prominent',
+            },
+        }),
+        run: async (page) => {
+            await waitForCookiesDialog(page);
+            const button = page.getByTestId('ai-chat-button');
+            await expect(button).toHaveCSS(
+                'background-color',
+                await getThemeColor(page, '--primary-original')
+            );
+            await expect(button).toHaveCSS(
+                'color',
+                await getThemeColor(page, '--contrast-primary-original')
+            );
+        },
+    },
+    {
+        name: 'Ask - AI Mode: Assistant - Prominent button on a bold header',
+        url: getCustomizationURL({
+            styling: { theme: CustomizationTheme.Bold },
+            ai: {
+                mode: CustomizationAIMode.Assistant,
+                // @ts-expect-error -- `buttonStyle` isn't in the pinned @gitbook/api yet; remove when bumping it.
+                buttonStyle: 'prominent',
+            },
+        }),
+        screenshot: false,
+        run: async (page) => {
+            await waitForCookiesDialog(page);
+            // The bold header is filled with the primary color, so the button inverts to stand out.
+            const button = page.getByTestId('ai-chat-button');
+            await expect(button).toHaveCSS(
+                'background-color',
+                await getThemeColor(page, '--header-link')
+            );
+            await expect(button).toHaveCSS(
+                'color',
+                await getThemeColor(page, '--header-background')
+            );
+        },
+    },
+    {
         name: 'Ask - AI Mode: Assistant - URL query (Initial)',
         url: `${getCustomizationURL({
             ai: {
@@ -670,6 +717,17 @@ const SEARCH_PASS_RECORD = {
     url: 'https://example.com/search-pass',
     score: 1,
 };
+
+/**
+ * Read a color variable of the site theme, as the `rgb()` value computed styles report.
+ */
+async function getThemeColor(page: Page, name: string): Promise<string> {
+    const value = await page.evaluate(
+        (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(),
+        name
+    );
+    return `rgb(${value.split(/\s+/).join(', ')})`;
+}
 
 /**
  * Answer the page's search pass requests as the API does when passes are switched on.
