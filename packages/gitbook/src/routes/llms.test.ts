@@ -1,6 +1,12 @@
 import { describe, expect, it, mock } from 'bun:test';
 
-import type { RevisionPage, SiteSection, SiteSpace, SiteStructure } from '@gitbook/api';
+import {
+    CustomizationAIMode,
+    type RevisionPage,
+    type SiteSection,
+    type SiteSpace,
+    type SiteStructure,
+} from '@gitbook/api';
 
 import type { GitBookSiteContext } from '@/lib/context';
 import { createLinker } from '@/lib/links';
@@ -56,7 +62,11 @@ function section(
     } as unknown as SiteSection;
 }
 
-function createRootContext(sections: SiteSection[], revisions: Record<string, RevisionPage[]>) {
+function createRootContext(
+    sections: SiteSection[],
+    revisions: Record<string, RevisionPage[]>,
+    options: { ai?: boolean } = {}
+) {
     const rootSection = sections[0]!;
     const rootSiteSpace = rootSection.siteSpaces[0]!;
     const structure = { type: 'sections', structure: sections } as SiteStructure;
@@ -69,7 +79,9 @@ function createRootContext(sections: SiteSection[], revisions: Record<string, Re
         siteSpace: rootSiteSpace,
         siteSpaces: rootSection.siteSpaces,
         revision: { pages: revisions[rootSiteSpace.id] },
-        customization: { ai: { mode: undefined } },
+        customization: {
+            ai: { mode: options.ai ? CustomizationAIMode.Assistant : undefined },
+        },
         linker: createLinker({
             host: 'docs.example.com',
             siteBasePath: '/docs/',
@@ -81,6 +93,49 @@ function createRootContext(sections: SiteSection[], revisions: Record<string, Re
             }),
         },
     } as unknown as GitBookSiteContext;
+}
+
+/**
+ * The context of a section's default site space, as served at the section's path.
+ */
+function withSection(
+    context: GitBookSiteContext,
+    section: SiteSection,
+    revisions: Record<string, RevisionPage[]>
+): GitBookSiteContext {
+    const siteSpace = section.siteSpaces.find((siteSpace) => siteSpace.default)!;
+    return {
+        ...context,
+        sections: { ...context.sections!, current: section },
+        siteSpace,
+        siteSpaces: section.siteSpaces,
+        revision: { ...context.revision, pages: revisions[siteSpace.id]! },
+        linker: createLinker({
+            host: 'docs.example.com',
+            siteBasePath: '/docs/',
+            spaceBasePath: `/docs/${section.path}/`,
+        }),
+    };
+}
+
+/**
+ * Extract file links like the reference llms.txt parser, which splits sections on `##` and
+ * fails on any line in a section that is not a link.
+ */
+function parseFileLinks(text: string): string[] {
+    const sections = text.split(/^##\s*.*$/m).slice(1);
+    return sections.flatMap((section) =>
+        section
+            .split('\n')
+            .filter((line) => line.trim())
+            .map((line) => {
+                const match = line.match(/-\s*\[[^\]]+\]\(([^)]+)\)/);
+                if (!match) {
+                    throw new Error(`Not a link: ${line}`);
+                }
+                return match[1]!;
+            })
+    );
 }
 
 describe('serveLLMsTxt', () => {
@@ -145,5 +200,36 @@ describe('serveLLMsTxt', () => {
         expect(output).toContain('## reference');
         expect(output).toContain('/docs/reference/v1/llms.txt)');
         expect(output).not.toContain('(https://docs.example.com/docs/reference/llms.txt)');
+    });
+
+    it('serves split-out files whose links llms.txt parsers can extract', async () => {
+        const reference = section('reference', {
+            path: 'reference',
+            siteSpaces: [siteSpace('reference-en', { path: 'en', default: true })],
+        });
+        const revisions = {
+            'guides-en': pages('guides', 5),
+            'reference-en': pages('reference', 600),
+        };
+        const context = createRootContext(
+            [
+                section('guides', {
+                    path: 'guides',
+                    default: true,
+                    siteSpaces: [siteSpace('guides-en', { path: 'en', default: true })],
+                }),
+                reference,
+            ],
+            revisions,
+            { ai: true }
+        );
+
+        const root = await (await serveLLMsTxt(context)).text();
+        const childURL = 'https://docs.example.com/docs/reference/llms.txt';
+        expect(parseFileLinks(root)).toContain(childURL);
+
+        const child = await (await serveLLMsTxt(withSection(context, reference, revisions))).text();
+        expect(child).toContain('agentic ask interface');
+        expect(parseFileLinks(child)).toHaveLength(600);
     });
 });

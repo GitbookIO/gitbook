@@ -3,7 +3,7 @@ import type { ListItem, Paragraph, RootContent } from 'mdast';
 
 import type { RevisionPageDocument, RevisionPageGroup, SiteSection, SiteSpace } from '@gitbook/api';
 
-import { renderSiteAgentInstructions } from '@/lib/ask-prompt';
+import { renderSiteAgentInstructionsText } from '@/lib/ask-prompt';
 import {
     type GitBookSiteContext,
     type SiteStructureNode,
@@ -34,7 +34,6 @@ export async function serveLLMsTxt(context: GitBookSiteContext, pagePath?: strin
     }
 
     const rootURL = getLLMsTxtURLForPath(context, '');
-    const agentInstructions = renderSiteAgentInstructions(context);
 
     const output = renderLLMsIndex({
         title: index.title,
@@ -44,7 +43,7 @@ export async function serveLLMsTxt(context: GitBookSiteContext, pagePath?: strin
                 : `This index lists part of the site. The index for the whole site is at ${rootURL}.`,
         url: index.url,
         nodes: index.nodes,
-        footer: agentInstructions,
+        info: renderSiteAgentInstructionsText(context),
     });
 
     return new Response(output, {

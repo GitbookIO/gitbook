@@ -28,8 +28,8 @@ function pages(prefix: string, count: number): LLMsIndexNode[] {
     return Array.from({ length: count }, (_, index) => page(`${prefix}/page-${index}`));
 }
 
-function file(nodes: LLMsIndexNode[], footer?: string): LLMsIndexFile {
-    return { title: 'Docs', url: ROOT, nodes, footer };
+function file(nodes: LLMsIndexNode[], info?: string): LLMsIndexFile {
+    return { title: 'Docs', url: ROOT, nodes, info };
 }
 
 describe('renderLLMsIndex', () => {
@@ -86,14 +86,14 @@ describe('renderLLMsIndex', () => {
         expect(output).toContain('Page flat/page-49');
     });
 
-    it('counts the footer in the size', () => {
+    it('counts the info text in the size', () => {
         const nodes = [section('a', pages('a', 10)), section('b', pages('b', 10))];
-        const withoutFooter = renderLLMsIndex(file(nodes), 2_000);
-        const withFooter = renderLLMsIndex(file(nodes, 'x'.repeat(1_000)), 2_000);
+        const withoutInfo = renderLLMsIndex(file(nodes), 2_000);
+        const withInfo = renderLLMsIndex(file(nodes, 'x'.repeat(1_000)), 2_000);
 
-        expect(withoutFooter).toContain('Page a/page-1');
-        expect(withFooter.length).toBeLessThanOrEqual(2_000);
-        expect(withFooter).toContain('- [Section a](https://docs.example.com/a/llms.txt)');
+        expect(withoutInfo).toContain('Page a/page-1');
+        expect(withInfo.length).toBeLessThanOrEqual(2_000);
+        expect(withInfo).toContain('- [Section a](https://docs.example.com/a/llms.txt)');
     });
 
     it('fits large sites within the default limit', () => {
@@ -168,5 +168,25 @@ describe('renderLLMsIndex', () => {
         );
         // About 0.4s locally; the quadratic version took several seconds.
         expect(performance.now() - started).toBeLessThan(3_000);
+    });
+
+    it('puts a top-level page list under a heading, after the info text', () => {
+        const output = renderLLMsIndex(
+            file([page('start'), page('install')], 'Ask questions at the ask endpoint.')
+        );
+
+        expect(output).toBe(
+            [
+                '# Docs',
+                '',
+                'Ask questions at the ask endpoint.',
+                '',
+                '## Pages',
+                '',
+                '- [Page start](https://docs.example.com/start.md): About start',
+                '- [Page install](https://docs.example.com/install.md): About install',
+                '',
+            ].join('\n')
+        );
     });
 });

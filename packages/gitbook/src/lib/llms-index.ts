@@ -26,8 +26,8 @@ export type LLMsIndexFile = {
     /** URL this file is served at, so nodes sharing it are never collapsed into a link to itself. */
     url: string;
     nodes: LLMsIndexNode[];
-    /** Appended after the index, and counted in its size. */
-    footer?: string;
+    /** Markdown placed between the summary and the first section, and counted in the size. */
+    info?: string;
 };
 
 /**
@@ -211,7 +211,7 @@ class MaxHeap<T> {
 }
 
 function renderFile(file: LLMsIndexFile, collapsed: Set<LLMsIndexNode>): string {
-    const tree: Root = {
+    const head: Root = {
         type: 'root',
         children: [
             { type: 'heading', depth: 1, children: [{ type: 'text', value: file.title }] },
@@ -223,15 +223,15 @@ function renderFile(file: LLMsIndexFile, collapsed: Set<LLMsIndexNode>): string 
                       },
                   ]
                 : []),
-            ...toBlocks(file.nodes, 2, collapsed),
         ],
     };
+    const body: Root = { type: 'root', children: toBlocks(file.nodes, 2, collapsed) };
 
-    let output = toMarkdown(tree, { bullet: '-' });
-    if (file.footer) {
-        output += `\n\n---\n\n${file.footer}`;
-    }
-    return output;
+    return [toMarkdown(head, { bullet: '-' }), file.info, toMarkdown(body, { bullet: '-' })]
+        .map((part) => part?.trim())
+        .filter(Boolean)
+        .join('\n\n')
+        .concat('\n');
 }
 
 /**
@@ -246,6 +246,14 @@ function toBlocks(
     let items: ListItem[] = [];
     const flush = () => {
         if (items.length > 0) {
+            // Parsers only read links under a `##` heading, so top-level lists need one.
+            if (depth === 2) {
+                blocks.push({
+                    type: 'heading',
+                    depth: 2,
+                    children: [{ type: 'text', value: 'Pages' }],
+                });
+            }
             blocks.push(toList(items));
             items = [];
         }
