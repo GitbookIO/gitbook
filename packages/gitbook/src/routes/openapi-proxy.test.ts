@@ -237,12 +237,16 @@ describe('handleOpenAPIProxyRequest', () => {
                     cookie: 'gitbook_visitor=secret',
                     'x-scalar-cookie': 'session=abc123',
                     'x-scalar-user-agent': 'ScalarClient/1.0',
+                    'x-gitbook-url': 'https://docs.example.com/~scalar/proxy',
+                    'x-gitbook-url-signature': 'a'.repeat(64),
                 },
             })
         );
 
         const headers = getForwardedHeaders();
         // Stripped
+        expect(headers.get('x-gitbook-url')).toBeNull();
+        expect(headers.get('x-gitbook-url-signature')).toBeNull();
         expect(headers.get('origin')).toBeNull();
         expect(headers.get('referer')).toBeNull();
         expect(headers.get('x-forwarded-for')).toBeNull();

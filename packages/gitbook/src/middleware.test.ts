@@ -5,12 +5,14 @@ import {
 } from 'next/dist/server/web/spec-extension/adapters/request-cookies';
 import * as nextHeaders from 'next/headers';
 import { NextRequest } from 'next/server';
+import { createHmac } from 'node:crypto';
 
 import { middleware } from './middleware';
 import { getSiteURLDataFromParams } from '@/app/utils';
 import { getVisitorAuthBasePath } from '@/lib/data/visitor';
 import * as env from '@/lib/env';
 import { GITBOOK_API_URL } from '@/lib/env';
+import * as gitbookURLSignature from '@/lib/gitbook-url-signature';
 import { MiddlewareHeaders } from '@/lib/middleware';
 import { removeTrailingSlash } from '@/lib/paths';
 import {
@@ -25,13 +27,30 @@ const PASS_HEADER = 'x-gitbook-search-pass';
 const SEARCH_PASS =
     'eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoic2l0ZS1zZWFyY2gtcGFzcytqd3QifQ..AAAAAAAAAAAAAAAA.AAAA.AAAAAAAAAAAAAAAAAAAAAA';
 
+const SIGNING_SECRET = 'test-secret';
+
+function signGitBookURL(url: string) {
+    return createHmac('sha256', SIGNING_SECRET).update(url).digest('hex');
+}
+
+function signedGitBookURLHeaders(url: string) {
+    return { 'x-gitbook-url': url, 'x-gitbook-url-signature': signGitBookURL(url) };
+}
+
 let fetchSpy: ReturnType<typeof spyOn<typeof globalThis, 'fetch'>>;
+let secretSpy: ReturnType<typeof spyOn<typeof gitbookURLSignature, 'getGitBookURLSigningSecret'>>;
 
 beforeEach(() => {
     fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(null));
+    secretSpy = spyOn(gitbookURLSignature, 'getGitBookURLSigningSecret').mockReturnValue(
+        SIGNING_SECRET
+    );
 });
 
-afterEach(() => fetchSpy.mockRestore());
+afterEach(() => {
+    fetchSpy.mockRestore();
+    secretSpy.mockRestore();
+});
 
 describe('direct site search middleware', () => {
     it.each([
@@ -58,8 +77,7 @@ describe('direct site search middleware', () => {
             method: 'POST',
             body: new TextEncoder().encode(body),
             headers: {
-                'x-gitbook-url': `${host}${prefix}${PATH}${suffix}?also-ignored=1`,
-                'x-gitbook-url-signature': 'internal',
+                ...signedGitBookURLHeaders(`${host}${prefix}${PATH}${suffix}?also-ignored=1`),
                 'x-gitbook-ip': '192.0.2.1',
                 'cf-connecting-ip': '192.0.2.2',
                 'x-forwarded-for': '192.0.2.3',
@@ -257,8 +275,7 @@ describe('Site OAuth consent middleware', () => {
         const cookieValue = getVisitorAuthCookieValue(cookieBasePath, 'visitor-jwt');
         const request = new NextRequest(`https://origin.example.com/ignored?gb_oauth_state=abc`, {
             headers: {
-                'x-gitbook-url': `${proxyURL}?gb_oauth_state=abc`,
-                'x-gitbook-url-signature': 'internal',
+                ...signedGitBookURLHeaders(`${proxyURL}?gb_oauth_state=abc`),
                 cookie: `${cookieName}=${encodeURIComponent(cookieValue)}`,
             },
         });
@@ -294,8 +311,7 @@ describe('Trailing-slash normalization middleware', () => {
             const request = new NextRequest('https://origin.example.com/ignored', {
                 method,
                 headers: {
-                    'x-gitbook-url': 'https://docs.example.com/old-page/',
-                    'x-gitbook-url-signature': 'internal',
+                    ...signedGitBookURLHeaders('https://docs.example.com/old-page/'),
                 },
             });
             const response = await middleware(request);
@@ -311,8 +327,7 @@ describe('Trailing-slash normalization middleware', () => {
         const request = new NextRequest('https://origin.example.com/ignored', {
             method: 'POST',
             headers: {
-                'x-gitbook-url': 'https://docs.example.com/old-page/',
-                'x-gitbook-url-signature': 'internal',
+                ...signedGitBookURLHeaders('https://docs.example.com/old-page/'),
             },
         });
         const response = await middleware(request);
@@ -327,8 +342,7 @@ describe('Trailing-slash normalization middleware', () => {
         const request = new NextRequest('https://origin.example.com/ignored', {
             method: 'GET',
             headers: {
-                'x-gitbook-url': 'https://docs.example.com/~/revisions/rev_1/old-page/',
-                'x-gitbook-url-signature': 'internal',
+                ...signedGitBookURLHeaders('https://docs.example.com/~/revisions/rev_1/old-page/'),
             },
         });
         const response = await middleware(request);
@@ -601,6 +615,111 @@ describe('Middleware header sanitization', () => {
     });
 });
 
+describe('x-gitbook-url signature', () => {
+    const URL_VALUE = 'https://docs.example.com/old-page/?q=1';
+
+    it.each([
+        ['a valid signature', SIGNING_SECRET, signGitBookURL(URL_VALUE), 'valid'],
+        ['a missing signature', SIGNING_SECRET, null, 'missing'],
+        [
+            'a wrong signature',
+            SIGNING_SECRET,
+            signGitBookURL('https://other.example.com/'),
+            'invalid',
+        ],
+        ['a malformed signature', SIGNING_SECRET, 'internal', 'invalid'],
+        ['no secret', null, signGitBookURL(URL_VALUE), 'no-secret'],
+    ] as const)('still honors the header with %s', async (_name, secret, signature, status) => {
+        secretSpy.mockReturnValue(secret);
+        const statusSpy = spyOn(gitbookURLSignature, 'getGitBookURLSignatureStatus');
+        const headers = new Headers({ 'x-gitbook-url': URL_VALUE });
+        if (signature !== null) {
+            headers.set('x-gitbook-url-signature', signature);
+        }
+        let response;
+        try {
+            response = await middleware(
+                new NextRequest('https://origin.example.com/ignored', { headers })
+            );
+            expect(statusSpy).toHaveBeenCalledTimes(1);
+            expect(statusSpy.mock.calls[0]?.[0]).toEqual({ url: URL_VALUE, signature, secret });
+            expect(await statusSpy.mock.results[0]?.value).toBe(status);
+        } finally {
+            statusSpy.mockRestore();
+        }
+
+        expect(response.status).toBe(308);
+        expect(response.headers.get('location')).toBe('https://docs.example.com/old-page?q=1');
+    });
+
+    it('does not check requests without the header', async () => {
+        const statusSpy = spyOn(gitbookURLSignature, 'getGitBookURLSignatureStatus');
+        try {
+            await middleware(
+                new NextRequest('https://docs.example.com/old-page/', {
+                    headers: { 'x-forwarded-host': 'docs.example.com' },
+                })
+            );
+            expect(statusSpy).not.toHaveBeenCalled();
+        } finally {
+            statusSpy.mockRestore();
+        }
+    });
+
+    it('does not forward the headers to site routes', async () => {
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({
+                site: 'site_1',
+                siteSpace: 'variant',
+                space: 'space',
+                organization: 'org',
+                apiToken: 'content-token',
+                pathname: 'page',
+                basePath: '/docs/',
+                siteBasePath: '/docs/',
+                canonicalUrl: 'https://docs.example.com/docs/page',
+                complete: true,
+            })
+        );
+        const request = new NextRequest('https://origin.example.com/ignored', {
+            headers: {
+                ...signedGitBookURLHeaders('https://docs.example.com/docs/page'),
+                'user-agent': 'test-client',
+            },
+        });
+        const cookiesSpy = spyOn(nextHeaders, 'cookies').mockResolvedValue(
+            RequestCookiesAdapter.seal(request.cookies)
+        );
+        let response;
+        try {
+            response = await middleware(request);
+        } finally {
+            cookiesSpy.mockRestore();
+        }
+
+        expect(response.headers.get('x-middleware-rewrite')).not.toBeNull();
+        expect(response.headers.get('x-middleware-request-user-agent')).toBe('test-client');
+        expect(response.headers.get('x-middleware-request-x-gitbook-url')).toBeNull();
+        expect(response.headers.get('x-middleware-request-x-gitbook-url-signature')).toBeNull();
+    });
+
+    it('does not forward a stray signature to other routes', async () => {
+        const response = await middleware(
+            new NextRequest('https://origin.example.com/~gitbook/env', {
+                headers: {
+                    host: 'origin.example.com',
+                    'user-agent': 'test-client',
+                    'x-gitbook-url-signature': signGitBookURL('https://docs.example.com/'),
+                },
+            })
+        );
+
+        expect(response.headers.get('x-middleware-next')).toBe('1');
+        expect(response.headers.get('x-middleware-request-user-agent')).toBe('test-client');
+        expect(response.headers.get('x-middleware-request-x-gitbook-url-signature')).toBeNull();
+    });
+});
+
 describe('Server action origin', () => {
     const ACTION_ID = 'a'.repeat(42);
 
@@ -663,8 +782,7 @@ describe('Server action origin', () => {
         ['a malformed origin', 'not an origin', 'null'],
     ])('forwards %s on a proxied site', async (_name, origin, expected) => {
         const forwarded = await getForwardedHeaders('https://origin.example.com/ignored', {
-            'x-gitbook-url': 'https://proxy.gitbook.site/sites/site_1/page',
-            'x-gitbook-url-signature': 'internal',
+            ...signedGitBookURLHeaders('https://proxy.gitbook.site/sites/site_1/page'),
             origin,
         });
 

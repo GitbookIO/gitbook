@@ -29,6 +29,9 @@ const REQUEST_HEADERS_TO_STRIP = new Set([
     'x-middleware-invoke',
     'x-middleware-next',
     'x-nextjs-data',
+    // Proxy routing headers carry a signature that must not reach third parties.
+    'x-gitbook-url',
+    'x-gitbook-url-signature',
 ]);
 
 /** Credential headers stripped when a redirect changes origin */
