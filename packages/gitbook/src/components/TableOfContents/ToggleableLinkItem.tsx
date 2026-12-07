@@ -12,18 +12,22 @@ export function ToggleableLinkItem(
     props: {
         href: string;
         pathnames: string[];
+        /** Show the descendants even when the link is not active. */
+        defaultExpanded?: boolean;
         children: React.ReactNode;
         descendants: React.ReactNode;
         icon?: React.ReactNode;
         tag?: React.ReactNode;
     } & LinkInsightsProps
 ) {
-    const { href, children, descendants, pathnames, insights, icon, tag } = props;
+    const { href, children, descendants, pathnames, defaultExpanded, insights, icon, tag } = props;
 
     const currentPagePath = useCurrentPagePath();
     const isActive = pathnames.some((pathname) => pathname === currentPagePath);
     const defaultIsOpen =
-        isActive || pathnames.some((pathname) => currentPagePath.startsWith(`${pathname}/`));
+        Boolean(defaultExpanded) ||
+        isActive ||
+        pathnames.some((pathname) => currentPagePath.startsWith(`${pathname}/`));
     const [isOpen, setIsOpen] = React.useState(defaultIsOpen);
     const hasBeenToggled = useRef(false);
     const linkId = React.useId();
