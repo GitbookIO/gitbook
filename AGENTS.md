@@ -119,7 +119,13 @@ Save as `.changeset/<name>.md`, then commit it separately with message: `changes
 
 ## Screenshots in pull requests
 
-GitHub has no API to upload images into a pull request, so screenshots and recordings need a host. Argos media is one option, and the preferred one for before/after screenshots: Argos shows each pair side by side and keeps one comment on the pull request listing the media.
+Upload screenshots and recordings to GitHub with `--attach` on `gh pr create`, `gh pr edit` or `gh pr comment`. A `![alt](./file.png)` reference in the body is rewritten to point at the uploaded file, and attachments the body doesn't reference are appended.
+
+```bash
+gh pr edit <number> --body-file body.md --attach ./screenshot.png
+```
+
+For before/after screenshots, prefer Argos media: Argos shows each pair side by side and keeps one comment on the pull request listing the media.
 
 ```bash
 bunx @argos-ci/cli media upload --project GitbookIO/gitbook --pr <number> --description "<what it shows>" <files...>
