@@ -45,7 +45,7 @@ export async function getEmbeddableDynamicContext(params: RouteLayoutParams) {
     };
 }
 
-export { getEmbeddableLinker } from './embeddable-linker';
+export { getEmbeddableBaseURL, getEmbeddableLinker } from './embeddable-linker';
 
 /**
  * Resolve the theme the embed renders in: the site's own when it publishes a single theme, an

@@ -2,6 +2,7 @@ import { EmbeddableNavigateEvent } from './EmbeddableIframeAPI';
 import { EmbeddableSearch } from './EmbeddableSearch';
 import { getSearchBaseProps } from '@/components/Search/search-props';
 import type { GitBookSiteContext } from '@/lib/context';
+import { getEmbeddableBaseURL } from '@/lib/embeddable';
 
 type EmbeddableSearchPageProps = {
     context: GitBookSiteContext;
@@ -17,7 +18,7 @@ export function EmbeddableSearchPage(props: EmbeddableSearchPageProps) {
         <>
             <EmbeddableNavigateEvent tab="search" />
             <EmbeddableSearch
-                baseURL={context.linker.toPathInSite('~gitbook/embed/')}
+                baseURL={getEmbeddableBaseURL(context.linker)}
                 siteTitle={context.site.title}
                 searchProps={getSearchBaseProps(context)}
             />

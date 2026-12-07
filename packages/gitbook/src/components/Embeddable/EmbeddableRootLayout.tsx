@@ -20,7 +20,7 @@ import {
 } from '@/components/SiteLayout';
 import type { VisitorAuthClaims } from '@/lib/adaptive';
 import type { GitBookSiteContext } from '@/lib/context';
-import { resolveEmbeddableTheme } from '@/lib/embeddable';
+import { getEmbeddableBaseURL, resolveEmbeddableTheme } from '@/lib/embeddable';
 
 type EmbeddableRootLayoutProps = {
     context: GitBookSiteContext;
@@ -93,9 +93,7 @@ export async function EmbeddableRootLayout({
                                 </IfEmbeddableTrademark>
                             ) : null}
                         </VisibilityProvider>
-                        <EmbeddableIframeAPI
-                            baseURL={context.linker.toPathInSite('~gitbook/embed/')}
-                        />
+                        <EmbeddableIframeAPI baseURL={getEmbeddableBaseURL(context.linker)} />
                     </SpaceLayoutServerContext>
                 </EmbeddableAIContextProvider>
                 {/* Embeds load no integrations; this marks them loaded so search stops waiting. */}

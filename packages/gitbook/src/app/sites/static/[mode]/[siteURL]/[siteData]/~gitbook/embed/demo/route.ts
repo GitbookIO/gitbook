@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 
 import { renderEmbedDemo } from './demoPage';
 import { type RouteLayoutParams, getStaticSiteContext } from '@/app/utils';
+import { getEmbeddableBaseURL } from '@/lib/embeddable';
 
 export const dynamic = 'force-static';
 
@@ -14,5 +15,5 @@ export async function GET(
     { params }: { params: Promise<RouteLayoutParams> }
 ) {
     const { context } = await getStaticSiteContext(await params);
-    return renderEmbedDemo(context.linker.toPathInSite('~gitbook/embed/script.js'));
+    return renderEmbedDemo(`${getEmbeddableBaseURL(context.linker)}/script.js`);
 }

@@ -31,6 +31,7 @@ import {
 import { getEmbeddableDocsNavigateEvent, getEmbeddablePagePublishedPath } from './navigate-event';
 import { type PagePathParams, getSitePageData } from '@/components/SitePage';
 import type { GitBookSiteContext } from '@/lib/context';
+import { getEmbeddableBaseURL } from '@/lib/embeddable';
 
 export const dynamic = 'force-static';
 
@@ -105,7 +106,7 @@ export async function EmbeddableDocsPage(
             <EmbeddableFrameSidebar>
                 <EmbeddableIframeTabs
                     active="docs"
-                    baseURL={context.linker.toPathInSite('~gitbook/embed/')}
+                    baseURL={getEmbeddableBaseURL(context.linker)}
                     siteTitle={context.site.title}
                 />
                 <EmbeddableIframeButtons />

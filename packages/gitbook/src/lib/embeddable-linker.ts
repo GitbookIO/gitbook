@@ -2,7 +2,8 @@ import type { GitBookLinker } from '@/lib/links';
 import { getPagePath } from '@/lib/pages';
 import { joinPath, joinPathWithBaseURL } from '@/lib/paths';
 
-const EMBED_PAGE_PATH = '~gitbook/embed/page';
+const EMBED_PATH = '~gitbook/embed';
+const EMBED_PAGE_PATH = `${EMBED_PATH}/page`;
 
 function createLocalURL(href: string) {
     return new URL(href, 'https://gitbook.local');
@@ -35,6 +36,13 @@ export function toEmbeddableLinkForPublishedContent(
 
     const url = createLocalURL(spaceRoot);
     return `${toEmbeddablePath(url.pathname, contentPath)}${url.search}${url.hash}`;
+}
+
+/**
+ * Base URL of the embed routes (tabs, redirects) for the site space the request resolved to.
+ */
+export function getEmbeddableBaseURL(linker: GitBookLinker): string {
+    return linker.toPathInSpace(EMBED_PATH);
 }
 
 /**
