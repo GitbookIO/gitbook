@@ -261,7 +261,8 @@ async function transformAnswer(
                     document={answer.answer.document}
                     context={{
                         mode: 'default',
-                        contentContext: context,
+                        // Image URLs in answers can be invented by the model, so never sign them for resizing.
+                        contentContext: { ...context, imageResizer: undefined },
                         wrapBlocksInSuspense: false,
                         withLinkPreviews: false, // We don't want to render link previews in the AI answer.
                     }}
