@@ -3,4 +3,4 @@
 "@gitbook/react-contentkit": patch
 ---
 
-Isolate integration webframe messaging and scoped capabilities (`site:visitor:claims` and `site:url:query`) to per-integration content origins, and discard queued webframe state when a frame changes source URL.
+Support per-integration content origins for integration webframes (`site:visitor:claims` and `site:url:query`) alongside the legacy content host during migration, and discard queued webframe state when a frame changes source URL.
