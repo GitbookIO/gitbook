@@ -20,7 +20,7 @@ export const fetchURLs = (customConfiguration: {
      * Fetch used to load the URLs. Defaults to the global `fetch`.
      */
     fetch?: (url: string) => Promise<Response>;
-}): Plugin => {
+}): { absolute: Plugin; relative: Plugin } => {
     // State
     let numberOfRequests = 0;
 
@@ -30,74 +30,94 @@ export const fetchURLs = (customConfiguration: {
         ...customConfiguration,
     };
 
+    const loadURL = async (url: string | null) => {
+        if (!url) {
+            return { ok: false as const };
+        }
+
+        // Limit the number of requests
+        if (configuration?.limit !== false && numberOfRequests >= configuration?.limit) {
+            return { ok: false as const };
+        }
+
+        try {
+            numberOfRequests++;
+            const response = await (configuration.fetch ?? fetch)(url);
+            if (!response.ok) {
+                return { ok: false as const };
+            }
+            const text = await response.text();
+            // Try to normalize the text to be sure it's a valid JSON or YAML.
+            const normalized = await normalize(text);
+            return {
+                ok: true as const,
+                data: normalized,
+                raw: text,
+            };
+        } catch {
+            return { ok: false as const };
+        }
+    };
+
     return {
-        type: 'loader',
-        validate(value) {
-            // Not a string
-            if (typeof value !== 'string') {
-                return false;
-            }
-
-            // Not http/https or relative path
-            if (
-                !value.startsWith('http://') &&
-                !value.startsWith('https://') &&
-                !isRelativePath(value)
-            ) {
-                return false;
-            }
-
-            return true;
+        absolute: {
+            type: 'loader',
+            validate(value) {
+                return typeof value === 'string' && getAbsoluteHttpURL(value) !== null;
+            },
+            exec(value) {
+                return loadURL(getAbsoluteHttpURL(value));
+            },
         },
-        async exec(value) {
-            // Limit the number of requests
-            if (configuration?.limit !== false && numberOfRequests >= configuration?.limit) {
-                return { ok: false };
-            }
-
-            try {
-                numberOfRequests++;
-                const url = getReferenceUrl({ value, rootURL: configuration.rootURL });
-                const response = await (configuration.fetch ?? fetch)(url);
-                if (!response.ok) {
-                    return { ok: false };
-                }
-                const text = await response.text();
-                // Try to normalize the text to be sure it's a valid JSON or YAML.
-                const normalized = await normalize(text);
-                return {
-                    ok: true,
-                    data: normalized,
-                    raw: text,
-                };
-            } catch {
-                return { ok: false };
-            }
+        relative: {
+            type: 'loader',
+            validate(value) {
+                return (
+                    typeof value === 'string' &&
+                    getRelativeHttpURL(value, configuration.rootURL) !== null
+                );
+            },
+            exec(value) {
+                return loadURL(getRelativeHttpURL(value, configuration.rootURL));
+            },
         },
     };
 };
 
-/**
- * Check if a path is relative.
- * Meaning it does not start with http://, https://, www., data:, or #/.
- */
-function isRelativePath(path: string): boolean {
-    // Exclude external URLs
-    const externalUrlPattern = /^(https?:\/\/|www\.|data:|#\/)/;
-    return !externalUrlPattern.test(path);
+function parseURL(value: string, base?: string): URL | null {
+    try {
+        return new URL(value, base);
+    } catch {
+        return null;
+    }
 }
 
-/**
- * Get the reference URL.
- */
-function getReferenceUrl(input: { value: string; rootURL: string | null }) {
-    const { value, rootURL } = input;
-    if (isRelativePath(value)) {
-        if (!rootURL) {
-            throw new Error(`[fetchUrls] Cannot resolve relative path without rootURL (${value})`);
-        }
-        return new URL(value, rootURL).href;
-    }
+function isHttpProtocol(url: URL): boolean {
+    return url.protocol === 'http:' || url.protocol === 'https:';
+}
 
+function getAbsoluteHttpURL(value: string): string | null {
+    const url = parseURL(value);
+    if (!url || !isHttpProtocol(url)) {
+        return null;
+    }
     return value;
+}
+
+function getRelativeHttpURL(value: string, rootURL: string | null): string | null {
+    if (!rootURL) {
+        return null;
+    }
+    const trimmed = value.trim();
+    if (!trimmed || trimmed.startsWith('#')) {
+        return null;
+    }
+    if (parseURL(value)) {
+        return null;
+    }
+    const url = parseURL(value, rootURL);
+    if (!url || !isHttpProtocol(url)) {
+        return null;
+    }
+    return url.href;
 }

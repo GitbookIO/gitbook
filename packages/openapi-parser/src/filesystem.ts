@@ -2,7 +2,6 @@ import { bundle } from '@scalar/json-magic/bundle';
 import { parseJson, parseYaml } from '@scalar/json-magic/bundle/plugins/browser';
 
 import type { ParseOpenAPIInput } from './parse';
-import { fetchURL } from './scalar-plugins/fetchURL';
 import { fetchURLs } from './scalar-plugins/fetchURLs';
 import type { Filesystem } from './types';
 
@@ -15,14 +14,16 @@ export async function createFileSystem(
 ): Promise<Filesystem> {
     const { value, rootURL, options } = input;
     const fetcher = options?.fetch ?? fetch;
+    const urlLoaders = fetchURLs({ rootURL, fetch: fetcher });
 
     const result = await bundle(value, {
         treeShake: false,
+        // Match absolute HTTP(S) URLs before parseYaml (which matches `https://...\n`) and relative refs after raw YAML/JSON inputs.
         plugins: [
-            fetchURL(fetcher),
+            urlLoaders.absolute,
             parseYaml(),
             parseJson(),
-            fetchURLs({ rootURL, fetch: fetcher }),
+            urlLoaders.relative,
             ...(options?.plugins || []),
         ],
     });

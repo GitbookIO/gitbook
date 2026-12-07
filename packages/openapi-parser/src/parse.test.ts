@@ -113,6 +113,110 @@ describe('#parseOpenAPI', () => {
             'https://example.com/relative.json',
         ]);
     });
+
+    it('preserves absolute reference URLs and fetches trailing-newline refs', async () => {
+        const urls: string[] = [];
+        const { filesystem } = await parseOpenAPI({
+            value: {
+                openapi: '3.0.3',
+                info: { title: 'Test', version: '1.0.0' },
+                paths: {},
+                components: {
+                    schemas: {
+                        Verbatim: { $ref: 'https://EXAMPLE.com:443/Pet\u00A0' },
+                        TrailingNewline: { $ref: 'https://example.com/newline.json\n' },
+                    },
+                },
+            },
+            rootURL: null,
+            options: {
+                fetch: async (url) => {
+                    urls.push(url);
+                    return new Response('{"type":"object"}');
+                },
+            },
+        });
+
+        expect(urls.toSorted()).toEqual([
+            'https://EXAMPLE.com:443/Pet\u00A0',
+            'https://example.com/newline.json\n',
+        ]);
+        const bundled = filesystem[0]?.specification as { 'x-ext'?: Record<string, unknown> };
+        expect(Object.values(bundled['x-ext'] ?? {})).toEqual([
+            { type: 'object' },
+            { type: 'object' },
+        ]);
+    });
+
+    it('stops loading external references after 40 requests', async () => {
+        const schemas: Record<string, { $ref: string }> = {};
+        for (let i = 1; i <= 30; i++) {
+            schemas[`Absolute${i}`] = { $ref: `https://example.com/absolute-${i}.json` };
+            schemas[`Relative${i}`] = { $ref: `./relative-${i}.json` };
+        }
+        const urls: string[] = [];
+        const { filesystem } = await parseOpenAPI({
+            value: {
+                openapi: '3.0.3',
+                info: { title: 'Test', version: '1.0.0' },
+                paths: {},
+                components: { schemas },
+            },
+            rootURL: 'https://example.com/openapi.json',
+            options: {
+                fetch: async (url) => {
+                    urls.push(url);
+                    return new Response('{"type":"object"}');
+                },
+            },
+        });
+
+        expect(urls).toHaveLength(40);
+        const bundled = filesystem[0]?.specification as { 'x-ext'?: Record<string, unknown> };
+        expect(Object.keys(bundled['x-ext'] ?? {})).toHaveLength(40);
+    });
+
+    it('only loads external references over HTTP(S)', async () => {
+        const cases: { rootURL: string | null; expected: string[] }[] = [
+            { rootURL: null, expected: [] },
+            {
+                rootURL: 'https://example.com/openapi.json',
+                expected: ['https://example.com/passwd'],
+            },
+            { rootURL: 'file:///etc/openapi.yaml', expected: [] },
+        ];
+
+        await Promise.all(
+            cases.map(async (testCase) => {
+                const urls: string[] = [];
+                await parseOpenAPI({
+                    value: {
+                        openapi: '3.0.3',
+                        info: { title: 'Test', version: '1.0.0' },
+                        paths: {},
+                        components: {
+                            schemas: {
+                                File: { $ref: 'file:///etc/passwd' },
+                                Data: { $ref: 'data:application/json,{}' },
+                                Script: { $ref: 'javascript:alert(1)' },
+                                Ftp: { $ref: 'ftp://example.com/schema.json' },
+                                Relative: { $ref: './passwd' },
+                            },
+                        },
+                    },
+                    rootURL: testCase.rootURL,
+                    options: {
+                        fetch: async (url) => {
+                            urls.push(url);
+                            return new Response('{"type":"object"}');
+                        },
+                    },
+                });
+
+                expect(urls).toEqual(testCase.expected);
+            })
+        );
+    });
 });
 
 function specV32(
