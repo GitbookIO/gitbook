@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 
 import {
-    CURRENT_SIGNATURE_VERSION,
     type CloudflareResizeImageOptions,
     type SignatureVersion,
     SizableImageAction,
@@ -51,7 +50,6 @@ export async function serveResizedImage(
     // Verify the signature
     const imagesContextId =
         requestOptions.imagesContextId ??
-        request.headers.get('x-gitbook-host') ?? // Only for v1, to be removed
         request.headers.get('x-forwarded-host') ??
         request.headers.get('host') ??
         requestURL.host;
@@ -67,10 +65,6 @@ export async function serveResizedImage(
             `Invalid signature "${signature ?? ''}" (version ${signatureVersion}) for "${url}" on identifier "${imagesContextId}"`,
             { status: 400 }
         );
-    }
-
-    if (signatureVersion !== CURRENT_SIGNATURE_VERSION) {
-        return NextResponse.redirect(url, 302);
     }
 
     const defaultFormat = getOriginalFormatFromURL(url);
@@ -212,16 +206,5 @@ function getOriginalFormatFromURL(url: string) {
  * Parse the image signature version from a query param. Returns null if the version is invalid.
  */
 function parseSignatureVersion(input: string | null): SignatureVersion | null {
-    // Before introducing the sv parameter, all signatures were generated with version 0.
-    if (!input) {
-        return '0';
-    }
-
-    // If the query param explicitly asks for a signature version.
-    if (isSignatureVersion(input)) {
-        return input;
-    }
-
-    // Otherwise the version is invalid.
-    return null;
+    return input && isSignatureVersion(input) ? input : null;
 }
