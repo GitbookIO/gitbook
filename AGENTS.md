@@ -117,6 +117,20 @@ Provide a short description of the change.
 
 Save as `.changeset/<name>.md`, then commit it separately with message: `changeset`
 
+## Screenshots in pull requests
+
+Share screenshots and recordings in a pull request with Argos media, not by committing them or using another host: GitHub has no API to upload images into a pull request.
+
+```bash
+bunx @argos-ci/cli media upload --project GitbookIO/gitbook --pr <number> --description "<what it shows>" <files...>
+```
+
+- Name a pair `<name>-before.png` and `<name>-after.png` so Argos shows them side by side.
+- Argos keeps one comment on the pull request listing the media. To show them in the description too, paste the Markdown embeds the command prints.
+- Before the pull request exists, pass `--branch <branch>` instead of `--pr`: Argos publishes the media once it opens.
+- Authenticate with `bunx @argos-ci/cli login`, or set `ARGOS_TOKEN`.
+- The media is public, like this repository: capture GitBook's own sites, never a customer's.
+
 ## Formatting
 
 Linting uses Oxlint and formatting uses Oxfmt. Always run `bun run format` before committing.
