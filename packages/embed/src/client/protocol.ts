@@ -16,7 +16,7 @@ export type GitBookToolConfirmation = {
     /**
      * Supporting context displayed to the user above the confirmation dialog,
      * to help them understand what they are approving or rejecting.
-     * Limited to 512 characters.
+     * Limited to 4,096 characters.
      */
     context?: string;
 };

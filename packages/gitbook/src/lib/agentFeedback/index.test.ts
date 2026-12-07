@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 
-import { formatAgentFeedbackPageRef, parseAgentFeedbackPageURL } from './index';
+import {
+    AGENT_FEEDBACK_MAX_LENGTH,
+    formatAgentFeedbackConfirmation,
+    formatAgentFeedbackPageRef,
+    parseAgentFeedbackPageURL,
+} from './index';
+import { AI_CONFIRMATION_CONTEXT_MAX_LENGTH } from '@/components/AI/controls/ConfirmControl';
 
 const siteURL = 'https://docs.example.com/product';
 
@@ -38,5 +44,56 @@ describe('formatAgentFeedbackPageRef', () => {
         expect(formatAgentFeedbackPageRef({ spaceId: 'space-1', pageId: 'page-1' })).toBe(
             '/spaces/space-1/pages/page-1'
         );
+    });
+});
+
+describe('formatAgentFeedbackConfirmation', () => {
+    it('shows the page and the full feedback within the confirmation limit', () => {
+        const feedback = `${'a'.repeat(AGENT_FEEDBACK_MAX_LENGTH - 4)}TAIL`;
+        const url = `${siteURL}/${'nested/'.repeat(100)}page`;
+
+        const context = formatAgentFeedbackConfirmation({
+            feedback,
+            page: { title: 'Quickstart', url },
+        });
+
+        expect(context).toBe(`Quickstart\n${url}\n\n"${feedback}"`);
+        expect(context.length).toBeLessThanOrEqual(AI_CONFIRMATION_CONTEXT_MAX_LENGTH);
+    });
+
+    it('shows the reference as given when the page does not resolve', () => {
+        expect(formatAgentFeedbackConfirmation({ feedback: 'Typo', page: 'missing-page' })).toBe(
+            'missing-page\n\n"Typo"'
+        );
+    });
+
+    it('keeps the full feedback visible within the confirmation limit even with an oversized page reference', () => {
+        const feedback = `${'b'.repeat(AGENT_FEEDBACK_MAX_LENGTH - 4)}TAIL`;
+        const oversizedPage = 'x'.repeat(AI_CONFIRMATION_CONTEXT_MAX_LENGTH);
+
+        const context = formatAgentFeedbackConfirmation({
+            feedback,
+            page: oversizedPage,
+        });
+
+        expect(context.length).toBeLessThanOrEqual(AI_CONFIRMATION_CONTEXT_MAX_LENGTH);
+        expect(context.endsWith(`\n\n"${feedback}"`)).toBe(true);
+    });
+
+    it('keeps long page URLs distinguishable by their trailing path when shortened', () => {
+        const prefix = `${siteURL}/${'nested/'.repeat(160)}`;
+        const first = formatAgentFeedbackConfirmation({
+            feedback: 'Typo',
+            page: { title: 'Overview', url: `${prefix}page-a` },
+        });
+        const second = formatAgentFeedbackConfirmation({
+            feedback: 'Typo',
+            page: { title: 'Overview', url: `${prefix}page-b` },
+        });
+
+        expect(first).not.toBe(second);
+        expect(first).toContain('page-a');
+        expect(second).toContain('page-b');
+        expect(first.length).toBeLessThanOrEqual(AI_CONFIRMATION_CONTEXT_MAX_LENGTH);
     });
 });
