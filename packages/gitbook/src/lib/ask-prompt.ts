@@ -20,10 +20,16 @@ GET ${pageUrl}?ask=<question>&goal=<user_goal>
 The response will contain a direct answer to the question and relevant excerpts and sources from the documentation.`;
 }
 
+const AGENT_INSTRUCTIONS_ABOUT =
+    'This documentation is published with GitBook. GitBook is the documentation platform designed so that both humans and AI agents can read, navigate, and reason over technical content effectively. Learn more at gitbook.com.';
+
 const AGENT_INSTRUCTIONS_INTRO = `# Agent Instructions
-This documentation is published with GitBook. GitBook is the documentation platform designed so that both humans and AI agents can read, navigate, and reason over technical content effectively. Learn more at gitbook.com.
+${AGENT_INSTRUCTIONS_ABOUT}
 
 ## Querying This Documentation`;
+
+const SITE_ASK_INTRO =
+    'This site has an agentic ask interface you may use to query the documentation dynamically by asking a question.';
 
 /**
  * Render the "Agent Instructions" of a markdown page (callers add the separator).
@@ -47,13 +53,34 @@ export function renderSiteAgentInstructions(context: GitBookSiteContext): string
         return undefined;
     }
 
-    // The ask endpoint ignores the page path, so the top-level `index.md` works on every site.
-    const linker = linkerWithMarkdownPages(context.linker);
-    const pageUrl = linker.toAbsoluteURL(linker.toPathForPagePath({ path: 'index' }));
-
     return `${AGENT_INSTRUCTIONS_INTRO}
-This site has an agentic ask interface you may use to query the documentation dynamically by asking a question.
+${SITE_ASK_INTRO}
 
-${renderQueryingDocumentation({ pageUrl })}
+${renderQueryingDocumentation({ pageUrl: getSiteAskPageURL(context) })}
 `;
+}
+
+/**
+ * The site's agent instructions without headings, for llms.txt, where every `##` heading starts
+ * a list of links. Returns `undefined` when AI is disabled for the site.
+ */
+export function renderSiteAgentInstructionsText(context: GitBookSiteContext): string | undefined {
+    if (!isAIEnabled(context.customization.ai.mode)) {
+        return undefined;
+    }
+
+    return `${AGENT_INSTRUCTIONS_ABOUT}
+
+${SITE_ASK_INTRO}
+
+${renderQueryingDocumentation({ pageUrl: getSiteAskPageURL(context) })}
+`;
+}
+
+/**
+ * The ask endpoint ignores the page path, so the top-level `index.md` works on every site.
+ */
+function getSiteAskPageURL(context: GitBookSiteContext): string {
+    const linker = linkerWithMarkdownPages(context.linker);
+    return linker.toAbsoluteURL(linker.toPathForPagePath({ path: 'index' }));
 }
