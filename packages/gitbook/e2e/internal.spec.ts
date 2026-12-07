@@ -1659,6 +1659,37 @@ const testCases: TestsCase[] = [
                 },
             },
             {
+                name: 'Search filtered by a section group',
+                url: '',
+                screenshot: false,
+                run: async (page) => {
+                    await waitForHydration(page);
+                    const heldSearch = await holdSearchRequests(page);
+                    const searchInput = page.getByTestId('search-input');
+                    await searchInput.focus();
+                    await page.waitForURL(/[?&]q=/);
+                    await searchInput.pressSequentially('space');
+                    const allDocsSearch = await heldSearch('space');
+                    expect(allDocsSearch.request().postDataJSON().scope.mode).toBe('current');
+
+                    const searchPopup = page.getByTestId('search-popover');
+                    await searchPopup.getByRole('button', { name: 'All docs' }).click();
+                    await page.getByRole('menuitem', { name: 'Test Section Group 1' }).hover();
+                    await page
+                        .getByRole('menuitem', { name: 'All of Test Section Group 1' })
+                        .click();
+
+                    // Section A and Section B, the two sections of the group.
+                    const groupSearch = await heldSearch('space');
+                    const { scope } = groupSearch.request().postDataJSON();
+                    expect(scope.mode).toBe('specific');
+                    expect(scope.siteSpaceIds).toHaveLength(2);
+                    await expect(
+                        searchPopup.getByRole('button', { name: 'Test Section Group 1' })
+                    ).toBeVisible();
+                },
+            },
+            {
                 name: 'Root external link renders in the configured position',
                 url: '',
                 screenshot: false,

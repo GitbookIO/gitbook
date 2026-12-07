@@ -31,6 +31,7 @@ export const ko: TranslationLanguage = {
     search_scope_section_current_description: '현재 섹션만',
     search_scope_section_all: '전체 문서',
     search_scope_section_all_description: '문서의 모든 섹션',
+    search_scope_section_group_all: '${1} 전체',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: '현재 변형만',
     search_scope_variant_all: '전체 콘텐츠',

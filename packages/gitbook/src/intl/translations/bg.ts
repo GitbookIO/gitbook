@@ -31,6 +31,7 @@ export const bg: TranslationLanguage = {
     search_scope_section_current_description: 'Само текущият раздел',
     search_scope_section_all: 'Всички документи',
     search_scope_section_all_description: 'Всички раздели на документацията',
+    search_scope_section_group_all: 'Всичко в ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Само текущият вариант',
     search_scope_variant_all: 'Цялото съдържание',

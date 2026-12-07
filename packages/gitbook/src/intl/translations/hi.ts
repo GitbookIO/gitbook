@@ -31,6 +31,7 @@ export const hi: TranslationLanguage = {
     search_scope_section_current_description: 'केवल वर्तमान अनुभाग',
     search_scope_section_all: 'सभी दस्तावेज़',
     search_scope_section_all_description: 'दस्तावेज़ों के सभी अनुभाग',
+    search_scope_section_group_all: '${1} में सब कुछ',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'केवल वर्तमान वैरिएंट',
     search_scope_variant_all: 'सभी सामग्री',

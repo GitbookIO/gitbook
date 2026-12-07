@@ -31,6 +31,7 @@ export const sv: TranslationLanguage = {
     search_scope_section_current_description: 'Endast aktuellt avsnitt',
     search_scope_section_all: 'Alla dokument',
     search_scope_section_all_description: 'Alla avsnitt i dokumentationen',
+    search_scope_section_group_all: 'Allt i ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Endast aktuell variant',
     search_scope_variant_all: 'Allt innehåll',

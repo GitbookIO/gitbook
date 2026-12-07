@@ -31,6 +31,7 @@ export const cs: TranslationLanguage = {
     search_scope_section_current_description: 'Pouze aktuální oddíl',
     search_scope_section_all: 'Celá dokumentace',
     search_scope_section_all_description: 'Všechny oddíly dokumentace',
+    search_scope_section_group_all: 'Vše v ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Pouze aktuální varianta',
     search_scope_variant_all: 'Veškerý obsah',

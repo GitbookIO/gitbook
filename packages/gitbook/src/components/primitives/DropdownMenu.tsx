@@ -178,16 +178,7 @@ export function DropdownMenuItem(
         className
     );
 
-    const icon = leadingIcon ? (
-        typeof leadingIcon === 'string' ? (
-            <Icon
-                icon={leadingIcon as IconName}
-                className={tcls('size-4 shrink-0', active ? 'text-primary' : 'text-tint-subtle')}
-            />
-        ) : (
-            leadingIcon
-        )
-    ) : null;
+    const icon = renderLeadingIcon(leadingIcon, active);
 
     if (href) {
         return (
@@ -210,14 +201,28 @@ export function DropdownMenuItem(
     );
 }
 
-export function DropdownSubMenu(props: { children: React.ReactNode; label: React.ReactNode }) {
-    const { children, label } = props;
+export function DropdownSubMenu(props: {
+    children: React.ReactNode;
+    label: React.ReactNode;
+    leadingIcon?: IconName | React.ReactNode;
+    /** Whether the submenu contains the active item. */
+    active?: boolean;
+}) {
+    const { children, label, leadingIcon, active = false } = props;
 
     return (
         <Menu.SubmenuRoot>
-            <Menu.SubmenuTrigger className="straight-corners:rounded-xs focus:outline-hidden data-highlighted:bg-tint-hover flex cursor-pointer items-center justify-between rounded-sm px-3 py-1 text-sm">
+            <Menu.SubmenuTrigger
+                className={tcls(
+                    'straight-corners:rounded-xs focus:outline-hidden flex cursor-pointer items-center gap-2 rounded-sm px-3 py-1 text-sm',
+                    active
+                        ? 'bg-primary text-primary-strong data-highlighted:bg-primary-hover'
+                        : 'data-highlighted:bg-tint-hover'
+                )}
+            >
+                {renderLeadingIcon(leadingIcon, active)}
                 {label}
-                <Icon icon="chevron-right" className="size-3 shrink-0 opacity-6" />
+                <Icon icon="chevron-right" className="ml-auto size-3 shrink-0 opacity-6" />
             </Menu.SubmenuTrigger>
             <Menu.Portal>
                 <Menu.Positioner collisionPadding={8} className={DROPDOWN_POSITIONER_CLASS}>
@@ -225,6 +230,21 @@ export function DropdownSubMenu(props: { children: React.ReactNode; label: React
                 </Menu.Positioner>
             </Menu.Portal>
         </Menu.SubmenuRoot>
+    );
+}
+
+function renderLeadingIcon(leadingIcon: IconName | React.ReactNode, active: boolean) {
+    if (!leadingIcon) {
+        return null;
+    }
+    if (typeof leadingIcon !== 'string') {
+        return leadingIcon;
+    }
+    return (
+        <Icon
+            icon={leadingIcon as IconName}
+            className={tcls('size-4 shrink-0', active ? 'text-primary' : 'text-tint-subtle')}
+        />
     );
 }
 

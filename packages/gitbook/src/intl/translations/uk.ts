@@ -31,6 +31,7 @@ export const uk: TranslationLanguage = {
     search_scope_section_current_description: 'Лише поточний розділ',
     search_scope_section_all: 'Уся документація',
     search_scope_section_all_description: 'Усі розділи документації',
+    search_scope_section_group_all: 'Усе в ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Лише поточний варіант',
     search_scope_variant_all: 'Увесь вміст',

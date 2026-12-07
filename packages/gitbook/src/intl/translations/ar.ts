@@ -31,6 +31,7 @@ export const ar: TranslationLanguage = {
     search_scope_section_current_description: 'القسم الحالي فقط',
     search_scope_section_all: 'كل الوثائق',
     search_scope_section_all_description: 'كل أقسام الوثائق',
+    search_scope_section_group_all: 'كل محتوى ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'النسخة الحالية فقط',
     search_scope_variant_all: 'كل المحتوى',

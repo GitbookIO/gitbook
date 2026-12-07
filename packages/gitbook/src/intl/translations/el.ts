@@ -31,6 +31,7 @@ export const el: TranslationLanguage = {
     search_scope_section_current_description: 'Μόνο η τρέχουσα ενότητα',
     search_scope_section_all: 'Όλη η τεκμηρίωση',
     search_scope_section_all_description: 'Όλες οι ενότητες της τεκμηρίωσης',
+    search_scope_section_group_all: 'Όλα στο ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Μόνο η τρέχουσα παραλλαγή',
     search_scope_variant_all: 'Όλο το περιεχόμενο',

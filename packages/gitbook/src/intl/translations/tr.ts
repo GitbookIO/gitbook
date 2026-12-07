@@ -31,6 +31,7 @@ export const tr: TranslationLanguage = {
     search_scope_section_current_description: 'Yalnızca geçerli bölüm',
     search_scope_section_all: 'Tüm dokümanlar',
     search_scope_section_all_description: 'Dokümanların tüm bölümleri',
+    search_scope_section_group_all: 'Tüm ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Yalnızca geçerli varyant',
     search_scope_variant_all: 'Tüm içerik',

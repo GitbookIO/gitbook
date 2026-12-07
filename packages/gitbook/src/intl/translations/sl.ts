@@ -31,6 +31,7 @@ export const sl: TranslationLanguage = {
     search_scope_section_current_description: 'Samo trenutni razdelek',
     search_scope_section_all: 'Vsa dokumentacija',
     search_scope_section_all_description: 'Vsi razdelki dokumentacije',
+    search_scope_section_group_all: 'Vse v ${1}',
     search_scope_variant_current: '${1}',
     search_scope_variant_current_description: 'Samo trenutna različica',
     search_scope_variant_all: 'Vsa vsebina',
