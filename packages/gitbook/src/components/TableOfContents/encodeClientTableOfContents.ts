@@ -93,7 +93,6 @@ export async function encodeClientTableOfContents(
                         icon: page.icon,
                         pathnames: getSiteSpacePagePaths(context.siteSpace, rootPages, page),
                         descendants,
-                        // @ts-expect-error -- `expanded` isn't in the pinned @gitbook/api yet; remove when bumping it.
                         expanded: descendants && page.expanded ? true : undefined,
                         primaryTag,
                         openAPIOperation: getOpenAPIOperationPageProps(page),

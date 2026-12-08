@@ -64,7 +64,6 @@ export async function SiteLayout(props: {
     const { customization } = context;
     const { ai } = customization;
     const aiGreeting = (context.locale && ai?.localizedGreeting?.[context.locale]) ?? ai?.greeting;
-    // @ts-expect-error -- `buttonStyle` isn't in the pinned @gitbook/api yet; remove when bumping it.
     const aiButtonStyle = ai?.buttonStyle;
     // Scripts are disabled when tracking is disabled
     const scripts = withTracking ? context.scripts : [];
