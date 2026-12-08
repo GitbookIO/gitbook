@@ -213,6 +213,7 @@ export function SearchContainer({
                 onSearch={setQuery}
                 onAskAssistant={askInAssistant}
                 scope={searchProps.withVariants || searchProps.withSections ? scopeControl : null}
+                origin={searchInputRef}
             />
         ) : null;
 
