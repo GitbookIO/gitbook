@@ -95,7 +95,7 @@ export function SearchFullScreen(props: {
                         {scope ? (
                             <SearchFullScreenTabs
                                 scope={scope}
-                                className={tcls(CONTAINER_CLASSNAME, 'animate-blur-in')}
+                                className={tcls(CONTAINER_CLASSNAME, 'mt-2 animate-blur-in')}
                             />
                         ) : null}
                         <div
