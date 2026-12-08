@@ -4,7 +4,6 @@ import { Dialog } from '@base-ui/react/dialog';
 import React from 'react';
 
 import { Button } from '../primitives';
-import { KeyboardShortcut } from '../primitives/KeyboardShortcut';
 import { SearchFullScreenAnswer } from './SearchFullScreenAnswer';
 import { SearchFullScreenFilters } from './SearchFullScreenFilters';
 import { SearchResults, type SearchResultsRef } from './SearchResults';
@@ -12,6 +11,9 @@ import { SearchScopeControl, type SearchScopeControlProps } from './SearchScopeC
 import type { ResultType } from './useSearchResults';
 import { tString, useLanguage } from '@/intl/client';
 import { tcls } from '@/lib/tailwind';
+
+/** The header and the content line up on the same width. */
+const CONTAINER_CLASSNAME = 'mx-auto flex w-full max-w-5xl px-4 sm:px-6';
 
 /**
  * Search that takes over the screen: the query on top, the filters beside, and the AI answer above
@@ -81,15 +83,15 @@ export function SearchFullScreen(props: {
                     className="outline-hidden data-ending-style:opacity-0 data-starting-style:opacity-0 data-ending-style:duration-150 data-ending-style:ease-in fixed inset-0 z-50 flex flex-col bg-tint-base transition-opacity duration-200 ease-out"
                 >
                     <div className="relative shrink-0 border-b border-tint-subtle">
-                        <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
+                        <div className={tcls(CONTAINER_CLASSNAME, 'items-center gap-2 py-3')}>
                             {input}
                             <Button
-                                variant="secondary"
+                                variant="blank"
                                 size="medium"
+                                iconOnly
+                                icon="close"
                                 label={tString(language, 'close')}
-                                trailing={
-                                    <KeyboardShortcut keys={['esc']} className="max-md:hidden" />
-                                }
+                                className="shrink-0"
                                 onClick={onClose}
                             />
                         </div>
@@ -104,7 +106,7 @@ export function SearchFullScreen(props: {
                         </div>
                     </div>
                     <div className="min-h-0 flex-1 overflow-y-auto">
-                        <div className="mx-auto flex w-full max-w-6xl gap-10 px-4 sm:px-6">
+                        <div className={tcls(CONTAINER_CLASSNAME, 'gap-10')}>
                             <aside
                                 aria-label={tString(language, 'search_scope_title')}
                                 className="sticky top-0 hidden w-56 shrink-0 self-start py-6 lg:block"
@@ -116,7 +118,7 @@ export function SearchFullScreen(props: {
                                     onSearch={onSearch}
                                 />
                             </aside>
-                            <div className="flex min-w-0 max-w-3xl flex-1 flex-col gap-6 py-6">
+                            <div className="flex min-w-0 flex-1 flex-col gap-6 py-6">
                                 {scope ? (
                                     // The sidebar's filters, as a toolbar where it doesn't fit.
                                     <div className="animate-blur-in -my-2 flex text-sm text-tint lg:hidden">
