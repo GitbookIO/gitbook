@@ -304,6 +304,40 @@ describe('Site OAuth consent middleware', () => {
     });
 });
 
+describe('Visitor logout middleware', () => {
+    it('never caches the logout response, even on adaptive content', async () => {
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({
+                site: 'site_1',
+                siteSpace: 'variant',
+                space: 'space',
+                organization: 'org',
+                apiToken: 'content-token',
+                pathname: '~gitbook/auth/logout',
+                basePath: '/',
+                siteBasePath: '/',
+                canonicalUrl: 'https://docs.example.com/~gitbook/auth/logout',
+                contextId: 'context-1',
+                complete: true,
+            })
+        );
+        const url = 'https://docs.example.com/~gitbook/auth/logout';
+        const request = new NextRequest(url, { headers: signedGitBookURLHeaders(url) });
+        const cookiesSpy = spyOn(nextHeaders, 'cookies').mockResolvedValue(
+            RequestCookiesAdapter.seal(request.cookies)
+        );
+        let response;
+        try {
+            response = await middleware(request);
+        } finally {
+            cookiesSpy.mockRestore();
+        }
+
+        expect(response.headers.get('x-middleware-rewrite')).not.toBeNull();
+        expect(response.headers.get('cache-control')).toBe('no-store');
+    });
+});
+
 describe('Trailing-slash normalization middleware', () => {
     it.each(['GET', 'HEAD'])(
         'returns 308 with bounded cache-control for %s without calling the API',

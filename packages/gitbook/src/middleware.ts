@@ -887,7 +887,12 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
 
         // When we use adaptive content, we want to ensure that the cache is not used at all on the client side.
         // Vercel already set this header, this is needed in OpenNext.
-        if (siteURLData.contextId && !siteRequestURL.pathname.endsWith('~gitbook/site-index')) {
+        if (pathname === '~gitbook/auth/logout') {
+            response.headers.set('cache-control', 'no-store');
+        } else if (
+            siteURLData.contextId &&
+            !siteRequestURL.pathname.endsWith('~gitbook/site-index')
+        ) {
             response.headers.set('cache-control', 'public, max-age=0, must-revalidate');
         }
 
