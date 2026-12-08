@@ -9,10 +9,12 @@ import {
     isXML,
     isYAML,
 } from '../contentTypeChecks';
+import type { OpenAPIClientContext } from '../context';
 import { generateMediaTypeExamples, generateSchemaExample } from '../generateSchemaExample';
 import { json2xml } from '../json2xml';
 import { stringifyOpenAPI } from '../stringifyOpenAPI';
 import type { OpenAPIOperationData } from '../types';
+import { getDisplayedResponses, getExamplesFromMediaTypeObject } from '../util/example';
 import { checkIsReference } from '../utils';
 import type {
     TryItBodyField,
@@ -20,22 +22,26 @@ import type {
     TryItOperation,
     TryItParameter,
     TryItParameterLocation,
+    TryItResponseExample,
     TryItSecurityOption,
 } from './types';
 
 const PARAMETER_LOCATIONS = new Set<string>(['path', 'query', 'header', 'cookie']);
 
-/**
- * Reduce an operation to what the Try it panel needs, so the client never receives the full
- * (possibly huge, possibly circular) dereferenced operation.
- */
-export function buildTryItOperation(data: OpenAPIOperationData): TryItOperation {
+/** Built when the panel opens, so the docs never pay for it. */
+export function buildTryItOperation(args: {
+    data: OpenAPIOperationData;
+    context: Pick<OpenAPIClientContext, 'translation'>;
+}): TryItOperation {
+    const { data, context } = args;
     return {
         method: data.method,
         path: data.path,
+        deprecated: Boolean(data.operation.deprecated),
         parameters: buildParameters(data.operation.parameters),
         body: buildBody(data.operation.requestBody),
         securityOptions: buildSecurityOptions(data),
+        responses: buildResponses({ responses: data.operation.responses, context }),
     };
 }
 
@@ -168,6 +174,34 @@ function buildSecurityOptions(data: OpenAPIOperationData): TryItSecurityOption[]
         }
     }
     return Array.from(options.values());
+}
+
+/** The response examples the docs show next to the operation, in the same order. */
+function buildResponses(args: {
+    responses: OpenAPIV3.OperationObject['responses'];
+    context: Pick<OpenAPIClientContext, 'translation'>;
+}): TryItResponseExample[] {
+    const { responses, context } = args;
+    return getDisplayedResponses(responses ?? {}).flatMap(([status, response]) => {
+        if (checkIsReference(response)) {
+            return [];
+        }
+        const [mediaType, mediaTypeObject] = Object.entries(response.content ?? {})[0] ?? [];
+        const example =
+            mediaType && mediaTypeObject
+                ? getExamplesFromMediaTypeObject({ mediaType, mediaTypeObject, context })[0]
+                      ?.example.value
+                : undefined;
+        return [
+            {
+                status,
+                ...(response.description ? { description: response.description } : {}),
+                ...(example !== undefined && mediaType
+                    ? { example: formatBodyExample(mediaType, example) }
+                    : {}),
+            },
+        ];
+    });
 }
 
 function describeField(

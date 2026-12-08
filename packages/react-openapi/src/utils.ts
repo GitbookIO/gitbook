@@ -186,7 +186,7 @@ export function getStatusCodeClassName(statusCode: number | string): string {
         case 2:
             return 'success';
         case 3:
-            return 'redirect';
+            return 'redirection';
         case 4:
         case 5:
             return 'error';

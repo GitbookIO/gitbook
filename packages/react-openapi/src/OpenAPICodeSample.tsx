@@ -10,7 +10,6 @@ import {
 import { OpenAPICodeSampleBody } from './OpenAPICodeSampleSelector';
 import { OpenAPITryItButton } from './OpenAPITryItButton';
 import { stringifyOpenAPI } from './stringifyOpenAPI';
-import { buildTryItOperation } from './tryit/buildTryItOperation';
 import type { OpenAPIOperationData } from './types';
 import { mergeHeaders } from './util/headers';
 import { getAllServerOrigins, getDefaultServerURL, hasValidServerHost } from './util/server';
@@ -206,7 +205,7 @@ function OpenAPICodeSampleFooter(props: {
     context: OpenAPIContext;
 }) {
     const { data, context, renderers } = props;
-    const { method, securities, servers } = data;
+    const { method, servers } = data;
     const { specUrl } = context;
     const hideTryItPanel = data['x-hideTryItPanel'] || data.operation['x-hideTryItPanel'];
     const hasMultipleMediaTypes =
@@ -240,9 +239,7 @@ function OpenAPICodeSampleFooter(props: {
                 <OpenAPITryItButton
                     context={resolveTryItClientContext(context, servers)}
                     withProxy={Boolean(data.operation['x-enable-proxy'] ?? data['x-enable-proxy'])}
-                    operation={buildTryItOperation(data)}
-                    securities={securities}
-                    servers={servers}
+                    data={data}
                 />
             )}
         </div>

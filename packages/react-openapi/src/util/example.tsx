@@ -11,7 +11,7 @@ import { checkIsReference } from '../utils';
  */
 export function getExampleFromReference(
     ref: OpenAPIV3.ReferenceObject,
-    context: OpenAPIContext
+    context: Pick<OpenAPIContext, 'translation'>
 ): OpenAPIV3.ExampleObject {
     return {
         summary: tString(context.translation, 'unresolved_reference'),
@@ -25,7 +25,7 @@ export function getExampleFromReference(
 export function getExamplesFromMediaTypeObject(args: {
     mediaType: string;
     mediaTypeObject: OpenAPIV3.MediaTypeObject;
-    context: OpenAPIContext;
+    context: Pick<OpenAPIContext, 'translation'>;
 }): { key: string; example: OpenAPIV3.ExampleObject }[] {
     const { mediaTypeObject, mediaType, context } = args;
     if (mediaTypeObject.examples) {
@@ -131,4 +131,30 @@ function getSyntaxFromMediaType(mediaType: string): string {
     }
 
     return 'text';
+}
+
+/** Responses in the order the docs show them (200 first, `default` last), without hidden ones. */
+export function getDisplayedResponses(responses: OpenAPIV3.ResponsesObject) {
+    return Object.entries(responses)
+        .sort(([a], [b]) => {
+            if (a === 'default') {
+                return 1;
+            }
+            if (b === 'default') {
+                return -1;
+            }
+            if (a === '200') {
+                return -1;
+            }
+            if (b === '200') {
+                return 1;
+            }
+            return Number(a) - Number(b);
+        })
+        .filter(
+            ([_, responseObject]) =>
+                responseObject &&
+                typeof responseObject === 'object' &&
+                !responseObject['x-hideSample']
+        );
 }

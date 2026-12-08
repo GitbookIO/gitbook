@@ -6,6 +6,7 @@ import { useCallback } from 'react';
 import { useStore } from 'zustand';
 
 import { getOrCreateStoreByKey } from './getOrCreateStoreByKey';
+import { useOpenAPIPortalContainer } from './OpenAPIPortalContainer';
 import { OpenAPITooltip } from './OpenAPITooltip';
 
 export type Key = string | number;
@@ -61,6 +62,7 @@ export function OpenAPISelect<T extends OpenAPISelectItem>(props: OpenAPISelectP
     } = props;
 
     const state = useSelectState(stateKey, defaultValue ?? items[0]?.key);
+    const portalContainer = useOpenAPIPortalContainer();
     const selected = items.find((item) => item.key === state.key) || items[0];
     const [side, align] = (placement ?? 'bottom start').split(' ') as [
         'bottom' | 'top',
@@ -101,7 +103,7 @@ export function OpenAPISelect<T extends OpenAPISelectItem>(props: OpenAPISelectP
                     trigger
                 )}
             </div>
-            <Select.Portal>
+            <Select.Portal container={portalContainer}>
                 <Select.Positioner
                     className="openapi-select-positioner"
                     side={side}

@@ -1,62 +1,79 @@
 'use client';
 
-import clsx from 'classnames';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import type { OpenAPIClientContext } from '../context';
+import { formatPath } from '../formatPath';
+import { OpenAPICopyButton } from '../OpenAPICopyButton';
 import { OpenAPIMethodBadge } from '../OpenAPIMethodBadge';
+import { OpenAPIPortalContainer } from '../OpenAPIPortalContainer';
 import { useOpenAPIPrefillContext } from '../OpenAPIPrefillContextProvider';
-import { t } from '../translate';
+import { OpenAPISelect } from '../OpenAPISelect';
+import { t, tString } from '../translate';
 import type { TranslationKey } from '../translations';
 import type { OpenAPICustomSecurityScheme, OpenAPIOperationData } from '../types';
 import { interpolateServerURL, isValidServerHost } from '../util/server';
 import { resolveTryItPrefillForOperation, resolveTryItServers } from '../util/tryit-prefill';
-import { getStatusCodeClassName } from '../utils';
+import { buildTryItOperation } from './buildTryItOperation';
 import {
     type TryItExtraParameter,
     type TryItValues,
-    authKey,
     buildTryItRequest,
     fieldKey,
     prefillAuthValues,
     resolveServerURL,
     toProxyRequest,
 } from './request';
-import { type TryItResponse, formatBytes, readTryItResponse } from './response';
+import {
+    getStreamKind,
+    readTryItResponse,
+    readTryItResponseMeta,
+    readTryItStream,
+} from './response';
 import {
     getTryItApiScope,
     getTryItApiSession,
     getTryItOperationSession,
     saveTryItOperationSession,
 } from './session';
-import type { TryItField, TryItOperation, TryItParameter, TryItParameterLocation } from './types';
+import { TryItAuth } from './TryItAuth';
+import { Field, ParameterTable, initialFieldValues, nextExtraId } from './TryItFields';
+import { type TryItCheck, type TryItResponseState, TryItResponsePanel } from './TryItResponse';
+import { TryItSection } from './TryItSection';
+import type { TryItParameterLocation } from './types';
 
 export interface OpenAPITryItDialogProps {
-    operation: TryItOperation;
-    securities: OpenAPIOperationData['securities'];
-    servers: OpenAPIOperationData['servers'];
+    data: OpenAPIOperationData;
     withProxy: boolean;
     context: OpenAPIClientContext;
     onClose: () => void;
 }
 
-type ResponseState =
-    | { type: 'idle' }
-    | { type: 'sending' }
-    | { type: 'error'; message: string }
-    | { type: 'done'; response: TryItResponse };
+type SectionName = 'server' | 'auth' | TryItParameterLocation | 'body';
+
+// ponytail: a long stream keeps its last events only; add paging if readers need the whole log.
+const MAX_STREAM_EVENTS = 500;
+const SECTION_TITLES: Record<TryItParameterLocation, TranslationKey> = {
+    path: 'path_parameters',
+    query: 'query_parameters',
+    header: 'header_parameters',
+    cookie: 'cookie_parameters',
+};
 
 let unscopedDialogs = 0;
-let extraIds = 0;
-const nextExtraId = () => ++extraIds;
 
 /** Loaded only after a reader opens Try it. */
 export function OpenAPITryItDialog(props: OpenAPITryItDialogProps) {
-    const { operation, securities, servers, withProxy, context, onClose } = props;
+    const { data, withProxy, context, onClose } = props;
+    const { securities, servers } = data;
     const { translation } = context;
     const dialogRef = useRef<HTMLDialogElement>(null);
+    // Popups of the docs' selects and tooltips render in the dialog, or they open behind it.
+    const [portalContainer, setPortalContainer] = useState<HTMLDialogElement | null>(null);
     const titleId = useId();
+    const sectionId = (name: SectionName) => `${titleId}-${name}`;
     const getPrefillInputContext = useOpenAPIPrefillContext();
+    const [operation] = useState(() => buildTryItOperation({ data, context }));
 
     // Prefill is read once, when the dialog opens, like a form's initial values.
     const [initial] = useState(() => {
@@ -153,6 +170,14 @@ export function OpenAPITryItDialog(props: OpenAPITryItDialogProps) {
                 ? []
                 : [{ id: nextExtraId(), in: 'header', name: 'Accept', value: '*/*' }])
     );
+    const [closed, setClosed] = useState<Partial<Record<SectionName, boolean>>>(() => ({
+        query: !operation.parameters.some((parameter) => parameter.in === 'query'),
+        header: !operation.parameters.some((parameter) => parameter.in === 'header'),
+    }));
+    const [state, setState] = useState<TryItResponseState>({ type: 'idle' });
+    const [showMissing, setShowMissing] = useState(false);
+    const abortRef = useRef<AbortController | null>(null);
+    const pressedBackdropRef = useRef(false);
 
     useEffect(() => {
         saveTryItOperationSession(saved.scope, operation, {
@@ -176,7 +201,7 @@ export function OpenAPITryItDialog(props: OpenAPITryItDialogProps) {
 
     // API-wide values are saved only when the reader changes them, so prefill and defaults
     // never get frozen into the session.
-    const updateAuth = (key: string, value: string) => {
+    const updateAuth = ({ key, value }: { key: string; value: string }) => {
         setAuth((current) => ({ ...current, [key]: value }));
         if (value) {
             api.auth[key] = value;
@@ -190,40 +215,56 @@ export function OpenAPITryItDialog(props: OpenAPITryItDialogProps) {
             api.serverVariables[server.url] = variables;
         }
     };
-    const [state, setState] = useState<ResponseState>({ type: 'idle' });
-    const [showMissing, setShowMissing] = useState(false);
-    const abortRef = useRef<AbortController | null>(null);
-    const pressedBackdropRef = useRef(false);
 
-    const securitiesByName = useMemo(() => new Map(securities), [securities]);
     const securityOption = operation.securityOptions[securityIndex];
-    const schemes = (securityOption?.schemes ?? []).flatMap(
-        (name): [string, OpenAPICustomSecurityScheme][] => {
-            const scheme = securitiesByName.get(name);
-            return scheme ? [[name, scheme]] : [];
-        }
+    const schemes = useMemo(
+        () =>
+            (securityOption?.schemes ?? []).flatMap(
+                (name): [string, OpenAPICustomSecurityScheme][] => {
+                    const scheme = securities.find(([key]) => key === name)?.[1];
+                    return scheme ? [[name, scheme]] : [];
+                }
+            ),
+        [securityOption, securities]
     );
-
-    const values: TryItValues = {
-        server,
-        serverVariables,
-        schemes,
-        auth,
-        parameters,
-        enabledParameters,
-        mediaType,
-        bodyText,
-        bodyFields,
-        bodyFiles,
-        extraParameters,
-    };
-    const request = buildTryItRequest(operation, values);
+    const values: TryItValues = useMemo(
+        () => ({
+            server,
+            serverVariables,
+            schemes,
+            auth,
+            parameters,
+            enabledParameters,
+            mediaType,
+            bodyText,
+            bodyFields,
+            bodyFiles,
+            extraParameters,
+        }),
+        [
+            server,
+            serverVariables,
+            schemes,
+            auth,
+            parameters,
+            enabledParameters,
+            mediaType,
+            bodyText,
+            bodyFields,
+            bodyFiles,
+            extraParameters,
+        ]
+    );
+    const request = useMemo(() => buildTryItRequest(operation, values), [operation, values]);
+    const serverURL = resolveServerURL(server, serverVariables);
+    const busy = state.type === 'sending' || (state.type === 'stream' && !state.done);
 
     useEffect(() => {
         const dialog = dialogRef.current;
         if (dialog && !dialog.open) {
             dialog.showModal();
         }
+        setPortalContainer(dialog);
         return () => abortRef.current?.abort();
     }, []);
 
@@ -235,6 +276,29 @@ export function OpenAPITryItDialog(props: OpenAPITryItDialogProps) {
             }
         };
     }, [blobUrl]);
+
+    /** Open a section, then bring it into view and focus its first input. */
+    const reveal = (name: SectionName) => {
+        setClosed((current) => ({ ...current, [name]: false }));
+        requestAnimationFrame(() => {
+            const section = document.getElementById(sectionId(name));
+            section?.scrollIntoView({ block: 'start' });
+            section
+                ?.querySelector<HTMLElement>('input, select, textarea')
+                ?.focus({ preventScroll: true });
+        });
+    };
+
+    const stop = () => {
+        abortRef.current?.abort();
+        setState((current) =>
+            current.type === 'stream'
+                ? { ...current, done: true }
+                : current.type === 'sending'
+                  ? { type: 'idle' }
+                  : current
+        );
+    };
 
     const send = async () => {
         if (request.missing.length > 0) {
@@ -257,6 +321,36 @@ export function OpenAPITryItDialog(props: OpenAPITryItDialogProps) {
                 body: finalRequest.body,
                 signal: controller.signal,
             });
+            const streamKind = getStreamKind(response.headers.get('content-type') ?? '');
+            if (streamKind && response.body) {
+                setState({
+                    type: 'stream',
+                    meta: readTryItResponseMeta({ response, startedAt }),
+                    events: [],
+                    size: 0,
+                    done: false,
+                });
+                const size = await readTryItStream({
+                    body: response.body,
+                    kind: streamKind,
+                    onEvent: (event) =>
+                        setState((current) =>
+                            current.type === 'stream'
+                                ? {
+                                      ...current,
+                                      events: [
+                                          ...current.events,
+                                          { ...event, time: clock() },
+                                      ].slice(-MAX_STREAM_EVENTS),
+                                  }
+                                : current
+                        ),
+                });
+                setState((current) =>
+                    current.type === 'stream' ? { ...current, size, done: true } : current
+                );
+                return;
+            }
             const result = await readTryItResponse(response, startedAt);
             if (controller.signal.aborted) {
                 if (result.blobUrl) {
@@ -276,7 +370,7 @@ export function OpenAPITryItDialog(props: OpenAPITryItDialogProps) {
         }
     };
 
-    const updateParameter = (key: string, value: string) => {
+    const updateParameter = ({ key, value }: { key: string; value: string }) => {
         setParameters((current) => ({ ...current, [key]: value }));
         // Typing into an unchecked optional parameter means the reader wants it sent.
         if (value) {
@@ -285,53 +379,86 @@ export function OpenAPITryItDialog(props: OpenAPITryItDialogProps) {
             );
         }
     };
-    const toggleParameter = (key: string, enabled: boolean) =>
-        setEnabledParameters((current) => ({ ...current, [key]: enabled }));
 
-    const renderFieldSection = (location: TryItParameterLocation, label: TranslationKey) => {
-        const items = operation.parameters.filter((parameter) => parameter.in === location);
-        if (items.length === 0) {
+    const section = (name: SectionName) => ({
+        id: sectionId(name),
+        open: !closed[name],
+        onToggle: () => setClosed((current) => ({ ...current, [name]: !current[name] })),
+        context,
+    });
+
+    const renderParameters = (location: TryItParameterLocation) => {
+        const declared = operation.parameters.filter((parameter) => parameter.in === location);
+        const table = location === 'query' || location === 'header' ? location : null;
+        if (declared.length === 0 && !table) {
             return null;
         }
+        const added = extraParameters
+            .filter((item) => item.in === location && item.name.trim())
+            .map((item) => item.name.trim());
         return (
-            <Section title={t(translation, label)}>
+            <TryItSection
+                key={location}
+                {...section(location)}
+                title={t(translation, SECTION_TITLES[location])}
+                status={
+                    declared.length === 0 && added.length > 0
+                        ? t(translation, 'tryit_sends', added.join(', '))
+                        : null
+                }
+            >
                 {location === 'cookie' && !(withProxy && context.proxyUrl) ? (
                     <p className="openapi-tryit-hint">
                         {t(translation, 'tryit_cookies_need_proxy')}
                     </p>
                 ) : null}
-                {items.map((parameter) => (
-                    <Field
-                        key={fieldKey(parameter)}
-                        field={parameter}
-                        invalid={showMissing}
-                        value={parameters[fieldKey(parameter)] ?? ''}
-                        onChange={(value) => updateParameter(fieldKey(parameter), value)}
+                {table ? (
+                    <ParameterTable
+                        addLabel={t(
+                            translation,
+                            table === 'header' ? 'tryit_add_header' : 'tryit_add_query_parameter'
+                        )}
+                        location={table}
+                        declared={declared}
+                        values={parameters}
+                        enabled={enabledParameters}
+                        extras={extraParameters}
+                        showMissing={showMissing}
+                        translation={translation}
+                        onChange={(key, value) => updateParameter({ key, value })}
+                        onToggle={(key, enabled) =>
+                            setEnabledParameters((current) => ({ ...current, [key]: enabled }))
+                        }
+                        onExtrasChange={setExtraParameters}
                     />
-                ))}
-            </Section>
+                ) : (
+                    declared.map((parameter) => (
+                        <Field
+                            key={fieldKey(parameter)}
+                            field={parameter}
+                            invalid={showMissing}
+                            value={parameters[fieldKey(parameter)] ?? ''}
+                            onChange={(value) =>
+                                updateParameter({ key: fieldKey(parameter), value })
+                            }
+                        />
+                    ))
+                )}
+            </TryItSection>
         );
     };
 
-    const renderParameterTable = (
-        location: 'query' | 'header',
-        label: TranslationKey,
-        addLabel: TranslationKey
-    ) => (
-        <ParameterTable
-            title={t(translation, label)}
-            addLabel={t(translation, addLabel)}
-            location={location}
-            declared={operation.parameters.filter((parameter) => parameter.in === location)}
-            values={parameters}
-            enabled={enabledParameters}
-            extras={extraParameters}
-            showMissing={showMissing}
-            translation={translation}
-            onChange={updateParameter}
-            onToggle={toggleParameter}
-            onExtrasChange={setExtraParameters}
-        />
+    const checks: TryItCheck[] = [
+        ...(operation.securityOptions.length ? (['auth'] as const) : []),
+        ...(operation.parameters.some((parameter) => parameter.in === 'path')
+            ? (['path'] as const)
+            : []),
+        ...(operation.body ? (['body'] as const) : []),
+    ];
+    const pathValues = Object.fromEntries(
+        operation.parameters
+            .filter((parameter) => parameter.in === 'path')
+            .map((parameter) => [parameter.name, parameters[fieldKey(parameter)] ?? ''])
     );
 
     return (
@@ -351,671 +478,296 @@ export function OpenAPITryItDialog(props: OpenAPITryItDialogProps) {
                 }
             }}
         >
-            <form
-                className="openapi-tryit-layout"
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    void send();
-                }}
-            >
-                <header className="openapi-tryit-header">
-                    <OpenAPIMethodBadge method={operation.method} size="medium" />
-                    <code id={titleId} className="openapi-tryit-url" title={request.url}>
-                        <span className="openapi-tryit-url-server">
-                            {resolveServerURL(server, serverVariables)}
-                        </span>
-                        {operation.path.replace(
-                            /{([^}]+)}/g,
-                            (match, name: string) => parameters[`path:${name}`] || match
+            <OpenAPIPortalContainer.Provider value={portalContainer}>
+                <form
+                    className="openapi-tryit-layout"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        void send();
+                    }}
+                >
+                    <header className="openapi-tryit-header">
+                        <OpenAPIMethodBadge method={operation.method} size="medium" />
+                        {initial.servers.length > 1 ? (
+                            <OpenAPISelect
+                                stateKey="tryit-server"
+                                className="openapi-tryit-server"
+                                items={initial.servers.map((item, index) => ({
+                                    key: index,
+                                    label: item.description
+                                        ? `${item.description} · ${resolveServerURL(item, {})}`
+                                        : resolveServerURL(item, {}),
+                                }))}
+                                value={serverIndex}
+                                onChange={(key) => {
+                                    const index = Number(key);
+                                    const next = initial.servers[index];
+                                    setServerIndex(index);
+                                    api.serverURL = next?.url ?? null;
+                                    setServerVariables(
+                                        (next?.url ? api.serverVariables[next.url] : undefined) ??
+                                            {}
+                                    );
+                                }}
+                                icon={context.icons.chevronDown}
+                            >
+                                {(item) => item.label}
+                            </OpenAPISelect>
+                        ) : null}
+                        <code id={titleId} className="openapi-tryit-url" title={request.url}>
+                            {initial.servers.length > 1 ? null : (
+                                <span className="openapi-tryit-url-server">{serverURL}</span>
+                            )}
+                            {formatPath({ path: operation.path, values: pathValues })}
+                        </code>
+                        <OpenAPICopyButton
+                            value={request.url}
+                            label={tString(translation, 'copy_url')}
+                            context={context}
+                            className="openapi-tryit-icon-button"
+                        >
+                            {context.icons.copy}
+                        </OpenAPICopyButton>
+                        {busy ? (
+                            <button type="button" className="openapi-tryit-send" onClick={stop}>
+                                {t(translation, 'cancel')}
+                            </button>
+                        ) : (
+                            <button type="submit" className="openapi-tryit-send">
+                                {t(translation, 'send')}
+                            </button>
                         )}
-                    </code>
-                    {state.type === 'sending' ? (
                         <button
                             type="button"
-                            className="openapi-tryit-send"
-                            onClick={() => {
-                                abortRef.current?.abort();
-                                setState({ type: 'idle' });
-                            }}
+                            className="openapi-tryit-icon-button"
+                            aria-label={tString(translation, 'close')}
+                            onClick={() => dialogRef.current?.close()}
                         >
-                            {t(translation, 'cancel')}
+                            <svg aria-hidden="true" viewBox="0 0 16 16" fill="none">
+                                <path
+                                    d="M4 4l8 8M12 4l-8 8"
+                                    stroke="currentColor"
+                                    strokeWidth="1.5"
+                                    strokeLinecap="round"
+                                />
+                            </svg>
                         </button>
-                    ) : (
-                        <button type="submit" className="openapi-tryit-send">
-                            {t(translation, 'send')}
-                        </button>
-                    )}
-                    <button
-                        type="button"
-                        className="openapi-tryit-close"
-                        aria-label={String(t(translation, 'close'))}
-                        onClick={() => dialogRef.current?.close()}
-                    >
-                        <svg aria-hidden="true" viewBox="0 0 16 16" fill="none">
-                            <path
-                                d="M4 4l8 8M12 4l-8 8"
-                                stroke="currentColor"
-                                strokeWidth="1.5"
-                                strokeLinecap="round"
-                            />
-                        </svg>
-                    </button>
-                </header>
+                    </header>
 
-                <div className="openapi-tryit-body">
-                    <div className="openapi-tryit-request">
-                        {showMissing && request.missing.length > 0 ? (
-                            <p className="openapi-tryit-alert" role="alert">
-                                {t(
-                                    translation,
-                                    'tryit_missing_required',
-                                    request.missing.join(', ')
-                                )}
-                            </p>
-                        ) : null}
+                    <div className="openapi-tryit-body">
+                        <div className="openapi-tryit-request">
+                            {operation.deprecated ? (
+                                <p className="openapi-tryit-deprecated">
+                                    {t(translation, 'tryit_deprecated')}
+                                </p>
+                            ) : null}
+                            {showMissing && request.missing.length > 0 ? (
+                                <p className="openapi-tryit-alert" role="alert">
+                                    {t(
+                                        translation,
+                                        'tryit_missing_required',
+                                        request.missing.join(', ')
+                                    )}
+                                </p>
+                            ) : null}
 
-                        {initial.servers.length > 0 ? (
-                            <Section title={t(translation, 'server')}>
-                                {initial.servers.length > 1 ? (
-                                    <select
-                                        className="openapi-tryit-input"
-                                        aria-label={String(t(translation, 'server'))}
-                                        value={serverIndex}
-                                        onChange={(event) => {
-                                            const index = Number(event.target.value);
-                                            const next = initial.servers[index];
-                                            setServerIndex(index);
-                                            api.serverURL = next?.url ?? null;
-                                            setServerVariables(
-                                                (next?.url
-                                                    ? api.serverVariables[next.url]
-                                                    : undefined) ?? {}
-                                            );
-                                        }}
-                                    >
-                                        {initial.servers.map((item, index) => (
-                                            <option key={index} value={index}>
-                                                {item.description
-                                                    ? `${item.description} (${item.url})`
-                                                    : item.url}
-                                            </option>
-                                        ))}
-                                    </select>
-                                ) : null}
-                                {Object.entries(server?.variables ?? {}).map(([name, variable]) => (
-                                    <Field
-                                        key={name}
-                                        field={{
-                                            name,
-                                            required: true,
-                                            description: variable.description,
-                                            enum: variable.enum?.map(String),
-                                        }}
-                                        value={
-                                            serverVariables[name] ?? String(variable.default ?? '')
-                                        }
-                                        onChange={(value) =>
-                                            updateServerVariables({
-                                                ...serverVariables,
-                                                [name]: value,
-                                            })
-                                        }
-                                    />
-                                ))}
-                            </Section>
-                        ) : null}
-
-                        {operation.securityOptions.length > 0 ? (
-                            <Section title={t(translation, 'authorizations')}>
-                                {operation.securityOptions.length > 1 ? (
-                                    <select
-                                        className="openapi-tryit-input"
-                                        aria-label={String(t(translation, 'authorizations'))}
-                                        value={securityIndex}
-                                        onChange={(event) =>
-                                            setSecurityIndex(Number(event.target.value))
-                                        }
-                                    >
-                                        {operation.securityOptions.map((option, index) => (
-                                            <option key={index} value={index}>
-                                                {option.label || t(translation, 'tryit_no_auth')}
-                                            </option>
-                                        ))}
-                                    </select>
-                                ) : null}
-                                {schemes.map(([name, scheme]) => (
-                                    <AuthFields
-                                        key={name}
-                                        name={name}
-                                        scheme={scheme}
-                                        values={auth}
-                                        translation={translation}
-                                        onChange={updateAuth}
-                                    />
-                                ))}
-                            </Section>
-                        ) : null}
-
-                        {renderFieldSection('path', 'path_parameters')}
-                        {renderParameterTable(
-                            'query',
-                            'query_parameters',
-                            'tryit_add_query_parameter'
-                        )}
-                        {renderParameterTable('header', 'headers', 'tryit_add_header')}
-                        {renderFieldSection('cookie', 'cookie_parameters')}
-
-                        {operation.body && mediaType ? (
-                            <Section
-                                title={t(translation, 'body')}
-                                aside={
-                                    operation.body.mediaTypes.length > 1 ? (
-                                        <select
-                                            className="openapi-tryit-input openapi-tryit-input-small"
-                                            aria-label="Content-Type"
-                                            value={mediaTypeIndex}
-                                            onChange={(event) => {
-                                                const index = Number(event.target.value);
-                                                const next = operation.body?.mediaTypes[index];
-                                                setMediaTypeIndex(index);
-                                                setBodyText(next?.examples[0]?.value ?? '');
-                                                setBodyFields(
-                                                    initialFieldValues(next?.fields ?? [])
-                                                );
-                                                setBodyFiles({});
-                                            }}
-                                        >
-                                            {operation.body.mediaTypes.map((item, index) => (
-                                                <option key={item.mediaType} value={index}>
-                                                    {item.mediaType}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    ) : (
-                                        <span className="openapi-tryit-hint">
-                                            {mediaType.mediaType}
-                                        </span>
-                                    )
-                                }
-                            >
-                                {mediaType.kind === 'raw' ? (
-                                    <>
-                                        {mediaType.examples.length > 1 ? (
-                                            <select
-                                                className="openapi-tryit-input openapi-tryit-input-small"
-                                                aria-label="Example"
-                                                key={mediaTypeIndex}
-                                                defaultValue=""
-                                                onChange={(event) => {
-                                                    const example =
-                                                        mediaType.examples[
-                                                            Number(event.target.value)
-                                                        ];
-                                                    if (example) {
-                                                        setBodyText(example.value);
-                                                    }
-                                                }}
-                                            >
-                                                <option value="" disabled>
-                                                    Example
-                                                </option>
-                                                {mediaType.examples.map((example, index) => (
-                                                    <option key={index} value={index}>
-                                                        {example.label}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        ) : null}
-                                        <textarea
-                                            className="openapi-tryit-input openapi-tryit-code"
-                                            aria-label={String(t(translation, 'body'))}
-                                            spellCheck={false}
-                                            rows={Math.min(
-                                                18,
-                                                Math.max(4, bodyText.split('\n').length + 1)
-                                            )}
-                                            value={bodyText}
-                                            onChange={(event) => setBodyText(event.target.value)}
-                                        />
-                                    </>
-                                ) : mediaType.kind === 'binary' ? (
-                                    <input
-                                        type="file"
-                                        className="openapi-tryit-file"
-                                        aria-label={String(t(translation, 'body'))}
-                                        onChange={(event) =>
-                                            setBodyFiles({
-                                                '': Array.from(event.target.files ?? []),
-                                            })
-                                        }
-                                    />
-                                ) : (
-                                    mediaType.fields.map((field) =>
-                                        field.binary ? (
-                                            <label key={field.name} className="openapi-tryit-field">
-                                                <FieldLabel field={field} />
-                                                <input
-                                                    type="file"
-                                                    multiple
-                                                    className="openapi-tryit-file"
-                                                    onChange={(event) =>
-                                                        setBodyFiles((current) => ({
-                                                            ...current,
-                                                            [field.name]: Array.from(
-                                                                event.target.files ?? []
-                                                            ),
-                                                        }))
-                                                    }
-                                                />
-                                            </label>
-                                        ) : (
+                            {Object.keys(server?.variables ?? {}).length > 0 ? (
+                                <TryItSection
+                                    {...section('server')}
+                                    title={t(translation, 'server')}
+                                >
+                                    {Object.entries(server?.variables ?? {}).map(
+                                        ([name, variable]) => (
                                             <Field
-                                                key={field.name}
-                                                field={field}
-                                                invalid={showMissing}
-                                                value={bodyFields[field.name] ?? ''}
+                                                key={name}
+                                                field={{
+                                                    name,
+                                                    required: true,
+                                                    description: variable.description,
+                                                    enum: variable.enum?.map(String),
+                                                }}
+                                                value={
+                                                    serverVariables[name] ??
+                                                    String(variable.default ?? '')
+                                                }
                                                 onChange={(value) =>
-                                                    setBodyFields((current) => ({
-                                                        ...current,
-                                                        [field.name]: value,
-                                                    }))
+                                                    updateServerVariables({
+                                                        ...serverVariables,
+                                                        [name]: value,
+                                                    })
                                                 }
                                             />
                                         )
-                                    )
-                                )}
-                            </Section>
-                        ) : null}
-                    </div>
+                                    )}
+                                </TryItSection>
+                            ) : null}
 
-                    <ResponsePanel state={state} context={context} />
-                </div>
-            </form>
+                            {operation.securityOptions.length > 0 ? (
+                                <TryItAuth
+                                    {...section('auth')}
+                                    options={operation.securityOptions}
+                                    optionIndex={securityIndex}
+                                    schemes={schemes}
+                                    values={auth}
+                                    onOptionChange={setSecurityIndex}
+                                    onChange={updateAuth}
+                                />
+                            ) : null}
+
+                            {(['path', 'query', 'header', 'cookie'] as const).map(renderParameters)}
+
+                            {operation.body && mediaType ? (
+                                <TryItSection
+                                    {...section('body')}
+                                    title={t(translation, 'body')}
+                                    controls={
+                                        operation.body.mediaTypes.length > 1 ? (
+                                            <OpenAPISelect
+                                                stateKey="tryit-media-type"
+                                                items={operation.body.mediaTypes.map(
+                                                    (item, index) => ({
+                                                        key: index,
+                                                        label: item.mediaType,
+                                                    })
+                                                )}
+                                                value={mediaTypeIndex}
+                                                onChange={(key) => {
+                                                    const index = Number(key);
+                                                    const next = operation.body?.mediaTypes[index];
+                                                    setMediaTypeIndex(index);
+                                                    setBodyText(next?.examples[0]?.value ?? '');
+                                                    setBodyFields(
+                                                        initialFieldValues(next?.fields ?? [])
+                                                    );
+                                                    setBodyFiles({});
+                                                }}
+                                                icon={context.icons.chevronDown}
+                                                placement="bottom end"
+                                            >
+                                                {(item) => item.label}
+                                            </OpenAPISelect>
+                                        ) : (
+                                            <span className="openapi-tryit-media-type">
+                                                {mediaType.mediaType}
+                                            </span>
+                                        )
+                                    }
+                                >
+                                    {mediaType.kind === 'raw' ? (
+                                        <>
+                                            {mediaType.examples.length > 1 ? (
+                                                <select
+                                                    className="openapi-tryit-input openapi-tryit-input-small"
+                                                    aria-label="Example"
+                                                    key={mediaTypeIndex}
+                                                    defaultValue=""
+                                                    onChange={(event) => {
+                                                        const example =
+                                                            mediaType.examples[
+                                                                Number(event.target.value)
+                                                            ];
+                                                        if (example) {
+                                                            setBodyText(example.value);
+                                                        }
+                                                    }}
+                                                >
+                                                    <option value="" disabled>
+                                                        Example
+                                                    </option>
+                                                    {mediaType.examples.map((example, index) => (
+                                                        <option key={index} value={index}>
+                                                            {example.label}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            ) : null}
+                                            <textarea
+                                                className="openapi-tryit-input openapi-tryit-code"
+                                                aria-label={tString(translation, 'body')}
+                                                spellCheck={false}
+                                                rows={Math.min(
+                                                    18,
+                                                    Math.max(4, bodyText.split('\n').length + 1)
+                                                )}
+                                                value={bodyText}
+                                                onChange={(event) =>
+                                                    setBodyText(event.target.value)
+                                                }
+                                            />
+                                        </>
+                                    ) : mediaType.kind === 'binary' ? (
+                                        <input
+                                            type="file"
+                                            className="openapi-tryit-file"
+                                            aria-label={tString(translation, 'body')}
+                                            onChange={(event) =>
+                                                setBodyFiles({
+                                                    '': Array.from(event.target.files ?? []),
+                                                })
+                                            }
+                                        />
+                                    ) : (
+                                        mediaType.fields.map((field) =>
+                                            field.binary ? (
+                                                <Field
+                                                    key={field.name}
+                                                    field={field}
+                                                    value=""
+                                                    onChange={() => {}}
+                                                >
+                                                    <input
+                                                        type="file"
+                                                        multiple
+                                                        className="openapi-tryit-file"
+                                                        onChange={(event) =>
+                                                            setBodyFiles((current) => ({
+                                                                ...current,
+                                                                [field.name]: Array.from(
+                                                                    event.target.files ?? []
+                                                                ),
+                                                            }))
+                                                        }
+                                                    />
+                                                </Field>
+                                            ) : (
+                                                <Field
+                                                    key={field.name}
+                                                    field={field}
+                                                    invalid={showMissing}
+                                                    value={bodyFields[field.name] ?? ''}
+                                                    onChange={(value) =>
+                                                        setBodyFields((current) => ({
+                                                            ...current,
+                                                            [field.name]: value,
+                                                        }))
+                                                    }
+                                                />
+                                            )
+                                        )
+                                    )}
+                                </TryItSection>
+                            ) : null}
+                        </div>
+
+                        <div className="openapi-tryit-side">
+                            <TryItResponsePanel
+                                state={state}
+                                examples={operation.responses}
+                                checks={checks}
+                                host={serverURL.replace(/^https?:\/\//, '')}
+                                context={context}
+                                onCheck={reveal}
+                                onStop={stop}
+                            />
+                        </div>
+                    </div>
+                </form>
+            </OpenAPIPortalContainer.Provider>
         </dialog>
     );
 }
 
-function Section(props: {
-    title: React.ReactNode;
-    aside?: React.ReactNode;
-    children: React.ReactNode;
-}) {
-    return (
-        <section className="openapi-tryit-section">
-            <div className="openapi-tryit-section-header">
-                <h3 className="openapi-tryit-section-title">{props.title}</h3>
-                {props.aside}
-            </div>
-            {props.children}
-        </section>
-    );
-}
-
-function ParameterTable(props: {
-    title: React.ReactNode;
-    addLabel: React.ReactNode;
-    location: 'query' | 'header';
-    declared: TryItParameter[];
-    values: Record<string, string>;
-    enabled: Record<string, boolean>;
-    extras: TryItExtraParameter[];
-    showMissing: boolean;
-    translation: OpenAPIClientContext['translation'];
-    onChange: (key: string, value: string) => void;
-    onToggle: (key: string, enabled: boolean) => void;
-    onExtrasChange: (extras: TryItExtraParameter[]) => void;
-}) {
-    const { declared, extras, location, values, enabled, translation, onExtrasChange } = props;
-    const updateExtra = (index: number, patch: Partial<TryItExtraParameter>) =>
-        onExtrasChange(extras.map((item, i) => (i === index ? { ...item, ...patch } : item)));
-
-    return (
-        <Section title={props.title}>
-            <div className="openapi-tryit-table">
-                {declared.map((parameter) => {
-                    const key = fieldKey(parameter);
-                    const value = values[key] ?? '';
-                    const checked = parameter.required || enabled[key] !== false;
-                    const invalid = props.showMissing && parameter.required && value === '';
-                    return (
-                        <div key={key} className="openapi-tryit-row">
-                            <input
-                                type="checkbox"
-                                className="openapi-tryit-check"
-                                aria-label={parameter.name}
-                                checked={checked}
-                                disabled={parameter.required}
-                                onChange={(event) => props.onToggle(key, event.target.checked)}
-                            />
-                            <FieldLabel field={parameter} />
-                            <ValueInput
-                                field={parameter}
-                                value={value}
-                                invalid={invalid}
-                                onChange={(next) => props.onChange(key, next)}
-                            />
-                            <span />
-                        </div>
-                    );
-                })}
-                {extras.map((item, index) =>
-                    item.in === location ? (
-                        <div key={item.id ?? `extra-${index}`} className="openapi-tryit-row">
-                            <input
-                                type="checkbox"
-                                className="openapi-tryit-check"
-                                aria-label={item.name || String(t(translation, 'name'))}
-                                checked={item.enabled !== false}
-                                onChange={(event) =>
-                                    updateExtra(index, { enabled: event.target.checked })
-                                }
-                            />
-                            <input
-                                className="openapi-tryit-input"
-                                aria-label={String(t(translation, 'name'))}
-                                placeholder={String(t(translation, 'name'))}
-                                spellCheck={false}
-                                autoComplete="off"
-                                value={item.name}
-                                onChange={(event) =>
-                                    updateExtra(index, { name: event.target.value })
-                                }
-                            />
-                            <input
-                                className="openapi-tryit-input"
-                                aria-label={String(t(translation, 'value'))}
-                                placeholder={String(t(translation, 'value'))}
-                                spellCheck={false}
-                                autoComplete="off"
-                                value={item.value}
-                                onChange={(event) =>
-                                    updateExtra(index, { value: event.target.value })
-                                }
-                            />
-                            <button
-                                type="button"
-                                className="openapi-tryit-row-remove"
-                                aria-label={String(t(translation, 'tryit_remove'))}
-                                onClick={() => onExtrasChange(extras.filter((_, i) => i !== index))}
-                            >
-                                <svg aria-hidden="true" viewBox="0 0 16 16" fill="none">
-                                    <path
-                                        d="M4 4l8 8M12 4l-8 8"
-                                        stroke="currentColor"
-                                        strokeWidth="1.5"
-                                        strokeLinecap="round"
-                                    />
-                                </svg>
-                            </button>
-                        </div>
-                    ) : null
-                )}
-            </div>
-            <button
-                type="button"
-                className="openapi-tryit-add"
-                onClick={() =>
-                    onExtrasChange([
-                        ...extras,
-                        { id: nextExtraId(), in: location, name: '', value: '' },
-                    ])
-                }
-            >
-                + {props.addLabel}
-            </button>
-        </Section>
-    );
-}
-
-function FieldLabel(props: { field: TryItField }) {
-    const { field } = props;
-    return (
-        <span className="openapi-tryit-field-label">
-            <span className="openapi-tryit-field-name">{field.name}</span>
-            {field.required ? (
-                <span className="openapi-tryit-field-required" aria-hidden="true">
-                    *
-                </span>
-            ) : null}
-            {field.description ? (
-                <span className="openapi-tryit-field-description">{field.description}</span>
-            ) : null}
-        </span>
-    );
-}
-
-function Field(props: {
-    field: TryItField;
-    value: string;
-    invalid?: boolean;
-    onChange: (value: string) => void;
-}) {
-    const { field, value, invalid, onChange } = props;
-    return (
-        <label className="openapi-tryit-field">
-            <FieldLabel field={field} />
-            <ValueInput
-                field={field}
-                value={value}
-                invalid={Boolean(invalid && field.required && value === '')}
-                onChange={onChange}
-            />
-        </label>
-    );
-}
-
-function ValueInput(props: {
-    field: TryItField;
-    value: string;
-    invalid: boolean;
-    onChange: (value: string) => void;
-}) {
-    const { field, value, invalid, onChange } = props;
-    const className = clsx('openapi-tryit-input', invalid && 'openapi-tryit-invalid');
-    if (field.enum) {
-        return (
-            <select
-                className={className}
-                aria-label={field.name}
-                value={value}
-                required={field.required}
-                onChange={(event) => onChange(event.target.value)}
-            >
-                <option value="">{field.placeholder ? `${field.placeholder}…` : '—'}</option>
-                {value && !field.enum.includes(value) ? (
-                    <option value={value}>{value}</option>
-                ) : null}
-                {field.enum.map((option) => (
-                    <option key={option} value={option}>
-                        {option}
-                    </option>
-                ))}
-            </select>
-        );
-    }
-    return (
-        <input
-            className={className}
-            aria-label={field.name}
-            value={value}
-            placeholder={field.placeholder}
-            aria-invalid={invalid || undefined}
-            spellCheck={false}
-            autoComplete="off"
-            onChange={(event) => onChange(event.target.value)}
-        />
-    );
-}
-
-function AuthFields(props: {
-    name: string;
-    scheme: OpenAPICustomSecurityScheme;
-    values: Record<string, string>;
-    translation: OpenAPIClientContext['translation'];
-    onChange: (key: string, value: string) => void;
-}) {
-    const { name, scheme, values, translation, onChange } = props;
-    const isBasic = scheme.type === 'http' && scheme.scheme?.toLowerCase().includes('basic');
-
-    if (isBasic) {
-        return (
-            <div className="openapi-tryit-auth">
-                <Field
-                    field={{ name: `${name} · ${t(translation, 'username')}`, required: false }}
-                    value={values[authKey(name, 'username')] ?? ''}
-                    onChange={(value) => onChange(authKey(name, 'username'), value)}
-                />
-                <label className="openapi-tryit-field">
-                    <span className="openapi-tryit-field-label">
-                        <span className="openapi-tryit-field-name">
-                            {name} · {t(translation, 'password')}
-                        </span>
-                    </span>
-                    <input
-                        type="password"
-                        className="openapi-tryit-input"
-                        autoComplete="off"
-                        value={values[authKey(name, 'password')] ?? ''}
-                        onChange={(event) =>
-                            onChange(authKey(name, 'password'), event.target.value)
-                        }
-                    />
-                </label>
-            </div>
-        );
-    }
-
-    const label =
-        scheme.type === 'apiKey'
-            ? `${scheme.name ?? name} (${scheme.in})`
-            : scheme.type === 'http'
-              ? `Authorization (${scheme.scheme})`
-              : 'Authorization (Bearer)';
-
-    return (
-        <Field
-            field={{
-                name: label,
-                required: false,
-                description: scheme.description,
-                placeholder: placeholderForScheme(scheme),
-            }}
-            value={values[authKey(name)] ?? ''}
-            onChange={(value) => onChange(authKey(name), value)}
-        />
-    );
-}
-
-function placeholderForScheme(scheme: OpenAPICustomSecurityScheme) {
-    switch (scheme.type) {
-        case 'apiKey':
-            return 'YOUR_API_KEY';
-        case 'oauth2':
-        case 'openIdConnect':
-            return 'YOUR_OAUTH2_TOKEN';
-        default:
-            return 'YOUR_SECRET_TOKEN';
-    }
-}
-
-function ResponsePanel(props: { state: ResponseState; context: OpenAPIClientContext }) {
-    const { state, context } = props;
-    const { translation } = context;
-    const [tab, setTab] = useState<'body' | 'headers'>('body');
-
-    if (state.type === 'idle' || state.type === 'sending') {
-        return (
-            <div className="openapi-tryit-response openapi-tryit-response-empty" aria-live="polite">
-                {state.type === 'sending' ? (
-                    <span className="openapi-tryit-spinner" aria-hidden="true" />
-                ) : (
-                    t(translation, 'tryit_no_response')
-                )}
-            </div>
-        );
-    }
-
-    if (state.type === 'error') {
-        return (
-            <div className="openapi-tryit-response" aria-live="polite">
-                <p className="openapi-tryit-alert" role="alert">
-                    {t(translation, 'tryit_request_failed')}
-                </p>
-                <pre className="openapi-tryit-response-body">{state.message}</pre>
-            </div>
-        );
-    }
-
-    const { response } = state;
-    return (
-        <div className="openapi-tryit-response" aria-live="polite">
-            <div className="openapi-tryit-response-meta">
-                <span
-                    className={clsx(
-                        'openapi-statuscode',
-                        // The badge styles name the 3xx class `redirection`.
-                        `openapi-statuscode-${getStatusCodeClassName(response.status).replace('redirect', 'redirection')}`
-                    )}
-                >
-                    {response.status} {response.statusText}
-                </span>
-                <span>{response.durationMs} ms</span>
-                <span>{formatBytes(response.size)}</span>
-                <div className="openapi-tryit-tabs" role="tablist">
-                    {(['body', 'headers'] as const).map((key) => (
-                        <button
-                            key={key}
-                            type="button"
-                            role="tab"
-                            aria-selected={tab === key}
-                            className="openapi-tryit-tab"
-                            onClick={() => setTab(key)}
-                        >
-                            {t(translation, key)}
-                            {key === 'headers' ? ` (${response.headers.length})` : null}
-                        </button>
-                    ))}
-                </div>
-            </div>
-            {tab === 'headers' ? (
-                <dl className="openapi-tryit-headers">
-                    {response.headers.map(([name, value]) => (
-                        <div key={name}>
-                            <dt>{name}</dt>
-                            <dd>{value}</dd>
-                        </div>
-                    ))}
-                </dl>
-            ) : response.blobUrl ? (
-                <div className="openapi-tryit-binary">
-                    {response.isImage ? <img src={response.blobUrl} alt="" /> : null}
-                    <p>
-                        {t(translation, 'tryit_binary_response', formatBytes(response.size))}{' '}
-                        <a href={response.blobUrl} download>
-                            {t(translation, 'tryit_download')}
-                        </a>
-                    </p>
-                </div>
-            ) : (
-                <>
-                    {response.truncated ? (
-                        <p className="openapi-tryit-hint">
-                            {t(translation, 'tryit_truncated', formatBytes(512 * 1024))}
-                        </p>
-                    ) : null}
-                    <pre className="openapi-tryit-response-body">
-                        {response.text || t(translation, 'no_content')}
-                    </pre>
-                </>
-            )}
-        </div>
-    );
-}
-
-function initialFieldValues(fields: TryItField[]) {
-    return Object.fromEntries(
-        fields
-            .filter((field) => field.required && field.defaultValue !== undefined)
-            .map((field) => [field.name, field.defaultValue ?? ''])
-    );
+function clock() {
+    const now = new Date();
+    return `${now.toTimeString().slice(0, 8)}.${String(now.getMilliseconds()).padStart(3, '0')}`;
 }

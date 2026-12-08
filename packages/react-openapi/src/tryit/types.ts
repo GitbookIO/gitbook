@@ -35,11 +35,19 @@ export interface TryItSecurityOption {
     schemes: string[];
 }
 
-/** Everything the Try it panel needs about an operation, small and serializable. */
+export interface TryItResponseExample {
+    status: string;
+    description?: string;
+    example?: string;
+}
+
+/** What the Try it panel needs about an operation, built when the panel opens. */
 export interface TryItOperation {
     method: string;
     path: string;
+    deprecated: boolean;
     parameters: TryItParameter[];
     body: { required: boolean; mediaTypes: TryItMediaType[] } | null;
     securityOptions: TryItSecurityOption[];
+    responses: TryItResponseExample[];
 }

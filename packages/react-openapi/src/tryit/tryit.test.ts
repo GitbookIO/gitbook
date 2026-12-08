@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 
+import { translations } from '../translations';
 import type { OpenAPIOperationData } from '../types';
 import { buildTryItOperation } from './buildTryItOperation';
 import { type TryItValues, authKey, buildTryItRequest, toProxyRequest } from './request';
+import { type TryItStreamEvent, createStreamParser, getStreamKind } from './response';
+
+const context = { translation: translations.en };
 
 function operationData(overrides: Partial<OpenAPIOperationData> = {}): OpenAPIOperationData {
     return {
@@ -57,7 +61,7 @@ function operationData(overrides: Partial<OpenAPIOperationData> = {}): OpenAPIOp
 }
 
 function values(data: OpenAPIOperationData, overrides: Partial<TryItValues> = {}): TryItValues {
-    const operation = buildTryItOperation(data);
+    const operation = buildTryItOperation({ data: data, context });
     return {
         server: data.servers[0],
         serverVariables: {},
@@ -74,7 +78,7 @@ function values(data: OpenAPIOperationData, overrides: Partial<TryItValues> = {}
 
 describe('buildTryItOperation', () => {
     it('describes parameters with their defaults, placeholders and enums', () => {
-        const operation = buildTryItOperation(operationData());
+        const operation = buildTryItOperation({ data: operationData(), context });
         expect(operation.parameters).toEqual([
             {
                 name: 'petId',
@@ -111,7 +115,7 @@ describe('buildTryItOperation', () => {
     });
 
     it('turns JSON bodies into editable text and multipart bodies into fields', () => {
-        const { body } = buildTryItOperation(operationData());
+        const { body } = buildTryItOperation({ data: operationData(), context });
         expect(body?.required).toBe(true);
 
         const [json, multipart] = body?.mediaTypes ?? [];
@@ -128,7 +132,7 @@ describe('buildTryItOperation', () => {
     });
 
     it('lists each security requirement as an option', () => {
-        const { securityOptions } = buildTryItOperation(operationData());
+        const { securityOptions } = buildTryItOperation({ data: operationData(), context });
         expect(securityOptions).toEqual([
             { label: 'bearer', schemes: ['bearer'] },
             { label: 'key', schemes: ['key'] },
@@ -140,7 +144,7 @@ describe('buildTryItOperation', () => {
         data.operation.parameters = [
             { name: 'nested', in: 'query', schema: { type: 'boolean', default: true } },
         ];
-        expect(buildTryItOperation(data).parameters[0]).toMatchObject({
+        expect(buildTryItOperation({ data: data, context }).parameters[0]).toMatchObject({
             enum: ['true', 'false'],
             defaultValue: 'true',
         });
@@ -152,7 +156,7 @@ describe('buildTryItOperation', () => {
             { name: 'petId', in: 'path', description: 'path item' },
             { name: 'petId', in: 'path', description: 'operation' },
         ];
-        const { parameters } = buildTryItOperation(data);
+        const { parameters } = buildTryItOperation({ data: data, context });
         expect(parameters).toHaveLength(1);
         expect(parameters[0]?.description).toBe('operation');
     });
@@ -160,7 +164,7 @@ describe('buildTryItOperation', () => {
 
 describe('buildTryItRequest', () => {
     const data = operationData();
-    const operation = buildTryItOperation(data);
+    const operation = buildTryItOperation({ data: data, context });
     const [bearer, key] = data.securities;
 
     it('builds the URL, headers and JSON body', () => {
@@ -272,7 +276,7 @@ describe('buildTryItRequest', () => {
         ];
         arrays.operation.requestBody = undefined;
         const request = buildTryItRequest(
-            buildTryItOperation(arrays),
+            buildTryItOperation({ data: arrays, context }),
             values(arrays, { parameters: { 'query:id': '1, 2', 'query:tag': 'a,b' } })
         );
         expect(request.url).toBe('https://eu.example.com/v1/pets/{petId}?id=1&id=2&tag=a%2Cb');
@@ -283,7 +287,7 @@ describe('buildTryItRequest', () => {
         withHeader.operation.parameters = [{ name: 'authorization', in: 'header' }];
         withHeader.operation.requestBody = undefined;
         const request = buildTryItRequest(
-            buildTryItOperation(withHeader),
+            buildTryItOperation({ data: withHeader, context }),
             values(withHeader, {
                 schemes: bearer ? [bearer] : [],
                 auth: { [authKey('bearer')]: 'secret' },
@@ -298,7 +302,7 @@ describe('buildTryItRequest', () => {
         opaque.operation.requestBody = {
             content: { 'multipart/form-data': { schema: { type: 'object' } } },
         };
-        const operation = buildTryItOperation(opaque);
+        const operation = buildTryItOperation({ data: opaque, context });
         expect(operation.body?.mediaTypes[0]?.kind).toBe('raw');
         const request = buildTryItRequest(
             operation,
@@ -312,7 +316,7 @@ describe('buildTryItRequest', () => {
         extra.operation.parameters = [];
         extra.operation.requestBody = undefined;
         const request = buildTryItRequest(
-            buildTryItOperation(extra),
+            buildTryItOperation({ data: extra, context }),
             values(extra, {
                 schemes: bearer ? [bearer] : [],
                 auth: { [authKey('bearer')]: 'secret' },
@@ -332,7 +336,7 @@ describe('buildTryItRequest', () => {
         const checks = operationData();
         checks.operation.requestBody = undefined;
         const request = buildTryItRequest(
-            buildTryItOperation(checks),
+            buildTryItOperation({ data: checks, context }),
             values(checks, {
                 parameters: {
                     'path:petId': '1',
@@ -353,5 +357,54 @@ describe('buildTryItRequest', () => {
         );
         expect(request.url).toBe('https://eu.example.com/v1/pets/1?sort=asc');
         expect(request.headers).toEqual({ 'X-Trace': 'abc', Accept: '*/*' });
+    });
+});
+
+describe('buildTryItOperation, for the dialog', () => {
+    it('lists the response examples the docs show, in their order', () => {
+        const data = operationData();
+        data.operation.deprecated = true;
+        data.operation.responses = {
+            default: { description: 'Error' },
+            '404': { description: 'Not found', 'x-hideSample': true },
+            '200': { description: 'OK', content: { 'application/json': { example: { id: 1 } } } },
+        };
+        const operation = buildTryItOperation({ data, context });
+        expect(operation.deprecated).toBe(true);
+        expect(operation.responses.map((response) => response.status)).toEqual(['200', 'default']);
+        expect(JSON.parse(operation.responses[0]?.example ?? '')).toEqual({ id: 1 });
+    });
+});
+
+describe('streamed responses', () => {
+    it('recognizes event streams and newline-delimited JSON', () => {
+        expect(getStreamKind('text/event-stream; charset=utf-8')).toBe('sse');
+        expect(getStreamKind('application/x-ndjson')).toBe('ndjson');
+        expect(getStreamKind('application/json')).toBeNull();
+    });
+
+    it('emits server-sent events once complete, across chunks', () => {
+        const events: TryItStreamEvent[] = [];
+        const parser = createStreamParser({ kind: 'sse', onEvent: (event) => events.push(event) });
+        parser.push(': keep-alive\n\nevent: quote\nid: 1\ndata: {"a":');
+        expect(events).toEqual([]);
+        parser.push('1}\ndata: more\n\ndata: last');
+        parser.end();
+        expect(events).toEqual([
+            { event: 'quote', id: '1', data: '{"a":1}\nmore' },
+            { data: 'last' },
+        ]);
+    });
+
+    it('emits one event per line of NDJSON', () => {
+        const events: TryItStreamEvent[] = [];
+        const parser = createStreamParser({
+            kind: 'ndjson',
+            onEvent: (event) => events.push(event),
+        });
+        parser.push('{"a":1}\n{"b"');
+        parser.push(':2}\r\n\n');
+        parser.end();
+        expect(events.map((event) => event.data)).toEqual(['{"a":1}', '{"b":2}']);
     });
 });
