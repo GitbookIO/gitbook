@@ -9,6 +9,7 @@ import {
 
 import { type RouteLayoutParams, getStaticSiteContext } from '@/app/utils';
 import { throwIfDataError } from '@/lib/data';
+import { getOpenAPIOperationPageProps } from '@/lib/openapi/computedSourceProps';
 import { isPageIndexable } from '@/lib/seo';
 import {
     findSiteSpaceBy,
@@ -34,6 +35,8 @@ interface RawIndexPage {
     emoji?: string;
     description?: string;
     breadcrumbs?: Breadcrumb[];
+    /** HTTP method of an API endpoint's page. */
+    method?: string;
 }
 
 type AncestorPage = RevisionPageDocument | RevisionPageGroup;
@@ -160,6 +163,7 @@ export async function GET(
                 emoji: page.emoji ?? undefined,
                 description: page.description ?? undefined,
                 breadcrumbs: breadcrumbs.length > 0 ? breadcrumbs : undefined,
+                method: getOpenAPIOperationPageProps(page)?.method,
             });
         }
     }

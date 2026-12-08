@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { Icon } from '@gitbook/icons';
+import { OpenAPIMethodBadge } from '@gitbook/react-openapi';
 
 import { useResizeObserver } from '../hooks';
 import { Tooltip } from '../primitives';
@@ -21,6 +22,8 @@ export const SearchPageResultItem = React.forwardRef(function SearchPageResultIt
         style?: React.CSSProperties;
         /** In the full-screen search, the title leads and the path follows the description. */
         layout?: SearchResultsLayout;
+        /** HTTP method of an API endpoint, shown before its title in the full-screen search. */
+        method?: string;
     },
     ref: React.Ref<HTMLAnchorElement>
 ) {
@@ -32,6 +35,7 @@ export const SearchPageResultItem = React.forwardRef(function SearchPageResultIt
         resultsCount,
         style,
         layout = 'popover',
+        method,
         ...rest
     } = props;
     const language = useLanguage();
@@ -70,6 +74,17 @@ export const SearchPageResultItem = React.forwardRef(function SearchPageResultIt
         >
             {fullScreen ? null : <Breadcrumbs breadcrumbs={item.breadcrumbs} />}
             <p className="line-clamp-1 font-heading text-base font-semibold leading-snug text-tint-strong">
+                {fullScreen && method ? (
+                    // Smaller than the sidebar's badge, within the title's line so rows keep their height.
+                    <span className="mr-1.5 inline-flex h-[1lh] items-center align-top">
+                        <OpenAPIMethodBadge
+                            method={method}
+                            short
+                            size="small"
+                            className="h-4.5! min-w-9.5! px-1! text-[0.625rem]!"
+                        />
+                    </span>
+                ) : null}
                 <HighlightQuery query={query} text={item.title} />
             </p>
             <div

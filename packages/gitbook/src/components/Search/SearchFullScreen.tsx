@@ -7,6 +7,7 @@ import { Button } from '../primitives';
 import { SearchFullScreenTabs } from './SearchFullScreenTabs';
 import { SearchResults, type SearchResultsRef } from './SearchResults';
 import type { SearchScopeControlProps } from './SearchScopeControl';
+import { useEndpointMethods } from './site-index';
 import type { ResultType } from './useSearchResults';
 import { tString, useLanguage } from '@/intl/client';
 import { tcls } from '@/lib/tailwind';
@@ -52,6 +53,7 @@ export function SearchFullScreen(props: {
         scope,
     } = props;
     const language = useLanguage();
+    const endpointMethods = useEndpointMethods(open);
 
     const listRef = React.useRef<HTMLDivElement>(null);
     const highlightRef = React.useRef<HTMLDivElement>(null);
@@ -137,6 +139,7 @@ export function SearchFullScreen(props: {
                                     onResultSelect={onResultSelect}
                                     onResultHover={onResultHover}
                                     layout="full-screen"
+                                    endpointMethods={endpointMethods}
                                 />
                             </div>
                         </div>
