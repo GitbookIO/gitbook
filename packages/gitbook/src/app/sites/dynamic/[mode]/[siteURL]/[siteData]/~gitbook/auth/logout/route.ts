@@ -7,8 +7,9 @@ import {
     getSiteURLDataFromParams,
 } from '@/app/utils';
 import { getVisitorAuthBasePath } from '@/lib/data';
+import { getLogger } from '@/lib/logger';
 import { resolveUpstreamAuthURL } from '@/lib/site-auth-urls';
-import { getVisitorAuthClearCookieHeaders } from '@/lib/visitors';
+import { getVisitorAuthClearCookieHeaders, getVisitorLogoutRejectionReason } from '@/lib/visitors';
 
 /**
  * Clear the site-scoped auth session cookies and redirect to the upstream auth provider
@@ -22,6 +23,12 @@ export async function GET(
     // Next.js sends different values depending on the prefetch kind, hence the presence check.
     if (request.headers.has('next-router-prefetch')) {
         return new NextResponse(null, { status: 204 });
+    }
+
+    const rejectionReason = getVisitorLogoutRejectionReason(request.headers);
+    if (rejectionReason) {
+        getLogger().info('Refused non-navigation visitor logout', { reason: rejectionReason });
+        return new NextResponse(null, { status: 403, headers: { 'cache-control': 'no-store' } });
     }
 
     const resolvedParams = await params;

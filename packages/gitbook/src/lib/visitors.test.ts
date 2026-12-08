@@ -14,6 +14,7 @@ import {
     getVisitorCountryData,
     getVisitorCountryResponseCookie,
     getVisitorToken,
+    getVisitorLogoutRejectionReason,
     getVisitorType,
     getVisitorUnsignedClaims,
     isRevalidationRequest,
@@ -978,3 +979,59 @@ describe('serveVisitorCountryRequest', () => {
         expect(JSON.parse(await response.text())).toEqual({ detected: 'FR', chosen: 'JP' });
     });
 });
+
+describe('getVisitorLogoutRejectionReason', () => {
+    it.each(['no-cors', 'cors', 'same-origin', ''])('refuses the %p fetch mode', (mode) => {
+        expect(getVisitorLogoutRejectionReason(fetchMetadata('same-origin', mode, 'empty'))).toBe(
+            'non-navigation'
+        );
+    });
+
+    it.each(['cross-site', 'same-site', null])('refuses a frame embedded from %p', (site) => {
+        expect(getVisitorLogoutRejectionReason(fetchMetadata(site, 'navigate', 'iframe'))).toBe(
+            'cross-origin-iframe'
+        );
+    });
+
+    it.each(['image', 'object', 'embed', 'empty', ''])(
+        'refuses a %p destination even when Sec-Fetch-Mode is absent',
+        (dest) => {
+            expect(getVisitorLogoutRejectionReason(fetchMetadata('cross-site', null, dest))).toBe(
+                'non-document-destination'
+            );
+        }
+    );
+
+    it('allows a same-origin frame navigation', () => {
+        expect(
+            getVisitorLogoutRejectionReason(fetchMetadata('same-origin', 'navigate', 'iframe'))
+        ).toBeNull();
+    });
+
+    it.each(['same-origin', 'none', 'cross-site', 'same-site'])(
+        'allows a top-level navigation from %p',
+        (site) => {
+            expect(
+                getVisitorLogoutRejectionReason(fetchMetadata(site, 'navigate', 'document'))
+            ).toBeNull();
+        }
+    );
+
+    it('allows clients that send no Fetch Metadata', () => {
+        expect(getVisitorLogoutRejectionReason(new Headers())).toBeNull();
+    });
+});
+
+function fetchMetadata(site: string | null, mode: string | null, dest: string | null) {
+    const headers = new Headers();
+    if (site !== null) {
+        headers.set('sec-fetch-site', site);
+    }
+    if (mode !== null) {
+        headers.set('sec-fetch-mode', mode);
+    }
+    if (dest !== null) {
+        headers.set('sec-fetch-dest', dest);
+    }
+    return headers;
+}
