@@ -26,13 +26,12 @@ import { sanitizeGitBookAppURL } from '@/lib/app';
 import type { GitBookSiteContext, GitBookSpaceContext } from '@/lib/context';
 import { getPageDocument } from '@/lib/data';
 import { type GitBookLinker, createLinker, linkerWithAbsoluteURLs } from '@/lib/links';
+import { type LogLabels, getLogger } from '@/lib/logger';
 import './pdf.css';
 import { resolvePageId } from '@/lib/pages';
 import { getLinkerForSiteSpace } from '@/lib/sites';
 import { tcls } from '@/lib/tailwind';
 import { defaultCustomization } from '@/lib/utils';
-
-const DEFAULT_LIMIT = 100;
 
 /**
  * Generate the metadata for the PDF page.
@@ -63,6 +62,22 @@ export async function PDFPage(props: {
 
     // Compute the pages to render
     const { pages, total } = selectPages(baseContext.revision.pages, pdfParams);
+
+    const rawLimit = searchParams.get('limit');
+    const normalized = rawLimit !== null && rawLimit !== String(pdfParams.limit);
+    const labels: LogLabels = { spaceId: baseContext.space.id };
+    if ('site' in baseContext) {
+        labels.siteId = baseContext.site.id;
+    }
+    getLogger()
+        .subLogger('pdf', { labels })
+        .info('Rendering PDF', {
+            renderedPages: pages.length,
+            totalPages: total,
+            effectiveLimit: pdfParams.limit,
+            only: Boolean(pdfParams.only),
+            normalized,
+        });
     const pageIds = pages.map(
         ({ page }) => [page.id, getPagePDFContainerId(page)] as [string, string]
     );
@@ -305,8 +320,7 @@ function selectPages(
 
     const limitTo = (entries: FlatPageEntry[]) => {
         return {
-            // Apply a soft-limit, the limit can be controlled by the URL to allow testing
-            pages: entries.slice(0, params.limit ?? DEFAULT_LIMIT),
+            pages: entries.slice(0, params.limit),
             total: entries.length,
         };
     };
