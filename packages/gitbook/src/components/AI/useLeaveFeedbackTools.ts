@@ -9,15 +9,18 @@ import type { GitBookIntegrationTool } from '@gitbook/browser-types';
 
 import { type PagePointer, useCurrentPage } from '../hooks';
 import { type InsightsEventPageContext, useTrackEvent } from '../Insights';
-import { submitAssistantFeedbackToTeam } from './server-actions';
+import { resolveAssistantFeedbackPage, submitAssistantFeedbackToTeam } from './server-actions';
 import { useLanguage } from '@/intl/client';
 import { tString } from '@/intl/translate';
 import {
     AGENT_FEEDBACK_GOAL_MAX_LENGTH,
     AGENT_FEEDBACK_MAX_LENGTH,
     agentFeedbackDescriptions,
+    formatAgentFeedbackConfirmation,
     formatAgentFeedbackPageRef,
 } from '@/lib/agentFeedback';
+
+const NO_PAGE_ERROR = 'No documentation page is currently open to leave feedback about.';
 
 const feedbackInput = z.string().min(1).max(AGENT_FEEDBACK_MAX_LENGTH);
 const pageInput = z.string().optional().describe(agentFeedbackDescriptions.pageReference);
@@ -114,7 +117,7 @@ export function useLeaveAgentFeedbackTool(
     );
 }
 
-/** Speaks for the reader, so it confirms first, showing the exact text about to be sent. */
+/** Speaks for the reader, so it confirms first, showing the page and exact text about to be sent. */
 export function useLeaveUserFeedbackTool(
     options: LeaveFeedbackToolOptions
 ): GitBookIntegrationTool {
@@ -129,18 +132,45 @@ export function useLeaveUserFeedbackTool(
         ref.current = { language, currentPage, asEmbeddable, displayContext, trackEvent };
     });
 
-    return React.useMemo<GitBookIntegrationTool>(
-        () => ({
+    return React.useMemo<GitBookIntegrationTool>(() => {
+        // The page shown in each call's confirmation, so approving it submits that same page.
+        const confirmedPages = new WeakMap<object, string>();
+
+        return {
             name: 'leaveUserFeedback',
             description:
                 "Leave feedback on behalf of the user about the documentation, so the team can act on it. Use it when the user reports that something in the content is wrong, missing, outdated or confusing, or asks you to pass a message to the documentation team. Do not modify their feedback in any way: copy their own words. The user will be asked to confirm before it is sent. This carries the user's words: use `leaveAgentFeedback` for your own findings about the content, and `submitPageFeedback` to record their rating of a page.",
-            confirmation: (input) => {
+            confirmation: async (input) => {
+                const label = tString(language, 'ai_chat_tools_submit_feedback');
                 const parsed = LeaveUserFeedbackInputSchema.safeParse(input);
-                const feedback = parsed.success ? parsed.data.feedback.trim() : undefined;
+                if (!parsed.success) {
+                    return { icon: 'paper-plane', label };
+                }
+
+                const feedback = parsed.data.feedback.trim();
+                const reference = getFeedbackPageReference(
+                    parsed.data.page,
+                    ref.current.currentPage
+                );
+                if (!reference) {
+                    return { icon: 'paper-plane', label, context: `"${feedback}"` };
+                }
+
+                const page = await resolveAssistantFeedbackPage(reference);
+                if (!page) {
+                    confirmedPages.set(input, reference);
+                    return {
+                        icon: 'paper-plane',
+                        label,
+                        context: formatAgentFeedbackConfirmation({ feedback, page: reference }),
+                    };
+                }
+
+                confirmedPages.set(input, formatAgentFeedbackPageRef(page));
                 return {
                     icon: 'paper-plane',
-                    label: tString(language, 'ai_chat_tools_submit_feedback'),
-                    context: feedback ? `"${feedback}"` : undefined,
+                    label,
+                    context: formatAgentFeedbackConfirmation({ feedback, page }),
                 };
             },
             inputSchema: zodToJsonSchema(
@@ -148,7 +178,12 @@ export function useLeaveUserFeedbackTool(
             ) as AIToolDefinition['inputSchema'],
             execute: async (input) => {
                 const tracking = ref.current;
-                const { feedback, page } = LeaveUserFeedbackInputSchema.parse(input);
+                const { feedback } = LeaveUserFeedbackInputSchema.parse(input);
+
+                const page = confirmedPages.get(input);
+                if (!page) {
+                    throw new Error(NO_PAGE_ERROR);
+                }
 
                 await submitFeedback({ feedback, page, ...tracking });
 
@@ -160,11 +195,10 @@ export function useLeaveUserFeedbackTool(
                     },
                 };
             },
-        }),
+        };
         // Rebuild when the locale changes so the confirmation label (read at memo time, not from
         // the ref) stays translated.
-        [language]
-    );
+    }, [language]);
 }
 
 async function submitFeedback(input: {
@@ -176,12 +210,9 @@ async function submitFeedback(input: {
     displayContext: SiteInsightsDisplayContext;
     trackEvent: ReturnType<typeof useTrackEvent>;
 }): Promise<void> {
-    const page =
-        input.page?.trim() ||
-        (input.currentPage ? formatAgentFeedbackPageRef(input.currentPage) : null);
-
+    const page = getFeedbackPageReference(input.page, input.currentPage);
     if (!page) {
-        throw new Error('No documentation page is currently open to leave feedback about.');
+        throw new Error(NO_PAGE_ERROR);
     }
 
     const result = await submitAssistantFeedbackToTeam({
@@ -202,4 +233,18 @@ async function submitFeedback(input: {
         displayContext: input.displayContext,
     };
     input.trackEvent({ type: 'agent_feedback' }, pageContext, { immediate: true });
+}
+
+function getFeedbackPageReference(
+    page: string | undefined,
+    currentPage: PagePointer | null
+): string | null {
+    const reference = page?.trim();
+    if (reference) {
+        return reference;
+    }
+    if (currentPage) {
+        return formatAgentFeedbackPageRef(currentPage);
+    }
+    return null;
 }

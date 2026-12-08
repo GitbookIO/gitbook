@@ -23,6 +23,7 @@ export const agentFeedbackDescriptions = {
 /** Page a finding was recorded against, so callers can attribute an insights event to it. */
 export type AgentFeedbackPage = {
     url: string;
+    title: string;
     spaceId: string;
     pageId: string;
     revisionId: string;
@@ -53,4 +54,29 @@ export function parseAgentFeedbackPageURL(
 /** Format a page as the content-ref string the assistant uses to reference pages. */
 export function formatAgentFeedbackPageRef(page: { spaceId: string; pageId: string }): string {
     return `/spaces/${page.spaceId}/pages/${page.pageId}`;
+}
+
+/** Maximum length for the page header in a feedback confirmation, so full feedback always fits. */
+const AGENT_FEEDBACK_CONFIRMATION_PAGE_MAX_LENGTH = 1024;
+
+/** What a reader approves before their feedback is sent: the page it is about, then their exact words. */
+export function formatAgentFeedbackConfirmation(input: {
+    feedback: string;
+    /** The resolved page, or the reference as given when it does not resolve. */
+    page: Pick<AgentFeedbackPage, 'title' | 'url'> | string;
+}): string {
+    let header: string;
+    if (typeof input.page === 'string') {
+        header = input.page;
+    } else {
+        header = `${input.page.title}\n${input.page.url}`;
+    }
+
+    if (header.length > AGENT_FEEDBACK_CONFIRMATION_PAGE_MAX_LENGTH) {
+        const prefixLength = Math.floor((AGENT_FEEDBACK_CONFIRMATION_PAGE_MAX_LENGTH - 1) / 2);
+        const suffixLength = AGENT_FEEDBACK_CONFIRMATION_PAGE_MAX_LENGTH - 1 - prefixLength;
+        header = `${header.slice(0, prefixLength)}…${header.slice(header.length - suffixLength)}`;
+    }
+
+    return `${header}\n\n"${input.feedback}"`;
 }

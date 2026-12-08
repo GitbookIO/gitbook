@@ -1,7 +1,12 @@
 import 'server-only';
 import type { AgentFeedbackSource } from '@gitbook/api';
 
-import { type AgentFeedbackPage, type AgentFeedbackResult, parseAgentFeedbackPageURL } from '.';
+import {
+    type AgentFeedbackPage,
+    type AgentFeedbackResult,
+    formatAgentFeedbackPageRef,
+    parseAgentFeedbackPageURL,
+} from '.';
 import type { GitBookSiteContext } from '../context';
 import { resolveContentRef, resolveStringContentRef, toContentRefPath } from '../references';
 import { resolveSitePageFromURL } from '@/components/SitePage/fetch';
@@ -43,7 +48,7 @@ export async function submitAgentFeedback(
 }
 
 /** Resolve the page a finding is about, from a URL on the site or a `/spaces/…/pages/…` ref. */
-async function resolveAgentFeedbackPage(
+export async function resolveAgentFeedbackPage(
     context: GitBookSiteContext,
     reference: string
 ): Promise<AgentFeedbackPage | null> {
@@ -75,6 +80,7 @@ async function resolvePageFromContentRef(
             : context.linker.toAbsoluteURL(resolved.href),
         spaceId: resolved.space?.id ?? contentRef.space ?? context.space.id,
         pageId: resolved.page?.id ?? contentRef.page,
+        title: resolved.page?.title ?? resolved.text,
         revisionId: resolved.space?.revision ?? context.revisionId,
     };
 }
@@ -93,10 +99,11 @@ async function resolvePageFromURL(
         return null;
     }
 
-    return {
-        url,
-        spaceId: resolved.siteSpace.space.id,
-        pageId: resolved.page.id,
-        revisionId: resolved.siteSpace.space.revision,
-    };
+    return resolvePageFromContentRef(
+        context,
+        formatAgentFeedbackPageRef({
+            spaceId: resolved.siteSpace.space.id,
+            pageId: resolved.page.id,
+        })
+    );
 }

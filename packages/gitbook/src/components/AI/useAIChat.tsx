@@ -18,7 +18,11 @@ import { getInsightsSession, useTrackEvent } from '../Insights';
 import { type UpdateSearchState, useSetSearchState } from '../Search';
 import { addRecentSearchQuery } from '../Search/recent-queries';
 import type { AnyAIControl } from './controls';
-import { ConfirmControlDef, ConfirmControlOutputSchema } from './controls/ConfirmControl';
+import {
+    AI_CONFIRMATION_CONTEXT_MAX_LENGTH,
+    ConfirmControlDef,
+    ConfirmControlOutputSchema,
+} from './controls/ConfirmControl';
 import { setIntercomLauncherHidden } from './intercom';
 import { type AIChatReference, serializeReferences } from './references';
 import { type RenderAIMessageOptions, streamAIChatResponse } from './server-actions';
@@ -264,6 +268,10 @@ export function AIChatProvider(props: {
     // cannot flood the inbox over a long chat.
     const reportedAgentFeedbackRef = React.useRef(false);
 
+    // Bumped on each new user turn or clear so in-flight streams and async tool confirmations
+    // cannot write back into a cleared or newer conversation.
+    const streamGenerationRef = React.useRef(0);
+
     // Built-in tools exposed to the assistant (e.g. navigating to a page, submitting page or
     // assistant feedback). Each tool has a stable identity, so it can be referenced directly from
     // the streaming callback.
@@ -377,15 +385,17 @@ export function AIChatProvider(props: {
                 };
             });
 
+            const generation = streamGenerationRef.current;
+
             // A stream becomes stale once a newer turn (or a clear) has replaced its
-            // query. Because `responding` clears on `response_finish` — before follow-up
-            // suggestions finish streaming — the user can start a new turn while this one
-            // is still wrapping up. A stale stream must not mutate the shared
+            // generation or query. Because `responding` clears on `response_finish` — before
+            // follow-up suggestions finish streaming — the user can start a new turn while this
+            // one is still wrapping up. A stale stream must not mutate the shared
             // loading/responding state, which now belongs to the active turn; otherwise
-            // it would make the UI look idle mid-response. (`userQuery` is only set for
-            // user-initiated turns, not tool-call continuations.)
+            // it would make the UI look idle mid-response.
             const isSuperseded = () =>
-                !!input.userQuery && globalState.getState().query !== input.userQuery;
+                streamGenerationRef.current !== generation ||
+                (!!input.userQuery && globalState.getState().query !== input.userQuery);
 
             // Execute a tool call
             const executeToolCall = async (event: AIStreamResponseToolCallPending) => {
@@ -519,9 +529,15 @@ export function AIChatProvider(props: {
                                     typeof confirmation === 'function'
                                         ? await confirmation(event.toolCall.input)
                                         : confirmation;
+                                if (isSuperseded()) {
+                                    return;
+                                }
                                 const supportingContext =
                                     typeof resolvedConfirmation.context === 'string'
-                                        ? resolvedConfirmation.context.slice(0, 512)
+                                        ? resolvedConfirmation.context.slice(
+                                              0,
+                                              AI_CONFIRMATION_CONTEXT_MAX_LENGTH
+                                          )
                                         : undefined;
                                 globalState.setState((state) => ({
                                     ...state,
@@ -723,6 +739,7 @@ export function AIChatProvider(props: {
                 };
             });
 
+            streamGenerationRef.current += 1;
             streamResponse({ message: wireMessage, userQuery: input.message });
         },
         [setSearchState, siteSpaceId, trackEvent, streamResponse]
@@ -745,6 +762,7 @@ export function AIChatProvider(props: {
 
     // Clear the conversation and reset ask parameter
     const onClear = React.useCallback(() => {
+        streamGenerationRef.current += 1;
         responseToRateRef.current = { responseId: null, query: null };
         reportedAgentFeedbackRef.current = false;
         globalState.setState((state) => ({

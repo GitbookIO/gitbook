@@ -282,6 +282,7 @@ export function useSearchController(
         withVariants,
         withSiteVariants,
         withSections,
+        onNonDefaultVersion,
         siteSpaces,
         searchURL,
     } = props;
@@ -508,6 +509,7 @@ export function useSearchController(
             withVariants,
             withSiteVariants,
             withSections,
+            onNonDefaultVersion,
         },
     };
 }

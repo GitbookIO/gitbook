@@ -7,6 +7,7 @@ import {
     findSearchSectionItem,
     getSearchSectionItemSiteSpaceIds,
     getSectionSearchSiteSpaces,
+    isOnNonDefaultVersion,
     type SearchSectionItem,
 } from './search-props';
 
@@ -127,5 +128,23 @@ describe('getSectionSearchSiteSpaces', () => {
         expect(
             getSectionSearchSiteSpaces([enV4, frV3, frV4], siteSpace('v4', { language: 'de' }))
         ).toEqual([frV4]);
+    });
+});
+
+describe('isOnNonDefaultVersion', () => {
+    const v4 = siteSpace('v4', { default: true, language: 'en' });
+    const v3 = siteSpace('v3', { language: 'en' });
+
+    it('is true on a variant other than the default in the same language', () => {
+        expect(isOnNonDefaultVersion(v3, [v4, v3])).toBe(true);
+    });
+
+    it('is false on the default variant', () => {
+        expect(isOnNonDefaultVersion(v4, [v4, v3])).toBe(false);
+    });
+
+    it('is false on a translation without other versions', () => {
+        const fr = siteSpace('fr', { language: 'fr' });
+        expect(isOnNonDefaultVersion(fr, [v4, fr])).toBe(false);
     });
 });

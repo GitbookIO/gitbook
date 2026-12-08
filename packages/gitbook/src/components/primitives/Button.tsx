@@ -11,7 +11,7 @@ import { type ClassValue, tcls } from '@/lib/tailwind';
 
 export type ButtonProps = {
     href?: string;
-    variant?: 'primary' | 'secondary' | 'blank' | 'header';
+    variant?: 'primary' | 'secondary' | 'blank' | 'header' | 'header-primary';
     icon?: IconName | React.ReactNode;
     iconOnly?: boolean;
     size?: 'large' | 'medium' | 'small' | 'xsmall';
@@ -25,20 +25,22 @@ export type ButtonProps = {
 } & LinkInsightsProps &
     React.HTMLAttributes<HTMLElement>;
 
+const PRIMARY_VARIANT_CLASSES = [
+    'bg-primary-original',
+    'text-contrast-primary-original',
+    'hover:not-disabled:bg-primary-solid-hover',
+    'hover:not-disabled:border-primary-solid-hover',
+    'hover:not-disabled:text-contrast-primary-solid-hover',
+    'border-primary-original',
+    'contrast-more:bg-primary-solid',
+    'contrast-more:text-contrast-primary-solid',
+    'disabled:border-primary-2',
+    'disabled:bg-primary-subtle',
+    'disabled:text-primary',
+];
+
 export const variantClasses = {
-    primary: [
-        'bg-primary-original',
-        'text-contrast-primary-original',
-        'hover:not-disabled:bg-primary-solid-hover',
-        'hover:not-disabled:border-primary-solid-hover',
-        'hover:not-disabled:text-contrast-primary-solid-hover',
-        'border-primary-original',
-        'contrast-more:bg-primary-solid',
-        'contrast-more:text-contrast-primary-solid',
-        'disabled:border-primary-2',
-        'disabled:bg-primary-subtle',
-        'disabled:text-primary',
-    ],
+    primary: PRIMARY_VARIANT_CLASSES,
     blank: [
         'bg-transparent',
         'text-tint',
@@ -86,6 +88,14 @@ export const variantClasses = {
         'contrast-more:theme-bold:border-header-link',
         'contrast-more:hover:theme-bold:border-header-link',
     ],
+    'header-primary': [
+        ...PRIMARY_VARIANT_CLASSES,
+        // A bold header is filled with the primary color, so invert to stand out from it.
+        'site-header:theme-bold:bg-header-link',
+        'site-header:theme-bold:border-header-link',
+        'site-header:theme-bold:text-header-background',
+        'site-header:theme-bold:hover:not-disabled:bg-header-link/9',
+    ],
 };
 
 export const activeClasses = {
@@ -93,6 +103,7 @@ export const activeClasses = {
     blank: 'bg-primary-active contrast-more:bg-primary-12 contrast-more:text-contrast-primary-12 disabled:bg-primary-active text-primary-strong font-medium hover:text-primary-strong disabled:text-primary-strong hover:bg-primary-active focus-visible:bg-primary-active focus-visible:text-primary-strong aria-expanded:bg-primary-active aria-expanded:text-primary-strong',
     secondary: 'bg-tint-active disabled:bg-tint-active',
     header: 'bg-header-link/3',
+    'header-primary': 'bg-primary-solid-hover',
 };
 
 export const Button = React.forwardRef<

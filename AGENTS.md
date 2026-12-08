@@ -117,6 +117,27 @@ Provide a short description of the change.
 
 Save as `.changeset/<name>.md`, then commit it separately with message: `changeset`
 
+## Screenshots in pull requests
+
+Upload screenshots and recordings to GitHub with `--attach` on `gh pr create`, `gh pr edit` or `gh pr comment`. A `![alt](./file.png)` reference in the body is rewritten to point at the uploaded file, and attachments the body doesn't reference are appended.
+
+```bash
+gh pr edit <number> --body-file body.md --attach ./screenshot.png
+```
+
+For before/after screenshots, prefer Argos media: Argos shows each pair side by side and keeps one comment on the pull request listing the media.
+
+```bash
+bunx @argos-ci/cli media upload --project GitbookIO/gitbook --pr <number> --description "<what it shows>" <files...>
+```
+
+- Name a pair `<name>-before.png` and `<name>-after.png` so Argos pairs them.
+- To show the media in the description too, paste the Markdown embeds the command prints.
+- Before the pull request exists, pass `--branch <branch>` instead of `--pr`: Argos publishes the media once it opens.
+- Authenticate with `bunx @argos-ci/cli login`, or set `ARGOS_TOKEN`.
+
+Screenshots are public, like this repository: capture GitBook's own sites, never a customer's.
+
 ## Formatting
 
 Linting uses Oxlint and formatting uses Oxfmt. Always run `bun run format` before committing.
