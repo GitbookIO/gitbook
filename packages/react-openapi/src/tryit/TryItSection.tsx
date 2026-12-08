@@ -1,30 +1,46 @@
 'use client';
 
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import type { OpenAPIClientContext } from '../context';
 import { Section, SectionBody, SectionHeader, SectionHeaderContent } from '../StaticSection';
 
-/** A section of the docs, opened and closed by the dialog so it can reveal a field. */
-export function TryItSection(props: {
-    id: string;
-    title: React.ReactNode;
-    status?: React.ReactNode;
-    controls?: React.ReactNode;
+/** What the dialog decides for each section. */
+export interface TryItSectionState {
     open: boolean;
     onToggle: () => void;
+    /** Each new value scrolls the section into view and moves the focus to it. */
+    revealKey?: number;
     context: OpenAPIClientContext;
-    children: React.ReactNode;
-}) {
-    const { id, title, status, controls, open, onToggle, context, children } = props;
+}
+
+/** A section of the docs, opened and closed by the dialog. */
+export function TryItSection(
+    props: TryItSectionState & {
+        title: React.ReactNode;
+        status?: React.ReactNode;
+        controls?: React.ReactNode;
+        children: React.ReactNode;
+    }
+) {
+    const { title, status, controls, open, onToggle, revealKey, context, children } = props;
     const titleId = useId();
     const bodyId = useId();
+    const toggleRef = useRef<HTMLButtonElement>(null);
+
+    useEffect(() => {
+        if (revealKey) {
+            toggleRef.current?.scrollIntoView({ block: 'start' });
+            toggleRef.current?.focus({ preventScroll: true });
+        }
+    }, [revealKey]);
 
     return (
-        <Section id={id} className="openapi-tryit-section">
+        <Section className="openapi-tryit-section">
             <SectionHeader className="openapi-tryit-section" onClick={onToggle}>
                 <SectionHeaderContent className="openapi-tryit-section">
                     <button
+                        ref={toggleRef}
                         type="button"
                         className="openapi-section-toggle"
                         aria-expanded={open}

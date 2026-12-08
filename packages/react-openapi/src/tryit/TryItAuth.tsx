@@ -8,21 +8,19 @@ import { t, tString } from '../translate';
 import type { OpenAPICustomSecurityScheme } from '../types';
 import { authKey } from './request';
 import { Field } from './TryItFields';
-import { TryItSection } from './TryItSection';
+import { TryItSection, type TryItSectionState } from './TryItSection';
 import type { TryItSecurityOption } from './types';
 
-export function TryItAuth(props: {
-    id: string;
-    open: boolean;
-    onToggle: () => void;
-    context: OpenAPIClientContext;
-    options: TryItSecurityOption[];
-    optionIndex: number;
-    schemes: [string, OpenAPICustomSecurityScheme][];
-    values: Record<string, string>;
-    onOptionChange: (index: number) => void;
-    onChange: (args: { key: string; value: string }) => void;
-}) {
+export function TryItAuth(
+    props: TryItSectionState & {
+        options: TryItSecurityOption[];
+        optionIndex: number;
+        schemes: [string, OpenAPICustomSecurityScheme][];
+        values: Record<string, string>;
+        onOptionChange: (index: number) => void;
+        onChange: (args: { key: string; value: string }) => void;
+    }
+) {
     const { options, optionIndex, schemes, values, context, onChange } = props;
     const { translation } = context;
     const keys = schemes.flatMap(([name, scheme]) =>
@@ -41,9 +39,9 @@ export function TryItAuth(props: {
 
     return (
         <TryItSection
-            id={props.id}
             open={props.open}
             onToggle={props.onToggle}
+            revealKey={props.revealKey}
             context={context}
             title={t(translation, 'authorizations')}
             status={
