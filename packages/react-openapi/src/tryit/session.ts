@@ -4,12 +4,11 @@ import { interpolateServerURL, isValidServerHost } from '../util/server';
 import type { TryItExtraParameter } from './request';
 
 export interface TryItOperationSession {
-    parameters: Record<string, string>;
-    enabledParameters: Record<string, boolean>;
+    parameters: Record<string, unknown>;
     /** Stored by name: the index alone can't tell whether it still points at the same type. */
     mediaType: string | null;
     bodyText: string;
-    bodyFields: Record<string, string>;
+    bodyFields: Record<string, unknown>;
     extraParameters: TryItExtraParameter[];
 }
 
@@ -66,23 +65,18 @@ export function getTryItApiSession(scope: string): TryItApiSession {
     return api;
 }
 
-export function getTryItOperationSession(
-    scope: string,
-    operation: { method: string; path: string }
-) {
-    return operations.get(operationKey(scope, operation));
+type OperationRef = { scope: string; operation: { method: string; path: string } };
+
+export function getTryItOperationSession(args: OperationRef) {
+    return operations.get(operationKey(args));
 }
 
-export function saveTryItOperationSession(
-    scope: string,
-    operation: { method: string; path: string },
-    value: TryItOperationSession
-) {
-    operations.set(operationKey(scope, operation), value);
+export function saveTryItOperationSession(args: OperationRef & { value: TryItOperationSession }) {
+    operations.set(operationKey(args), args.value);
 }
 
-function operationKey(scope: string, operation: { method: string; path: string }) {
-    return `${scope}\n${operation.method.toUpperCase()} ${operation.path}`;
+function operationKey(args: OperationRef) {
+    return `${args.scope}\n${args.operation.method.toUpperCase()} ${args.operation.path}`;
 }
 
 /** For tests. */

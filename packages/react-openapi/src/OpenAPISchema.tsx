@@ -32,6 +32,8 @@ export interface OpenAPISchemaPropertyEntry {
     propertyName?: string;
     required?: boolean | null;
     isDiscriminatorProperty?: boolean;
+    /** The "Other properties" entry, from `additionalProperties`. */
+    isAdditionalProperties?: boolean;
     schema: OpenAPIV3.SchemaObject;
 }
 
@@ -291,7 +293,7 @@ export function OpenAPIRootSchemaFromServer(props: {
 /**
  * Get the discriminator value for a schema.
  */
-function getDiscriminatorValue(
+export function getDiscriminatorValue(
     schema: OpenAPIV3.SchemaObject,
     discriminator: OpenAPIV3.DiscriminatorObject | undefined
 ): string | undefined {
@@ -651,6 +653,7 @@ function processSchemaProperties(
     if (schema.additionalProperties && !checkIsReference(schema.additionalProperties)) {
         result.push({
             propertyName: 'Other properties',
+            isAdditionalProperties: true,
             schema: schema.additionalProperties === true ? {} : schema.additionalProperties,
         });
     }

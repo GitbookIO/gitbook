@@ -1,21 +1,23 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import type { OpenAPIClientContext } from '../context';
 import { OpenAPIPortalContainer } from '../OpenAPIPortalContainer';
-import { t } from '../translate';
+import { t, tString } from '../translate';
 import type { OpenAPIOperationData } from '../types';
 import { buildTryItOperation } from './buildTryItOperation';
 import { TryItAuth } from './TryItAuth';
 import { TryItBody } from './TryItBody';
-import { TryItParameterSection, TryItServerSection } from './TryItFields';
+import { TryItFormProvider } from './TryItFormContext';
 import { TryItHeader } from './TryItHeader';
+import { TryItParameterSection, TryItServerSection } from './TryItParameters';
 import { type TryItCheck, TryItResponsePanel } from './TryItResponse';
 import type { TryItSectionState } from './TryItSection';
 import type { TryItParameterLocation } from './types';
 import { useTryItForm } from './useTryItForm';
 import { useTryItSend } from './useTryItSend';
+import { findMissing } from './validation';
 
 export interface OpenAPITryItDialogProps {
     data: OpenAPIOperationData;
@@ -41,7 +43,17 @@ export function OpenAPITryItDialog(props: OpenAPITryItDialogProps) {
     const form = useTryItForm({ data, operation });
     const canSendCookies = Boolean(withProxy && context.proxyUrl);
     const response = useTryItSend({ proxyUrl: withProxy ? context.proxyUrl : undefined });
+    // Checked on Send only; once a send is refused, the list follows what the reader fixes.
     const [showMissing, setShowMissing] = useState(false);
+    const missing = useMemo(
+        () =>
+            showMissing
+                ? findMissing({ operation, values: form.values, bodyValue: form.body.value })
+                : [],
+        [showMissing, operation, form.values, form.body.value]
+    );
+    const missingSet = useMemo(() => new Set(missing), [missing]);
+    const [focus, setFocus] = useState<{ key: string; count: number } | null>(null);
     const [closed, setClosed] = useState<Partial<Record<SectionName, boolean>>>(() => ({
         query: !operation.parameters.some((parameter) => parameter.in === 'query'),
         header: !operation.parameters.some((parameter) => parameter.in === 'header'),
@@ -65,6 +77,11 @@ export function OpenAPITryItDialog(props: OpenAPITryItDialogProps) {
     const reveal = (name: SectionName) => {
         setClosed((current) => ({ ...current, [name]: false }));
         setRevealed((current) => ({ name, count: (current?.count ?? 0) + 1 }));
+    };
+    const jumpTo = (key: string) => {
+        const name = (key === 'body' ? 'body' : key.split(':')[0]) as SectionName;
+        setClosed((current) => ({ ...current, [name]: false }));
+        setFocus((current) => ({ key, count: (current?.count ?? 0) + 1 }));
     };
     const checks: TryItCheck[] = [
         ...(operation.securityOptions.length ? (['auth'] as const) : []),
@@ -96,9 +113,14 @@ export function OpenAPITryItDialog(props: OpenAPITryItDialogProps) {
                     className="openapi-tryit-layout"
                     onSubmit={(event) => {
                         event.preventDefault();
-                        const missing = form.request.missing.length > 0;
-                        setShowMissing(missing);
-                        if (!missing) {
+                        const refused =
+                            findMissing({
+                                operation,
+                                values: form.values,
+                                bodyValue: form.body.value,
+                            }).length > 0;
+                        setShowMissing(refused);
+                        if (!refused) {
                             void response.send(form.request);
                         }
                     }}
@@ -113,55 +135,85 @@ export function OpenAPITryItDialog(props: OpenAPITryItDialogProps) {
                         onClose={() => dialogRef.current?.close()}
                     />
                     <div className="openapi-tryit-body">
-                        <div className="openapi-tryit-request">
-                            {operation.deprecated ? (
-                                <p className="openapi-tryit-deprecated">
-                                    {t(translation, 'tryit_deprecated')}
-                                </p>
-                            ) : null}
-                            {showMissing && form.request.missing.length > 0 ? (
-                                <p className="openapi-tryit-alert" role="alert">
-                                    {t(
-                                        translation,
-                                        'tryit_missing_required',
-                                        form.request.missing.join(', ')
-                                    )}
-                                </p>
-                            ) : null}
-                            <TryItServerSection {...section('server')} form={form} />
-                            {operation.securityOptions.length > 0 ? (
-                                <TryItAuth
-                                    {...section('auth')}
-                                    options={operation.securityOptions}
-                                    optionIndex={form.securityIndex}
-                                    schemes={form.schemes}
-                                    values={form.auth}
-                                    onOptionChange={form.setSecurityIndex}
-                                    onChange={form.updateAuth}
+                        <TryItFormProvider
+                            context={context}
+                            actions={form.actions}
+                            missing={missingSet}
+                            focus={focus}
+                        >
+                            <div className="openapi-tryit-request">
+                                {operation.deprecated ? (
+                                    <p className="openapi-tryit-deprecated">
+                                        {t(translation, 'tryit_deprecated')}
+                                    </p>
+                                ) : null}
+                                {missing.length > 0 ? (
+                                    <p className="openapi-tryit-alert" role="alert">
+                                        {t(
+                                            translation,
+                                            'tryit_missing_required',
+                                            missing.map((key) => (
+                                                <button
+                                                    key={key}
+                                                    type="button"
+                                                    className="openapi-tryit-link"
+                                                    onClick={() => jumpTo(key)}
+                                                >
+                                                    {key === 'body'
+                                                        ? tString(translation, 'body')
+                                                        : key.slice(key.indexOf(':') + 1)}
+                                                </button>
+                                            ))
+                                        )}
+                                    </p>
+                                ) : null}
+                                <TryItServerSection
+                                    {...section('server')}
+                                    server={form.values.server}
+                                    values={form.values.serverVariables}
                                 />
-                            ) : null}
-                            {LOCATIONS.map((location) => (
-                                <TryItParameterSection
-                                    key={location}
-                                    {...section(location)}
-                                    location={location}
-                                    parameters={operation.parameters.filter(
-                                        (parameter) => parameter.in === location
-                                    )}
-                                    form={form}
-                                    showMissing={showMissing}
-                                    canSendCookies={canSendCookies}
-                                />
-                            ))}
-                            {operation.body ? (
-                                <TryItBody
-                                    {...section('body')}
-                                    mediaTypes={operation.body.mediaTypes}
-                                    form={form}
-                                    showMissing={showMissing}
-                                />
-                            ) : null}
-                        </div>
+                                {operation.securityOptions.length > 0 ? (
+                                    <TryItAuth
+                                        {...section('auth')}
+                                        options={operation.securityOptions}
+                                        optionIndex={form.securityIndex}
+                                        schemes={form.values.schemes}
+                                        values={form.values.auth}
+                                        onOptionChange={form.setSecurityIndex}
+                                        onChange={form.updateAuth}
+                                    />
+                                ) : null}
+                                {LOCATIONS.map((location) => (
+                                    <TryItParameterSection
+                                        key={location}
+                                        {...section(location)}
+                                        location={location}
+                                        parameters={operation.parameters.filter(
+                                            (parameter) => parameter.in === location
+                                        )}
+                                        values={form.values.parameters}
+                                        extras={form.values.extraParameters}
+                                        canSendCookies={canSendCookies}
+                                        onExtrasChange={form.setExtraParameters}
+                                    />
+                                ))}
+                                {operation.body ? (
+                                    <TryItBody
+                                        {...section('body')}
+                                        body={operation.body}
+                                        mediaTypeIndex={form.mediaTypeIndex}
+                                        state={form.body}
+                                        fields={form.values.bodyFields}
+                                        invalid={missingSet.has('body')}
+                                        onMediaTypeChange={form.selectMediaType}
+                                        onTextChange={form.setBodyText}
+                                        onFiles={(files) =>
+                                            form.actions.setFiles({ name: '', files })
+                                        }
+                                    />
+                                ) : null}
+                            </div>
+                        </TryItFormProvider>
                         <div className="openapi-tryit-side">
                             <TryItResponsePanel
                                 state={response.state}

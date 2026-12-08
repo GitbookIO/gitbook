@@ -10,6 +10,7 @@ import {
     type TryItExtraParameter,
     buildTryItRequest,
     fieldKey,
+    parseJSON,
     prefillAuthValues,
     resolveServerURL,
 } from './request';
@@ -19,8 +20,30 @@ import {
     getTryItOperationSession,
     saveTryItOperationSession,
 } from './session';
-import { initialFieldValues, nextExtraId } from './TryItFields';
-import type { TryItOperation } from './types';
+import type { TryItFormActions } from './TryItFormContext';
+import type { TryItMediaType, TryItOperation } from './types';
+import { setIn } from './values';
+
+/** The body as typed, and its value when it is valid JSON. */
+export interface TryItBodyState {
+    text: string;
+    value: unknown;
+    error: string | null;
+}
+
+export function readBody(args: {
+    text: string;
+    mediaType: TryItMediaType | undefined;
+}): TryItBodyState {
+    const { text, mediaType } = args;
+    if (mediaType?.kind !== 'json' || !text.trim()) {
+        return { text, value: undefined, error: null };
+    }
+    const parsed = parseJSON(text);
+    return parsed.ok
+        ? { text, value: parsed.value, error: null }
+        : { text, value: undefined, error: parsed.error };
+}
 
 /** What the reader types: prefilled, restored from the session, and kept in it. */
 export function useTryItForm(args: { data: OpenAPIOperationData; operation: TryItOperation }) {
@@ -48,7 +71,7 @@ export function useTryItForm(args: { data: OpenAPIOperationData; operation: TryI
     const [saved] = useState(() => {
         // Without a concrete host, use a scope of its own so nothing is shared or restored.
         const scope = getTryItApiScope(servers) ?? `unscoped:${unscopedId}`;
-        const savedOperation = getTryItOperationSession(scope, operation);
+        const savedOperation = getTryItOperationSession({ scope, operation });
         const savedMediaTypeIndex =
             operation.body?.mediaTypes.findIndex(
                 (item) => item.mediaType === savedOperation?.mediaType
@@ -77,36 +100,24 @@ export function useTryItForm(args: { data: OpenAPIOperationData; operation: TryI
     const [securityIndex, setSecurityIndex] = useState(0);
     // What the reader typed earlier wins over prefill.
     const [auth, setAuth] = useState(() => ({ ...initial.auth, ...api.auth }));
-    const [parameters, setParameters] = useState(() => ({
-        ...Object.fromEntries(
-            operation.parameters
-                .filter((parameter) => parameter.defaultValue !== undefined)
-                .map((parameter) => [fieldKey(parameter), parameter.defaultValue ?? ''])
-        ),
-        ...saved.operation?.parameters,
-    }));
-    // Optional parameters show their example but start unchecked, as in Scalar.
-    const [enabledParameters, setEnabledParameters] = useState<Record<string, boolean>>(
+    const [parameters, setParameters] = useState<Record<string, unknown>>(
         () =>
-            saved.operation?.enabledParameters ??
+            saved.operation?.parameters ??
             Object.fromEntries(
                 operation.parameters
-                    // Only the query and header tables have checkboxes to turn them back on.
                     .filter(
-                        (parameter) =>
-                            !parameter.required &&
-                            (parameter.in === 'query' || parameter.in === 'header')
+                        (parameter) => parameter.required && parameter.defaultValue !== undefined
                     )
-                    .map((parameter) => [fieldKey(parameter), false])
+                    .map((parameter) => [fieldKey(parameter), parameter.defaultValue])
             )
     );
     const [mediaTypeIndex, setMediaTypeIndex] = useState(saved.mediaTypeIndex);
     const mediaType = operation.body?.mediaTypes[mediaTypeIndex];
-    const [bodyText, setBodyText] = useState(
-        () => saved.body?.bodyText ?? mediaType?.examples[0]?.value ?? ''
+    const [body, setBody] = useState<TryItBodyState>(() =>
+        readBody({ text: saved.body?.bodyText ?? mediaType?.examples[0]?.value ?? '', mediaType })
     );
-    const [bodyFields, setBodyFields] = useState<Record<string, string>>(
-        () => saved.body?.bodyFields ?? initialFieldValues(mediaType?.fields ?? [])
+    const [bodyFields, setBodyFields] = useState<Record<string, unknown>>(
+        () => saved.body?.bodyFields ?? {}
     );
     const [bodyFiles, setBodyFiles] = useState<Record<string, File[]>>({});
     const [extraParameters, setExtraParameters] = useState<TryItExtraParameter[]>(
@@ -118,28 +129,71 @@ export function useTryItForm(args: { data: OpenAPIOperationData; operation: TryI
                     parameter.in === 'header' && parameter.name.toLowerCase() === 'accept'
             )
                 ? []
-                : [{ id: nextExtraId(), in: 'header', name: 'Accept', value: '*/*' }])
+                : [{ in: 'header', name: 'Accept', value: '*/*' }])
     );
 
     useEffect(() => {
-        saveTryItOperationSession(saved.scope, operation, {
-            parameters,
-            enabledParameters,
-            mediaType: mediaType?.mediaType ?? null,
-            bodyText,
-            bodyFields,
-            extraParameters,
+        saveTryItOperationSession({
+            scope: saved.scope,
+            operation,
+            value: {
+                parameters,
+                mediaType: mediaType?.mediaType ?? null,
+                bodyText: body.text,
+                bodyFields,
+                extraParameters,
+            },
         });
-    }, [
-        saved.scope,
-        operation,
-        parameters,
-        enabledParameters,
-        mediaType,
-        bodyText,
-        bodyFields,
-        extraParameters,
-    ]);
+    }, [saved.scope, operation, parameters, mediaType, body.text, bodyFields, extraParameters]);
+
+    // API-wide values are saved only once the reader changes them, so prefill and defaults
+    // never get frozen into the session.
+    const actions = useMemo<TryItFormActions>(
+        () => ({
+            setValue: ({ location, path, value }) => {
+                const [head = '', ...rest] = path;
+                switch (location) {
+                    case 'server':
+                        setServerVariables((current) => {
+                            const next = { ...current, [head]: String(value ?? '') };
+                            if (server?.url) {
+                                api.serverVariables[server.url] = next;
+                            }
+                            return next;
+                        });
+                        return;
+                    case 'body':
+                        if (mediaType?.kind === 'json') {
+                            setBody((current) => {
+                                const next = setIn({ root: current.value, path, value });
+                                return {
+                                    text: next === undefined ? '' : JSON.stringify(next, null, 2),
+                                    value: next,
+                                    error: null,
+                                };
+                            });
+                        } else {
+                            setBodyFields(
+                                (current) => setIn({ root: current, path, value }) as typeof current
+                            );
+                        }
+                        return;
+                    default:
+                        setParameters(
+                            (current) =>
+                                setIn({
+                                    root: current,
+                                    path: [fieldKey({ in: location, name: head }), ...rest],
+                                    value,
+                                }) as typeof current
+                        );
+                }
+            },
+            setFiles: ({ name, files }) =>
+                setBodyFiles((current) => ({ ...current, [name]: files })),
+        }),
+        [api, server, mediaType]
+    );
 
     const securityOption = operation.securityOptions[securityIndex];
     const schemes = useMemo(
@@ -152,70 +206,52 @@ export function useTryItForm(args: { data: OpenAPIOperationData; operation: TryI
             ),
         [securityOption, securities]
     );
-    const request = useMemo(
-        () =>
-            buildTryItRequest(operation, {
-                server,
-                serverVariables,
-                schemes,
-                auth,
-                parameters,
-                enabledParameters,
-                mediaType,
-                bodyText,
-                bodyFields,
-                bodyFiles,
-                extraParameters,
-            }),
-        [
-            operation,
+    const values = useMemo(
+        () => ({
             server,
             serverVariables,
             schemes,
             auth,
             parameters,
-            enabledParameters,
             mediaType,
-            bodyText,
+            bodyText: body.text,
+            bodyFields,
+            bodyFiles,
+            extraParameters,
+        }),
+        [
+            server,
+            serverVariables,
+            schemes,
+            auth,
+            parameters,
+            mediaType,
+            body.text,
             bodyFields,
             bodyFiles,
             extraParameters,
         ]
     );
+    const request = useMemo(() => buildTryItRequest({ operation, values }), [operation, values]);
 
     return {
         request,
+        values,
+        actions,
+        body,
         servers: initial.servers,
         serverIndex,
-        server,
-        serverURL: resolveServerURL(server, serverVariables),
-        serverVariables,
+        serverURL: resolveServerURL({ server, variables: serverVariables }),
         securityIndex,
-        schemes,
-        auth,
-        parameters,
-        enabledParameters,
-        extraParameters,
         mediaTypeIndex,
-        mediaType,
-        bodyText,
-        bodyFields,
         setSecurityIndex,
         setExtraParameters,
-        setBodyText,
+        setBodyText: (text: string) => setBody(readBody({ text, mediaType })),
         selectServer: (index: number) => {
             const next = initial.servers[index];
             setServerIndex(index);
             api.serverURL = next?.url ?? null;
             setServerVariables((next?.url ? api.serverVariables[next.url] : undefined) ?? {});
-        },
-        // API-wide values are saved only when the reader changes them, so prefill and defaults
-        // never get frozen into the session.
-        updateServerVariables: (variables: Record<string, string>) => {
-            setServerVariables(variables);
-            if (server?.url) {
-                api.serverVariables[server.url] = variables;
-            }
         },
         updateAuth: ({ key, value }: { key: string; value: string }) => {
             setAuth((current) => ({ ...current, [key]: value }));
@@ -225,28 +261,13 @@ export function useTryItForm(args: { data: OpenAPIOperationData; operation: TryI
                 delete api.auth[key];
             }
         },
-        updateParameter: ({ key, value }: { key: string; value: string }) => {
-            setParameters((current) => ({ ...current, [key]: value }));
-            // Typing into an unchecked optional parameter means the reader wants it sent.
-            if (value) {
-                setEnabledParameters((current) =>
-                    current[key] === false ? { ...current, [key]: true } : current
-                );
-            }
-        },
-        toggleParameter: ({ key, enabled }: { key: string; enabled: boolean }) =>
-            setEnabledParameters((current) => ({ ...current, [key]: enabled })),
         selectMediaType: (index: number) => {
             const next = operation.body?.mediaTypes[index];
             setMediaTypeIndex(index);
-            setBodyText(next?.examples[0]?.value ?? '');
-            setBodyFields(initialFieldValues(next?.fields ?? []));
+            setBody(readBody({ text: next?.examples[0]?.value ?? '', mediaType: next }));
+            setBodyFields({});
             setBodyFiles({});
         },
-        updateBodyField: ({ name, value }: { name: string; value: string }) =>
-            setBodyFields((current) => ({ ...current, [name]: value })),
-        updateBodyFiles: ({ name, files }: { name: string; files: File[] }) =>
-            setBodyFiles((current) => ({ ...current, [name]: files })),
     };
 }
 

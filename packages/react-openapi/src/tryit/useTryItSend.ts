@@ -47,7 +47,7 @@ export function useTryItSend(args: { proxyUrl: string | undefined }) {
         const controller = new AbortController();
         abortRef.current = controller;
 
-        const finalRequest = proxyUrl ? toProxyRequest(request, proxyUrl) : request;
+        const finalRequest = proxyUrl ? toProxyRequest({ request, proxyUrl }) : request;
         setState({ type: 'sending' });
         const startedAt = performance.now();
         try {

@@ -1,15 +1,20 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
+
+import type { OpenAPIV3 } from '@gitbook/openapi-parser';
 
 import type { OpenAPIClientContext } from '../context';
 import { OpenAPISelect } from '../OpenAPISelect';
 import { t, tString } from '../translate';
 import type { OpenAPICustomSecurityScheme } from '../types';
 import { authKey } from './request';
-import { Field } from './TryItFields';
+import { TryItFieldRow } from './TryItFieldRow';
+import { TryItScalarInput } from './TryItInputs';
 import { TryItSection, type TryItSectionState } from './TryItSection';
 import type { TryItSecurityOption } from './types';
+
+const AUTH_SCHEMA: OpenAPIV3.SchemaObject = {};
 
 export function TryItAuth(
     props: TryItSectionState & {
@@ -24,8 +29,20 @@ export function TryItAuth(
     const { options, optionIndex, schemes, values, context, onChange } = props;
     const { translation } = context;
     const keys = schemes.flatMap(([name, scheme]) =>
-        isBasic(scheme) ? [authKey(name, 'username'), authKey(name, 'password')] : [authKey(name)]
+        isBasic(scheme)
+            ? [
+                  authKey({ scheme: name, part: 'username' }),
+                  authKey({ scheme: name, part: 'password' }),
+              ]
+            : [authKey({ scheme: name })]
     );
+    const row = (name: string) => ({
+        name,
+        schema: AUTH_SCHEMA,
+        required: null,
+        type: '',
+        context,
+    });
     const secret = (args: { key: string; scheme: OpenAPICustomSecurityScheme; label: string }) => (
         <SecretInput
             label={args.label}
@@ -70,43 +87,39 @@ export function TryItAuth(
             {schemes.length === 0 ? (
                 <p className="openapi-tryit-hint">{t(translation, 'tryit_no_auth')}</p>
             ) : null}
-            {schemes.map(([name, scheme]) => {
-                if (isBasic(scheme)) {
-                    const username = authKey(name, 'username');
-                    const password = authKey(name, 'password');
+            <div className="openapi-schema-properties">
+                {schemes.map(([name, scheme]) => {
+                    if (isBasic(scheme)) {
+                        const username = authKey({ scheme: name, part: 'username' });
+                        const password = authKey({ scheme: name, part: 'password' });
+                        const usernameLabel = tString(translation, 'username');
+                        const passwordLabel = tString(translation, 'password');
+                        return (
+                            <Fragment key={name}>
+                                <TryItFieldRow {...row(usernameLabel)}>
+                                    <TryItScalarInput
+                                        schema={AUTH_SCHEMA}
+                                        value={values[username] ?? ''}
+                                        label={usernameLabel}
+                                        context={context}
+                                        onChange={(value) => onChange({ key: username, value })}
+                                    />
+                                </TryItFieldRow>
+                                <TryItFieldRow {...row(passwordLabel)}>
+                                    {secret({ key: password, scheme, label: passwordLabel })}
+                                </TryItFieldRow>
+                            </Fragment>
+                        );
+                    }
+                    const label =
+                        scheme.type === 'apiKey' ? (scheme.name ?? name) : 'Authorization';
                     return (
-                        <div key={name} className="openapi-tryit-auth">
-                            <Field
-                                field={{ name: tString(translation, 'username'), required: false }}
-                                value={values[username] ?? ''}
-                                onChange={(value) => onChange({ key: username, value })}
-                            />
-                            <Field
-                                field={{ name: tString(translation, 'password'), required: false }}
-                                value={values[password] ?? ''}
-                                onChange={(value) => onChange({ key: password, value })}
-                            >
-                                {secret({
-                                    key: password,
-                                    scheme,
-                                    label: tString(translation, 'password'),
-                                })}
-                            </Field>
-                        </div>
+                        <TryItFieldRow key={name} {...row(label)} description={scheme.description}>
+                            {secret({ key: authKey({ scheme: name }), scheme, label })}
+                        </TryItFieldRow>
                     );
-                }
-                const label = scheme.type === 'apiKey' ? (scheme.name ?? name) : 'Authorization';
-                return (
-                    <Field
-                        key={name}
-                        field={{ name: label, required: false, description: scheme.description }}
-                        value={values[authKey(name)] ?? ''}
-                        onChange={(value) => onChange({ key: authKey(name), value })}
-                    >
-                        {secret({ key: authKey(name), scheme, label })}
-                    </Field>
-                );
-            })}
+                })}
+            </div>
         </TryItSection>
     );
 }

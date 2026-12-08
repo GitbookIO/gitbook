@@ -7,8 +7,10 @@ import { OpenAPIMethodBadge } from '../OpenAPIMethodBadge';
 import { OpenAPISelect } from '../OpenAPISelect';
 import { t, tString } from '../translate';
 import { fieldKey, resolveServerURL } from './request';
+import { TryItCloseButton } from './TryItButtons';
 import type { TryItOperation } from './types';
 import type { TryItForm } from './useTryItForm';
+import { fromScalarValue } from './values';
 
 /** Method, server and URL of the request, with Send. */
 export function TryItHeader(props: {
@@ -25,7 +27,10 @@ export function TryItHeader(props: {
     const pathValues = Object.fromEntries(
         operation.parameters
             .filter((parameter) => parameter.in === 'path')
-            .map((parameter) => [parameter.name, form.parameters[fieldKey(parameter)] ?? ''])
+            .map((parameter) => [
+                parameter.name,
+                fromScalarValue(form.values.parameters[fieldKey(parameter)]),
+            ])
     );
 
     return (
@@ -37,8 +42,8 @@ export function TryItHeader(props: {
                     items={form.servers.map((server, index) => ({
                         key: index,
                         label: server.description
-                            ? `${server.description} · ${resolveServerURL(server, {})}`
-                            : resolveServerURL(server, {}),
+                            ? `${server.description} · ${resolveServerURL({ server, variables: {} })}`
+                            : resolveServerURL({ server, variables: {} }),
                     }))}
                     value={form.serverIndex}
                     onChange={(key) => form.selectServer(Number(key))}
@@ -70,21 +75,7 @@ export function TryItHeader(props: {
                     {t(translation, 'send')}
                 </button>
             )}
-            <button
-                type="button"
-                className="openapi-tryit-icon-button"
-                aria-label={tString(translation, 'close')}
-                onClick={props.onClose}
-            >
-                <svg aria-hidden="true" viewBox="0 0 16 16" fill="none">
-                    <path
-                        d="M4 4l8 8M12 4l-8 8"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                    />
-                </svg>
-            </button>
+            <TryItCloseButton label={tString(translation, 'close')} onClick={props.onClose} />
         </header>
     );
 }

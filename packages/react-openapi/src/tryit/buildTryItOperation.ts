@@ -15,9 +15,9 @@ import { json2xml } from '../json2xml';
 import { stringifyOpenAPI } from '../stringifyOpenAPI';
 import type { OpenAPIOperationData } from '../types';
 import { getDisplayedResponses, getExamplesFromMediaTypeObject } from '../util/example';
-import { checkIsReference } from '../utils';
+import { checkIsReference, resolveParameterSchema } from '../utils';
+import { asSchema, getFields } from './schema';
 import type {
-    TryItBodyField,
     TryItMediaType,
     TryItOperation,
     TryItParameter,
@@ -28,7 +28,7 @@ import type {
 
 const PARAMETER_LOCATIONS = new Set<string>(['path', 'query', 'header', 'cookie']);
 
-/** Built when the panel opens, so the docs never pay for it. */
+/** Built when the panel opens: the docs never pay for it. */
 export function buildTryItOperation(args: {
     data: OpenAPIOperationData;
     context: Pick<OpenAPIClientContext, 'translation'>;
@@ -67,22 +67,62 @@ function buildParameters(parameters: OpenAPIV3.OperationObject['parameters']): T
         }
         seen.add(key);
 
-        const schema = checkIsReference(parameter.schema) ? undefined : parameter.schema;
+        const location = parameter.in as TryItParameterLocation;
+        const [contentType, mediaTypeObject] = Object.entries(parameter.content ?? {})[0] ?? [];
+        // The docs' schema for the parameter, with its description, example and deprecation.
+        const schema = resolveParameterSchema({
+            ...parameter,
+            schema: asSchema(contentType ? mediaTypeObject?.schema : parameter.schema),
+        });
+        const style =
+            (parameter.style as TryItParameter['style'] | undefined) ??
+            (location === 'query' || location === 'cookie' ? 'form' : 'simple');
+        const explicit =
+            schema.default ??
+            parameter.example ??
+            firstExampleValue(parameter.examples) ??
+            mediaTypeObject?.example ??
+            schema.example;
+
         result.unshift({
             name: parameter.name,
-            in: parameter.in as TryItParameterLocation,
-            required: parameter.in === 'path' || Boolean(parameter.required),
-            description: parameter.description,
-            ...(parameter.in === 'query' &&
-            schema?.type === 'array' &&
-            (parameter.style ?? 'form') === 'form' &&
-            parameter.explode !== false
-                ? { explode: true }
-                : {}),
-            ...describeField(schema, parameter.example ?? firstExampleValue(parameter.examples)),
+            in: location,
+            required: location === 'path' || Boolean(parameter.required),
+            schema,
+            style,
+            explode: parameter.explode ?? style === 'form',
+            ...(contentType ? { contentType } : {}),
+            ...(explicit !== undefined && explicit !== null ? { defaultValue: explicit } : {}),
+            ...placeholderFor({
+                schema,
+                generated: explicit ?? generateSchemaExample(schema, { mode: 'write' }),
+                asJSON: Boolean(contentType),
+            }),
         });
     }
     return result;
+}
+
+function placeholderFor(args: {
+    schema: OpenAPIV3.SchemaObject;
+    generated: unknown;
+    asJSON: boolean;
+}): { placeholder?: string } {
+    const { schema, generated, asJSON } = args;
+    if (generated === undefined || generated === null) {
+        return {};
+    }
+    if (asJSON) {
+        return { placeholder: JSON.stringify(generated) };
+    }
+    // The generator's stand-in for a plain string; the type tells the reader more.
+    if (generated === 'text') {
+        return { placeholder: schema.format ?? 'string' };
+    }
+    if (Array.isArray(generated)) {
+        return { placeholder: generated.map(String).join(', ') };
+    }
+    return isPlainObject(generated) ? {} : { placeholder: String(generated) };
 }
 
 function buildBody(requestBody: OpenAPIV3.OperationObject['requestBody']): TryItOperation['body'] {
@@ -104,21 +144,23 @@ function buildMediaType(
     mediaType: string,
     mediaTypeObject: OpenAPIV3.MediaTypeObject
 ): TryItMediaType {
-    const schema = checkIsReference(mediaTypeObject.schema) ? undefined : mediaTypeObject.schema;
-    const formLike = isFormData(mediaType) || isFormUrlEncoded(mediaType);
-    const fields = formLike ? buildBodyFields(schema) : [];
+    const schema = asSchema(mediaTypeObject.schema);
 
-    if (formLike && fields.length > 0) {
+    if (
+        (isFormData(mediaType) || isFormUrlEncoded(mediaType)) &&
+        schema &&
+        getFields({ schema }).length > 0
+    ) {
         return {
             mediaType,
             kind: isFormData(mediaType) ? 'multipart' : 'form',
             examples: [],
-            fields,
+            schema,
         };
     }
 
     if (isBinaryMediaType(mediaType, schema)) {
-        return { mediaType, kind: 'binary', examples: [], fields: [] };
+        return { mediaType, kind: 'binary', examples: [] };
     }
 
     const examples = generateMediaTypeExamples(mediaTypeObject, { mode: 'write' })
@@ -128,30 +170,10 @@ function buildMediaType(
             value: formatBodyExample(mediaType, example.value),
         }));
 
-    return { mediaType, kind: 'raw', examples, fields: [] };
-}
-
-function buildBodyFields(schema: OpenAPIV3.SchemaObject | undefined): TryItBodyField[] {
-    if (!schema?.properties) {
-        return [];
+    if (isJSON(mediaType) || /\+json\b/i.test(mediaType)) {
+        return { mediaType, kind: 'json', examples, ...(schema ? { schema } : {}) };
     }
-    const required = new Set(schema.required ?? []);
-
-    return Object.entries(schema.properties).flatMap(([name, property]) => {
-        if (checkIsReference(property) || property.readOnly) {
-            return [];
-        }
-        const binary = isBinarySchema(property);
-        return [
-            {
-                name,
-                required: required.has(name),
-                description: property.description,
-                binary,
-                ...(binary ? {} : describeField(property, undefined)),
-            },
-        ];
-    });
+    return { mediaType, kind: 'raw', examples };
 }
 
 function buildSecurityOptions(data: OpenAPIOperationData): TryItSecurityOption[] {
@@ -204,53 +226,9 @@ function buildResponses(args: {
     });
 }
 
-function describeField(
-    schema: OpenAPIV3.SchemaObject | undefined,
-    explicitExample: unknown
-): Pick<TryItParameter, 'enum' | 'placeholder' | 'defaultValue'> {
-    const values =
-        schema?.enum ??
-        (isPlainObject(schema?.items) ? schema.items.enum : undefined) ??
-        (schema?.type === 'boolean' ? [true, false] : undefined);
-    const enumValues = Array.isArray(values)
-        ? values.filter((value) => value !== null).map((value) => toInputValue(value))
-        : undefined;
-
-    const explicit = schema?.default ?? explicitExample ?? schema?.example;
-    let generated =
-        explicit === undefined && schema
-            ? generateSchemaExample(schema, { mode: 'write' })
-            : explicit;
-    // The generator's stand-in for a plain string; the type tells the reader more.
-    if (explicit === undefined && generated === 'text' && schema) {
-        generated = schema.format ?? 'string';
-    }
-
-    return {
-        ...(enumValues?.length ? { enum: enumValues } : {}),
-        ...(generated !== undefined && generated !== null
-            ? { placeholder: toInputValue(generated) }
-            : {}),
-        ...(explicit !== undefined && explicit !== null
-            ? { defaultValue: toInputValue(explicit) }
-            : {}),
-    };
-}
-
 function firstExampleValue(examples: OpenAPIV3.ParameterObject['examples']): unknown {
     const first = examples ? Object.values(examples)[0] : undefined;
     return first && !checkIsReference(first) ? first.value : undefined;
-}
-
-function toInputValue(value: unknown): string {
-    if (typeof value === 'string') {
-        return value;
-    }
-    // Arrays of scalars are typed comma-separated, the way most APIs accept them in a query.
-    if (Array.isArray(value) && value.every((item) => typeof item !== 'object')) {
-        return value.join(',');
-    }
-    return stringifyOpenAPI(value);
 }
 
 function formatBodyExample(mediaType: string, value: unknown): string {
@@ -264,15 +242,6 @@ function formatBodyExample(mediaType: string, value: unknown): string {
         return stringifyOpenAPI(value, null, 2);
     }
     return String(value);
-}
-
-function isBinarySchema(schema: OpenAPIV3.SchemaObject): boolean {
-    const items = isPlainObject(schema.items) ? (schema.items as OpenAPIV3.SchemaObject) : null;
-    return (
-        schema.format === 'binary' ||
-        'contentMediaType' in schema ||
-        (schema.type === 'array' && items !== null && isBinarySchema(items))
-    );
 }
 
 function isBinaryMediaType(mediaType: string, schema: OpenAPIV3.SchemaObject | undefined) {
