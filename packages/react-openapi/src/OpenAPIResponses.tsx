@@ -1,7 +1,5 @@
 'use client';
 
-import clsx from 'classnames';
-
 import type { OpenAPIV3, OpenAPIV3_1 } from '@gitbook/openapi-parser';
 
 import type { OpenAPIClientContext } from './context';
@@ -10,14 +8,10 @@ import { OpenAPIDisclosureGroup } from './OpenAPIDisclosureGroup';
 import { OpenAPIResponse } from './OpenAPIResponse';
 import { useResponseExamplesState } from './OpenAPIResponseExampleContent';
 import type { Key } from './OpenAPISelect';
+import { OpenAPIStatusCode } from './OpenAPIStatusCode';
 import { StaticSection } from './StaticSection';
 import { t } from './translate';
-import {
-    createStateKey,
-    getStatusCodeClassName,
-    getStatusCodeDefaultLabel,
-    resolveDescription,
-} from './utils';
+import { createStateKey, getStatusCodeDefaultLabel, resolveDescription } from './utils';
 
 /**
  * Display an interactive response body.
@@ -86,14 +80,7 @@ export function OpenAPIResponses(props: {
                 key: statusCode,
                 label: (
                     <div className="openapi-response-tab-content">
-                        <span
-                            className={clsx(
-                                'openapi-statuscode',
-                                `openapi-statuscode-${getStatusCodeClassName(statusCode)}`
-                            )}
-                        >
-                            {statusCode}
-                        </span>
+                        <OpenAPIStatusCode statusCode={statusCode} />
                         {description ? (
                             <Markdown
                                 source={description}

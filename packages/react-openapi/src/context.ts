@@ -58,9 +58,13 @@ export interface OpenAPIContext extends Omit<
     '$$isClientContext$$' | 'proxyUrl'
 > {
     /**
-     * Render a code block.
+     * Render a code block. An `embedded` block sits in a panel that has its own actions, so it shows none.
      */
-    renderCodeBlock: (props: { code: string; syntax: string }) => React.ReactNode;
+    renderCodeBlock: (props: {
+        code: string;
+        syntax: string;
+        embedded?: boolean;
+    }) => React.ReactNode;
 
     /**
      * Render the heading of the operation.

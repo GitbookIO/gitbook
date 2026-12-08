@@ -63,8 +63,14 @@ export function OpenAPIBlockClient(props: OpenAPIBlockClientProps) {
         headless: props.headless,
         id: props.id,
         blockKey: props.blockKey,
-        renderCodeBlock: ({ code, syntax }) => (
-            <ClientPlainCodeBlock code={code} syntax={syntax} mode={mode} themes={codeTheme} />
+        renderCodeBlock: ({ code, syntax, embedded }) => (
+            <ClientPlainCodeBlock
+                code={code}
+                syntax={syntax}
+                mode={mode}
+                themes={codeTheme}
+                embedded={embedded}
+            />
         ),
         renderDocument: () => descriptionNode,
         renderHeading: () => headingNode,

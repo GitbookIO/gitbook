@@ -10,8 +10,7 @@ import {
 
 const operation = { method: 'post', path: '/pets' };
 const values = {
-    parameters: { 'query:limit': '5' },
-    enabledParameters: {},
+    parameters: { 'query:limit': 5 },
     mediaType: 'application/json',
     bodyText: '{}',
     bodyFields: {},
@@ -55,9 +54,11 @@ describe('Try it session', () => {
     it('keeps operations with the same method and path apart across APIs', () => {
         const a = getTryItApiScope([{ url: 'https://a.example.com' }]) ?? '';
         const b = getTryItApiScope([{ url: 'https://b.example.com' }]) ?? '';
-        saveTryItOperationSession(a, operation, values);
+        saveTryItOperationSession({ scope: a, operation, value: values });
 
-        expect(getTryItOperationSession(a, { method: 'POST', path: '/pets' })).toEqual(values);
-        expect(getTryItOperationSession(b, operation)).toBeUndefined();
+        expect(
+            getTryItOperationSession({ scope: a, operation: { method: 'POST', path: '/pets' } })
+        ).toEqual(values);
+        expect(getTryItOperationSession({ scope: b, operation })).toBeUndefined();
     });
 });

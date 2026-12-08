@@ -3,6 +3,8 @@
 import { Tooltip } from '@base-ui/react/tooltip';
 import classNames from 'classnames';
 
+import { useOpenAPIPortalContainer } from './OpenAPIPortalContainer';
+
 export function OpenAPITooltip(props: {
     children: React.ReactNode;
     open?: boolean;
@@ -38,8 +40,9 @@ function OpenAPITooltipContent(props: {
     sideOffset?: number;
 }) {
     const { children, className, side = 'top', sideOffset = 4 } = props;
+    const portalContainer = useOpenAPIPortalContainer();
     return (
-        <Tooltip.Portal>
+        <Tooltip.Portal container={portalContainer}>
             <Tooltip.Positioner
                 className="openapi-tooltip-positioner"
                 side={side}

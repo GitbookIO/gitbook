@@ -1,11 +1,10 @@
 'use client';
 
-import clsx from 'classnames';
-
 import type { Key } from './OpenAPISelect';
 import { OpenAPISelect, type OpenAPISelectItem, useSelectState } from './OpenAPISelect';
+import { OpenAPIStatusCode } from './OpenAPIStatusCode';
 import { StaticSection } from './StaticSection';
-import { createStateKey, getStatusCodeClassName } from './utils';
+import { createStateKey } from './utils';
 
 type OpenAPIResponseExampleItem = OpenAPISelectItem & {
     statusCode: string;
@@ -22,12 +21,19 @@ export function useResponseExamplesState(initialKey: Key = 'default') {
 export function OpenAPIResponseExampleContent(props: {
     items: OpenAPIResponseExampleItem[];
     selectIcon?: React.ReactNode;
+    /** Shown at the end of the header. */
+    aside?: React.ReactNode;
 }) {
-    const { items, selectIcon } = props;
+    const { items, selectIcon, aside } = props;
 
     return (
         <StaticSection
-            header={<OpenAPIResponseExampleHeader selectIcon={selectIcon} items={items} />}
+            header={
+                <>
+                    <OpenAPIResponseExampleHeader selectIcon={selectIcon} items={items} />
+                    {aside}
+                </>
+            }
             className="openapi-response-examples"
         >
             <OpenAPIResponseExampleBody items={items} />
@@ -71,15 +77,10 @@ function OpenAPIResponseExampleItem(props: { item: OpenAPIResponseExampleItem })
     const { item } = props;
     return (
         <>
-            <span
-                className={clsx(
-                    'openapi-statuscode',
-                    `openapi-statuscode-${getStatusCodeClassName(item.statusCode)}`,
-                    'openapi-response-examples-statuscode'
-                )}
-            >
-                {item.statusCode}
-            </span>
+            <OpenAPIStatusCode
+                statusCode={item.statusCode}
+                className="openapi-response-examples-statuscode"
+            />
             <span className="openapi-response-examples-statuscode-label">{item.label}</span>
         </>
     );

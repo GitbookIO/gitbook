@@ -1,7 +1,8 @@
 /**
- * Format the path by wrapping placeholders in <span> tags.
+ * Format the path by wrapping placeholders in <span> tags, showing their value when one is given.
  */
-export function formatPath(path: string) {
+export function formatPath(args: { path: string; values?: Record<string, string> }) {
+    const { path, values } = args;
     // Matches placeholders like {id}, {userId}, etc.
     const regex = /\{\s*(\w+)\s*\}|:\w+/g;
 
@@ -9,13 +10,13 @@ export function formatPath(path: string) {
     let lastIndex = 0;
 
     //Wrap the variables in <span> tags and maintain either {variable} or :variable
-    path.replace(regex, (match, _, offset) => {
+    path.replace(regex, (match, name: string | undefined, offset) => {
         if (offset > lastIndex) {
             parts.push(path.slice(lastIndex, offset));
         }
         parts.push(
             <span key={`offset-${offset}`} className="openapi-path-variable">
-                {match}
+                {values?.[name ?? match.slice(1)] || match}
             </span>
         );
         lastIndex = offset + match.length;

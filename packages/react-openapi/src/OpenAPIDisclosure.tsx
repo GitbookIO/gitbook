@@ -14,6 +14,9 @@ export function OpenAPIDisclosure(props: {
     label: string | ((isExpanded: boolean) => string);
     className?: string;
     defaultExpanded?: boolean;
+    /** Makes the disclosure controlled. */
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
     /**
      * Anchor id used as a deep-link target. When set, the disclosure expands and scrolls the
      * element carrying this id into view once the URL hash matches it.
@@ -21,7 +24,12 @@ export function OpenAPIDisclosure(props: {
     id?: string;
 }): React.JSX.Element {
     const { icon, header, label, children, className, defaultExpanded = false, id } = props;
-    const [isExpanded, setIsExpanded] = useState(defaultExpanded);
+    const [uncontrolledExpanded, setUncontrolledExpanded] = useState(defaultExpanded);
+    const isExpanded = props.open ?? uncontrolledExpanded;
+    const setIsExpanded = (open: boolean) => {
+        setUncontrolledExpanded(open);
+        props.onOpenChange?.(open);
+    };
 
     // Expand and scroll into view when the URL hash points to this disclosure.
     useEffect(() => {

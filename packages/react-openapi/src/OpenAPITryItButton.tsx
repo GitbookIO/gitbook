@@ -3,11 +3,10 @@
 import { type ComponentType, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import type { OpenAPIClientContext } from './context';
+import type { OpenAPIClientContext, OpenAPIContext } from './context';
 import { useOpenAPIOperationContext } from './OpenAPIOperationContext';
 import { t } from './translate';
 import type { OpenAPITryItDialogProps } from './tryit/OpenAPITryItDialog';
-import type { TryItOperation } from './tryit/types';
 import type { OpenAPIOperationData } from './types';
 
 let dialogPromise: Promise<ComponentType<OpenAPITryItDialogProps>> | null = null;
@@ -28,20 +27,19 @@ function loadDialog() {
  * Button which opens the Try it panel for an operation.
  */
 export function OpenAPITryItButton(props: {
-    operation: TryItOperation;
-    securities: OpenAPIOperationData['securities'];
-    servers: OpenAPIOperationData['servers'];
+    data: OpenAPIOperationData;
     withProxy: boolean;
     context: OpenAPIClientContext;
+    renderCodeBlock: OpenAPIContext['renderCodeBlock'];
 }) {
-    const { operation, securities, servers, withProxy, context } = props;
+    const { data, withProxy, context, renderCodeBlock } = props;
     const { onOpenClient } = useOpenAPIOperationContext();
     const [Dialog, setDialog] = useState<ComponentType<OpenAPITryItDialogProps> | null>(null);
     const [isOpen, setIsOpen] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
 
     const open = () => {
-        onOpenClient({ method: operation.method, path: operation.path });
+        onOpenClient({ method: data.method, path: data.path });
         if (Dialog) {
             setIsOpen(true);
             return;
@@ -104,11 +102,10 @@ export function OpenAPITryItButton(props: {
             {isOpen && Dialog
                 ? createPortal(
                       <Dialog
-                          operation={operation}
-                          securities={securities}
-                          servers={servers}
+                          data={data}
                           withProxy={withProxy}
                           context={context}
+                          renderCodeBlock={renderCodeBlock}
                           onClose={() => setIsOpen(false)}
                       />,
                       document.body

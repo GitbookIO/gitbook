@@ -1,7 +1,8 @@
 @reference "../../RootLayout/globals.css";
 
+/* The panel needs room for its two columns: phones get no Test it button. */
 .openapi-tryit-activate {
-    @apply flex items-center w-fit;
+    @apply hidden md:flex items-center w-fit;
 }
 
 .openapi-tryit-button {
@@ -24,7 +25,7 @@
 
 /* Dialog */
 .openapi-tryit {
-    @apply m-auto p-0 w-[min(72rem,calc(100vw-2rem))] h-[min(48rem,calc(100dvh-2rem))] max-w-none max-h-none;
+    @apply m-auto p-0 w-[min(76rem,calc(100vw-2rem))] h-[min(52rem,calc(100dvh-2rem))] max-w-none max-h-none;
     @apply bg-tint-base text-tint border border-tint-subtle shadow-2xl overflow-hidden;
     @apply rounded-xl straight-corners:rounded-none circular-corners:rounded-2xl;
 }
@@ -38,15 +39,20 @@
 }
 
 .openapi-tryit-header {
-    @apply flex items-center gap-3 px-4 py-3 border-b border-tint-subtle;
+    @apply flex items-center gap-2 px-4 py-3 border-b border-tint-subtle;
 }
 
 .openapi-tryit-url {
-    @apply flex-1 min-w-0 truncate font-mono text-sm text-tint-strong;
+    @apply flex-1 min-w-0 flex items-center overflow-x-auto whitespace-nowrap font-mono text-sm text-tint-strong;
+    scrollbar-width: none;
 }
 
 .openapi-tryit-url-server {
     @apply text-tint;
+}
+
+.openapi-tryit-url .openapi-path-variable {
+    @apply mx-px;
 }
 
 .openapi-tryit-send {
@@ -55,172 +61,156 @@
     @apply rounded-md straight-corners:rounded-none circular-corners:rounded-full transition-colors;
 }
 
-.openapi-tryit-close {
-    @apply shrink-0 cursor-pointer p-1.5 text-tint hover:text-tint-strong hover:bg-tint-hover rounded-md straight-corners:rounded-none circular-corners:rounded-full;
+.openapi-tryit-icon-button {
+    @apply shrink-0 flex items-center justify-center size-7 cursor-pointer text-tint hover:text-tint-strong hover:bg-tint-hover;
+    @apply rounded-md straight-corners:rounded-none circular-corners:rounded-full transition-colors;
 }
 
-.openapi-tryit-close svg {
-    @apply size-4;
-}
-
-.openapi-tryit-body {
-    @apply flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 overflow-y-auto md:overflow-hidden;
-}
-
-.openapi-tryit-request {
-    @apply flex flex-col gap-5 p-4 md:overflow-y-auto border-b md:border-b-0 md:border-r border-tint-subtle;
-}
-
-.openapi-tryit-section {
-    @apply flex flex-col gap-2.5;
-}
-
-.openapi-tryit-section-header {
-    @apply flex items-center justify-between gap-3;
-}
-
-.openapi-tryit-section-title {
-    @apply text-xs font-semibold uppercase tracking-wide text-tint-strong;
-}
-
-.openapi-tryit-field {
-    @apply flex flex-col gap-1;
-}
-
-.openapi-tryit-field-label {
-    @apply flex flex-wrap items-baseline gap-x-1.5 text-[0.813rem];
-}
-
-.openapi-tryit-field-name {
-    @apply font-mono text-tint-strong;
-}
-
-.openapi-tryit-field-required {
-    @apply text-danger;
-}
-
-.openapi-tryit-field-description {
-    @apply text-xs text-tint line-clamp-2 basis-full;
-}
-
-.openapi-tryit-input {
-    @apply w-full min-w-0 px-2.5 py-1.5 text-sm font-mono bg-tint-base text-tint-strong border border-tint-subtle placeholder:text-tint/60;
-    @apply rounded-md straight-corners:rounded-none circular-corners:rounded-lg;
-    @apply outline-none focus:border-primary focus:ring-2 focus:ring-primary/20;
-}
-
-.openapi-tryit-input-small {
-    @apply w-auto py-1 text-xs;
-}
-
-.openapi-tryit-code {
-    @apply resize-y leading-5 whitespace-pre;
-}
-
-.openapi-tryit-invalid {
-    @apply border-danger;
-}
-
-.openapi-tryit-file {
-    @apply text-sm text-tint file:mr-3 file:px-2.5 file:py-1 file:border file:border-tint-subtle file:bg-tint file:text-tint-strong file:rounded-md file:cursor-pointer;
-}
-
-.openapi-tryit-auth {
-    @apply grid grid-cols-1 sm:grid-cols-2 gap-2.5;
-}
-
-.openapi-tryit-hint {
-    @apply text-xs text-tint;
-}
-
-.openapi-tryit-alert {
-    @apply text-sm px-3 py-2 bg-danger text-danger border border-danger-subtle rounded-md straight-corners:rounded-none circular-corners:rounded-lg;
-}
-
-.openapi-tryit-table {
-    @apply flex flex-col border border-tint-subtle divide-y divide-tint-subtle;
-    @apply rounded-md straight-corners:rounded-none circular-corners:rounded-lg;
-}
-
-.openapi-tryit-table:empty {
-    @apply hidden;
-}
-
-/* Checkbox · name · value · remove, as a row of a key/value table. */
-.openapi-tryit-row {
-    @apply grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1.3fr)_1.75rem] gap-x-2 items-center px-2 py-1.5;
-}
-
-.openapi-tryit-row .openapi-tryit-input {
-    @apply py-1 text-[0.813rem];
-}
-
-.openapi-tryit-row .openapi-tryit-field-label {
-    @apply min-w-0;
-}
-
-.openapi-tryit-row .openapi-tryit-field-name {
-    @apply truncate;
-}
-
-.openapi-tryit-check {
-    @apply size-3.5 cursor-pointer disabled:cursor-default disabled:opacity-60;
-    accent-color: rgb(var(--primary-9, 52 109 219));
-}
-
-.openapi-tryit-row-remove {
-    @apply cursor-pointer p-1.5 text-tint hover:text-tint-strong hover:bg-tint-hover rounded-md straight-corners:rounded-none circular-corners:rounded-full;
-}
-
-.openapi-tryit-row-remove svg {
+.openapi-tryit-icon-button svg {
     @apply size-3.5;
 }
 
-.openapi-tryit-add {
-    @apply self-start cursor-pointer px-2.5 py-1 text-xs text-tint-strong border border-dashed border-tint-subtle hover:bg-tint-hover;
-    @apply rounded-md straight-corners:rounded-none circular-corners:rounded-full;
+.openapi-tryit-action {
+    @apply shrink-0 cursor-pointer px-2 py-1 text-xs font-medium text-tint-strong border border-tint-subtle bg-tint-base hover:bg-tint-hover;
+    @apply rounded-md straight-corners:rounded-none circular-corners:rounded-full transition-colors;
 }
 
-/* Response */
-.openapi-tryit-response {
-    @apply flex flex-col gap-3 p-4 min-h-48 md:overflow-y-auto bg-tint-subtle;
+.openapi-tryit-link {
+    @apply cursor-pointer text-primary underline underline-offset-2 hover:text-primary-strong;
+}
+
+.openapi-tryit-body {
+    @apply flex-1 min-h-0 grid grid-cols-2 overflow-hidden;
+}
+
+.openapi-tryit-request {
+    @apply flex flex-col p-4 overflow-y-auto border-r border-tint-subtle;
+}
+
+.openapi-tryit-side {
+    @apply flex flex-col gap-3 p-4 min-h-0;
+}
+
+.openapi-tryit-deprecated {
+    @apply mb-3 px-3 py-2 text-[0.813rem] bg-warning text-warning border border-warning-subtle;
+    @apply rounded-md straight-corners:rounded-none circular-corners:rounded-lg;
+}
+
+/* Sections: the docs' section header, one below the other. The docs' sections may shrink to
+   fit a capped panel; here the column scrolls instead. */
+.openapi-tryit-section {
+    @apply shrink-0 border-b border-tint-subtle last:border-b-0 scroll-mt-4;
+}
+
+.openapi-tryit-section-header {
+    @apply py-2.5 gap-2;
+}
+
+.openapi-tryit-section-header-content {
+    @apply items-center;
+}
+
+.openapi-tryit-section-status {
+    @apply text-xs font-normal text-success dark:text-success-subtle truncate;
+}
+
+.openapi-tryit-section-body {
+    @apply gap-2.5 pb-4;
+}
+
+.openapi-tryit-media-type {
+    @apply font-mono text-xs text-tint;
+}
+
+.openapi-tryit-secret {
+    @apply flex items-center gap-1 min-w-0;
+}
+
+.openapi-tryit-secret-prefix {
+    @apply shrink-0 px-2 py-1.5 font-mono text-[0.813rem] text-tint bg-tint border border-tint-subtle;
+    @apply rounded-md straight-corners:rounded-none circular-corners:rounded-lg;
+}
+
+/* Response: the docs' response example panel */
+.openapi-tryit-side > .openapi-response-examples {
+    @apply flex-1;
+}
+
+.openapi-tryit-side > .openapi-codesample {
+    @apply max-h-[50%];
+}
+
+.openapi-tryit-side .openapi-response-examples-header-content {
+    @apply flex items-center gap-2;
+}
+
+.openapi-tryit-response-note,
+.openapi-tryit-response-actions {
+    @apply ml-auto shrink-0;
+}
+
+.openapi-tryit-response-note {
+    @apply text-xs font-normal text-tint;
+}
+
+.openapi-tryit-response-title {
+    @apply min-w-0 truncate text-[0.813rem] font-normal text-tint-strong;
+}
+
+.openapi-tryit-response-actions {
+    @apply flex items-center gap-1.5;
+}
+
+.openapi-tryit-response-meta {
+    @apply flex gap-3 font-mono text-xs text-tint;
+}
+
+.openapi-tryit-response-body {
+    @apply min-h-0 overflow-auto;
 }
 
 .openapi-tryit-response-empty {
-    @apply items-center justify-center text-sm text-tint;
+    @apply flex flex-1 items-center justify-center p-4 text-[0.813rem] text-tint;
+}
+
+.openapi-tryit-pre {
+    @apply m-0 p-3 font-mono text-xs leading-5 whitespace-pre text-tint-strong;
 }
 
 .openapi-tryit-spinner {
     @apply size-5 rounded-full border-2 border-tint-subtle border-t-primary animate-spin motion-reduce:animate-none;
 }
 
-.openapi-tryit-response-meta {
-    @apply flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-tint font-mono;
+.openapi-tryit-failed {
+    @apply text-[0.813rem] font-medium text-danger;
 }
 
-.openapi-tryit-tabs {
-    @apply ml-auto flex gap-1;
+.openapi-tryit-network {
+    @apply flex flex-col items-start gap-2 p-3 text-[0.813rem] text-tint;
 }
 
-.openapi-tryit-tab {
-    @apply cursor-pointer px-2 py-1 text-xs rounded-md straight-corners:rounded-none circular-corners:rounded-full text-tint hover:text-tint-strong;
+.openapi-tryit-network ul {
+    @apply m-0 pl-5 list-disc;
 }
 
-.openapi-tryit-tab[aria-selected='true'] {
-    @apply bg-tint-active text-tint-strong;
+.openapi-tryit-network details {
+    @apply self-stretch;
 }
 
-.openapi-tryit-response-body {
-    @apply m-0 p-3 text-xs leading-5 font-mono whitespace-pre-wrap break-all text-tint-strong bg-tint-base border border-tint-subtle;
-    @apply rounded-md straight-corners:rounded-none circular-corners:rounded-lg;
+.openapi-tryit-network summary {
+    @apply cursor-pointer text-xs;
+}
+
+.openapi-tryit-response-check {
+    @apply px-3 py-1.5 text-[0.813rem] border-b border-tint-subtle;
 }
 
 .openapi-tryit-headers {
-    @apply m-0 flex flex-col text-xs font-mono;
+    @apply m-0 p-3 flex flex-col font-mono text-xs;
 }
 
 .openapi-tryit-headers > div {
-    @apply grid grid-cols-[minmax(8rem,auto)_1fr] gap-3 py-1.5 border-b border-tint-subtle;
+    @apply grid grid-cols-[minmax(8rem,max-content)_minmax(0,1fr)] gap-3 py-1.5 border-b border-tint-subtle last:border-b-0;
 }
 
 .openapi-tryit-headers dt {
@@ -231,8 +221,28 @@
     @apply m-0 text-tint break-all;
 }
 
+.openapi-tryit-events {
+    @apply m-0 p-3 flex flex-col gap-1 list-none font-mono text-xs;
+}
+
+.openapi-tryit-events li {
+    @apply flex gap-2 items-baseline;
+}
+
+.openapi-tryit-event-time {
+    @apply shrink-0 text-tint-subtle;
+}
+
+.openapi-tryit-event-name {
+    @apply shrink-0 text-primary-subtle;
+}
+
+.openapi-tryit-events code {
+    @apply min-w-0 break-all text-tint-strong;
+}
+
 .openapi-tryit-binary {
-    @apply flex flex-col gap-3 text-sm;
+    @apply flex flex-col gap-3 p-3 text-[0.813rem];
 }
 
 .openapi-tryit-binary img {
@@ -241,4 +251,176 @@
 
 .openapi-tryit-binary a {
     @apply text-primary underline;
+}
+
+/* Fields: the docs' schema rows, with the input beside the name */
+.openapi-schema.openapi-tryit-field {
+    @apply grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-x-4 gap-y-1 items-start;
+}
+
+.openapi-tryit-field-label {
+    @apply flex flex-col gap-1 min-w-0;
+}
+
+.openapi-tryit-field-control {
+    @apply flex flex-col gap-1 min-w-0;
+}
+
+.openapi-tryit-field-warning {
+    @apply text-xs text-warning dark:text-warning-subtle;
+}
+
+.openapi-tryit-input {
+    @apply w-full min-w-0 px-2.5 py-1.5 text-[0.813rem] font-mono bg-tint-base text-tint-strong border border-tint-subtle placeholder:text-tint/60;
+    @apply rounded-md straight-corners:rounded-none circular-corners:rounded-lg;
+    @apply outline-none focus:border-primary focus:ring-2 focus:ring-primary/20;
+}
+
+.openapi-tryit-invalid,
+.openapi-tryit-select.openapi-tryit-invalid select {
+    @apply border-danger;
+}
+
+/* Native selects, drawn like the inputs */
+.openapi-tryit-select {
+    @apply relative flex min-w-0;
+}
+
+.openapi-tryit-select select {
+    @apply appearance-none w-full min-w-0 truncate cursor-pointer pl-2.5 pr-7 py-1.5 text-[0.813rem] font-mono text-tint-strong;
+    @apply border border-tint-subtle bg-tint-base hover:bg-tint-hover outline-none focus:border-primary focus:ring-2 focus:ring-primary/20;
+    @apply rounded-md straight-corners:rounded-none circular-corners:rounded-lg transition-colors;
+}
+
+.openapi-tryit-select > svg {
+    @apply pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 size-3 text-tint;
+}
+
+.openapi-tryit-variant {
+    @apply self-start;
+}
+
+.openapi-tryit-variant select {
+    @apply py-1 text-xs font-sans bg-tint;
+}
+
+.openapi-disclosure-panel > .openapi-tryit-variant {
+    @apply my-2;
+}
+
+.openapi-tryit-file {
+    @apply text-[0.813rem] text-tint file:mr-3 file:px-2.5 file:py-1 file:border file:border-tint-subtle file:bg-tint file:text-tint-strong file:rounded-md file:cursor-pointer;
+}
+
+.openapi-tryit-file.openapi-tryit-invalid {
+    @apply file:border-danger;
+}
+
+.openapi-tryit-chips {
+    @apply flex flex-wrap items-center gap-1 min-h-8 px-1.5 py-1 bg-tint-base border border-tint-subtle;
+    @apply rounded-md straight-corners:rounded-none circular-corners:rounded-lg;
+    @apply focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20;
+}
+
+.openapi-tryit-chip {
+    @apply flex items-center gap-1 pl-1.5 pr-0.5 font-mono text-xs text-tint-strong bg-tint ring-1 ring-inset ring-tint-subtle;
+    @apply rounded-md straight-corners:rounded-none circular-corners:rounded-full;
+}
+
+.openapi-tryit-chip button {
+    @apply flex px-1 cursor-pointer text-tint hover:text-tint-strong;
+}
+
+.openapi-tryit-chips-input {
+    @apply flex-1 min-w-16 px-1 py-0.5 font-mono text-[0.813rem] bg-transparent text-tint-strong outline-none placeholder:text-tint/60;
+}
+
+select.openapi-tryit-chips-input {
+    @apply flex-none cursor-pointer text-tint;
+}
+
+/* Code typed by the reader: the body, and the JSON of a single field */
+.openapi-tryit-editor {
+    @apply flex flex-col border border-tint-subtle bg-tint-base overflow-hidden;
+    @apply rounded-lg straight-corners:rounded-none circular-corners:rounded-xl;
+}
+
+.openapi-tryit-editor-toolbar {
+    @apply flex items-center justify-end gap-1.5 px-2 py-1.5 border-b border-tint-subtle bg-tint-subtle;
+}
+
+.openapi-tryit-editor-code {
+    @apply flex overflow-x-auto;
+}
+
+.openapi-tryit-editor-gutter {
+    @apply m-0 shrink-0 py-2 pl-3 pr-2 text-right font-mono text-xs leading-5 text-tint-subtle select-none border-r border-tint-subtle;
+}
+
+.openapi-tryit-editor-input {
+    @apply flex-1 min-w-0 py-2 px-3 resize-none font-mono text-xs leading-5 whitespace-pre bg-transparent text-tint-strong outline-none;
+}
+
+.openapi-tryit-editor-inline {
+    @apply rounded-md straight-corners:rounded-none circular-corners:rounded-lg;
+    @apply focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20;
+}
+
+.openapi-tryit-editor-inline .openapi-tryit-editor-input {
+    @apply px-2.5 py-1.5 text-[0.813rem] resize-y;
+}
+
+.openapi-tryit-editor > .openapi-tryit-field-warning {
+    @apply px-3 py-1.5 border-t border-tint-subtle;
+}
+
+/* Optional fields, and the items of a list, open on demand */
+.openapi-tryit-fold {
+    @apply self-start flex items-center gap-1.5 py-2 cursor-pointer text-xs font-medium text-tint hover:text-tint-strong;
+}
+
+.openapi-tryit-fold > svg {
+    @apply size-3 transition-transform;
+}
+
+.openapi-tryit-fold[aria-expanded="true"] > svg {
+    @apply rotate-90;
+}
+
+.openapi-tryit-item {
+    @apply flex flex-col border-t border-tint-subtle first:border-t-0;
+}
+
+.openapi-tryit-item-header {
+    @apply flex items-center justify-between gap-2;
+}
+
+/* Name, value and remove: headers and query parameters the reader adds, and map entries */
+.openapi-tryit-pair {
+    @apply grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] gap-2 items-start py-1.5;
+}
+
+.openapi-tryit-add {
+    @apply self-start flex items-center gap-1.5 my-1.5 cursor-pointer px-2.5 py-1 text-xs text-tint-strong border border-dashed border-tint-subtle hover:bg-tint-hover disabled:cursor-default disabled:opacity-60;
+    @apply rounded-md straight-corners:rounded-none circular-corners:rounded-full;
+}
+
+.openapi-tryit-add > svg {
+    @apply size-3;
+}
+
+.openapi-tryit-example {
+    @apply flex items-center gap-2 text-[0.813rem] text-tint;
+}
+
+.openapi-tryit-hint {
+    @apply text-xs text-tint;
+}
+
+.openapi-tryit-alert {
+    @apply mb-3 text-sm px-3 py-2 bg-danger text-danger border border-danger-subtle rounded-md straight-corners:rounded-none circular-corners:rounded-lg;
+}
+
+.openapi-tryit-alert .openapi-tryit-link {
+    @apply ml-1.5 font-mono text-[0.813rem] text-danger hover:text-danger-strong;
 }

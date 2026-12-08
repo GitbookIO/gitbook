@@ -21,7 +21,7 @@ export function OpenAPIPathMultipleServers(
 
     const defaultServer = getDefaultServerURL(servers);
     const { key, setKey } = useSelectState(serversStateKey, defaultServer);
-    const formattedPath = formatPath(path);
+    const formattedPath = formatPath({ path });
 
     const items = servers
         .filter(

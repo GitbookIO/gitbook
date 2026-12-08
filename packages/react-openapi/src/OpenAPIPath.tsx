@@ -35,7 +35,7 @@ export function OpenAPIPath(props: OpenAPIPathProps & { context: OpenAPIUniversa
         return <OpenAPIPathMultipleServers {...props} context={clientContext} />;
     }
 
-    const formattedPath = formatPath(path);
+    const formattedPath = formatPath({ path });
     const defaultServer = getDefaultServerURL(data.servers);
 
     return (

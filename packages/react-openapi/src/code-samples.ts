@@ -14,6 +14,7 @@ import {
 } from './contentTypeChecks';
 import { json2xml } from './json2xml';
 import { stringifyOpenAPI } from './stringifyOpenAPI';
+import type { OpenAPIOperationData } from './types';
 import { isValidServerHost } from './util/server';
 
 export interface CodeSampleInput {
@@ -204,6 +205,29 @@ function indent(code: string, spaces: number) {
         .split('\n')
         .map((line) => (line ? indent + line : ''))
         .join('\n');
+}
+
+const CUSTOM_CODE_SAMPLES_KEYS = ['x-custom-examples', 'x-code-samples', 'x-codeSamples'] as const;
+
+/** The operation's own samples (Redocly's `x-codeSamples`), or null when it declares none. */
+export function readCustomCodeSamples(operation: OpenAPIOperationData['operation']) {
+    let samples: { key: string; label: string; lang: string; source: string }[] | null = null;
+    for (const name of CUSTOM_CODE_SAMPLES_KEYS) {
+        const value = operation[name];
+        if (Array.isArray(value)) {
+            samples = value
+                .filter(
+                    (sample) => typeof sample.source === 'string' && typeof sample.lang === 'string'
+                )
+                .map((sample, index) => ({
+                    key: `custom-sample-${sample.lang}-${index}`,
+                    label: sample.label || sample.lang,
+                    lang: sample.lang,
+                    source: sample.source,
+                }));
+        }
+    }
+    return samples;
 }
 
 export function parseHostAndPath(url: string) {
