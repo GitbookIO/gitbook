@@ -24,6 +24,7 @@ import { UpdatesFilterProvider } from '@/components/DocumentView/UpdatesFilter';
 import { UpdatesFilterScript } from '@/components/DocumentView/UpdatesFilterScript';
 import { PageAside } from '@/components/PageAside';
 import { PageBody, PageCover } from '@/components/PageBody';
+import { getSpaceLanguage, tString } from '@/intl/server';
 import type { GitBookSiteContext } from '@/lib/context';
 import { getDataOrNull, getPageDocument } from '@/lib/data';
 import {
@@ -329,6 +330,20 @@ export async function generateSitePageMetadata(props: SitePageProps): Promise<Me
             isSiteIndexable(context) && isPageIndexable(ancestors, page)
                 ? 'index, follow'
                 : 'noindex, nofollow',
+    };
+}
+
+/**
+ * Metadata for the page-not-found response, so it isn't indexed under the site's own title.
+ */
+export async function generateSitePageNotFoundMetadata(
+    context: GitBookSiteContext
+): Promise<Metadata> {
+    const language = await getSpaceLanguage(context);
+
+    return {
+        title: `${tString(language, 'notfound_title')} | ${context.site.title}`,
+        robots: 'noindex, nofollow',
     };
 }
 

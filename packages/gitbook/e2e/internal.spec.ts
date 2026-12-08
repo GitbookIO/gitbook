@@ -1871,7 +1871,21 @@ const testCases: TestsCase[] = [
             {
                 name: 'Not found',
                 url: 'content-not-found',
-                run: waitForCookiesDialog,
+                run: async (page, response) => {
+                    await waitForNotFound(page, response);
+                    await expect(page).toHaveTitle(/^Page not found \| /);
+                    await waitForCookiesDialog(page);
+                },
+            },
+            {
+                name: 'Not found (dynamic route)',
+                url: 'content-not-found',
+                cookies: [{ name: 'gitbook-dynamic-route', value: '1' }],
+                run: async (page, response) => {
+                    await waitForNotFound(page, response);
+                    await expect(page).toHaveTitle(/^Page not found \| /);
+                },
+                screenshot: false,
             },
         ],
     },
