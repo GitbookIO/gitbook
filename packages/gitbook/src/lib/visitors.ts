@@ -165,6 +165,38 @@ export function isRevalidationRequest(headers: Headers): boolean {
     return headers.get('user-agent')?.toLowerCase() === 'gitbook-open-revalidation-worker';
 }
 
+export type VisitorLogoutRejectionReason =
+    | 'non-navigation'
+    | 'cross-origin-iframe'
+    | 'non-document-destination';
+
+/**
+ * Return why a logout request should be refused, or `null` if it comes from a top-level
+ * navigation, a same-origin frame, or a client without `Sec-Fetch-Dest`.
+ */
+export function getVisitorLogoutRejectionReason(
+    requestHeaders: Headers
+): VisitorLogoutRejectionReason | null {
+    const mode = requestHeaders.get('sec-fetch-mode');
+    if (mode !== null && mode !== 'navigate') {
+        return 'non-navigation';
+    }
+
+    const dest = requestHeaders.get('sec-fetch-dest');
+    if (dest === null || dest === 'document') {
+        return null;
+    }
+
+    if (dest === 'iframe') {
+        if (requestHeaders.get('sec-fetch-site') === 'same-origin') {
+            return null;
+        }
+        return 'cross-origin-iframe';
+    }
+
+    return 'non-document-destination';
+}
+
 /**
  * The visitor's country, as sent to the API.
  */

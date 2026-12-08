@@ -86,6 +86,15 @@ describe('searchDocumentation MCP tool', () => {
                                 resultType: 'section',
                                 urls: { app: 'https://app.gitbook.com/s/space_api/auth#tokens' },
                             },
+                            {
+                                id: 'sec_2',
+                                title: 'Scopes',
+                                body: 'Token scopes',
+                                path: 'auth#scopes',
+                                score: 1,
+                                resultType: 'section',
+                                urls: { app: 'https://app.gitbook.com/s/space_api/auth#scopes' },
+                            },
                         ],
                         ancestors: [],
                         urls: { app: 'https://app.gitbook.com/s/space_api/auth' },
@@ -167,6 +176,9 @@ describe('searchDocumentation MCP tool', () => {
                 'Section: Tokens',
                 'Link: https://docs.acme.org/api/auth#tokens',
                 'Content: Bearer tokens',
+                'Section: Scopes',
+                'Link: https://docs.acme.org/api/auth#scopes',
+                'Content: Token scopes',
             ].join('\n')
         );
     });

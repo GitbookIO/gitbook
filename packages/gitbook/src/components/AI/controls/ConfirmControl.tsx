@@ -7,6 +7,9 @@ import { type GetAIControlProps, createAIControl } from './helpers';
 import { Button } from '@/components/primitives';
 import { tString, useLanguage } from '@/intl/client';
 
+/** Fits the built-in feedback tools' full text and target page, so they never ask to approve unseen text. */
+export const AI_CONFIRMATION_CONTEXT_MAX_LENGTH = 4096;
+
 export const ConfirmControlOutputSchema = z.object({
     result: z.enum(['confirmed', 'cancelled']),
 });
@@ -19,7 +22,7 @@ export const ConfirmControlDef = createAIControl({
     inputSchema: z.object({
         context: z
             .string()
-            .max(512)
+            .max(AI_CONFIRMATION_CONTEXT_MAX_LENGTH)
             .optional()
             .describe(
                 'Supporting context shown above the prompt to help the user understand what they are approving or rejecting.'
@@ -42,7 +45,9 @@ function ConfirmControl(props: GetAIControlProps<typeof ConfirmControlDef>) {
     return (
         <AIToolContainer className="flex w-full flex-col gap-2">
             {context ? (
-                <p className="whitespace-pre-line px-2 pt-1 text-sm text-tint">{context}</p>
+                <p className="max-h-64 min-h-0 overflow-y-auto whitespace-pre-line break-words px-2 pt-1 text-sm text-tint">
+                    {context}
+                </p>
             ) : null}
             <div className="flex w-full flex-wrap gap-2">
                 <Button

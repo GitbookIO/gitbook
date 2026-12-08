@@ -24,6 +24,8 @@ export type AIConfig = {
         title?: string;
         subtitle: string;
     };
+    /** Fill the buttons opening an assistant with the primary color, so they stand out. */
+    prominentButton?: boolean;
 };
 
 export type Assistant = Omit<GitBookAssistant, 'icon' | 'open'> & {
@@ -58,10 +60,11 @@ export type Assistant = Omit<GitBookAssistant, 'icon' | 'open'> & {
 const AIContext = React.createContext<AIConfig | null>(null);
 
 export function AIContextProvider(props: React.PropsWithChildren<AIConfig>): React.ReactElement {
-    const { aiMode, trademark, suggestions, greeting, assistantName, children } = props;
+    const { aiMode, trademark, suggestions, greeting, assistantName, prominentButton, children } =
+        props;
     const value = React.useMemo(
-        () => ({ aiMode, trademark, suggestions, greeting, assistantName }),
-        [aiMode, trademark, suggestions, greeting, assistantName]
+        () => ({ aiMode, trademark, suggestions, greeting, assistantName, prominentButton }),
+        [aiMode, trademark, suggestions, greeting, assistantName, prominentButton]
     );
     return <AIContext.Provider value={value}>{children}</AIContext.Provider>;
 }

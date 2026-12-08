@@ -1,5 +1,8 @@
 const DEFAULT_LIMIT = 100;
 
+/** Most pages a single PDF export renders. */
+export const PDF_MAX_LIMIT = 1000;
+
 export interface PDFSearchParams {
     /** Page to export. If none is passed, all pages are exported. */
     page?: string;
@@ -25,8 +28,9 @@ export function getPDFSearchParams(searchParams: URLSearchParams): PDFSearchPara
     if (searchParams.has('only')) {
         params.only = true;
     }
-    if (searchParams.has('limit')) {
-        params.limit = Number(searchParams.get('limit'));
+    const limit = parseRequestedPDFLimit(searchParams.get('limit'));
+    if (limit !== null) {
+        params.limit = Math.min(limit, PDF_MAX_LIMIT);
     }
     if (searchParams.has('back')) {
         params.back = searchParams.get('back') ?? '';
@@ -62,4 +66,13 @@ export function getPDFURLSearchParams(
     }
 
     return searchParams;
+}
+
+/** Parse a canonical positive integer limit from the query string, before clamping to PDF_MAX_LIMIT. */
+export function parseRequestedPDFLimit(raw: string | null): number | null {
+    const limit = Number(raw);
+    if (!Number.isInteger(limit) || limit < 1 || String(limit) !== raw) {
+        return null;
+    }
+    return limit;
 }

@@ -12,7 +12,7 @@ export type GitBookIntegrationToolConfirmation = {
     /**
      * Supporting context displayed to the user above the confirmation dialog,
      * to help them understand what they are approving or rejecting.
-     * Limited to 512 characters.
+     * Limited to 4,096 characters.
      */
     context?: string;
 };
@@ -26,7 +26,9 @@ export type GitBookIntegrationTool = AIToolDefinition & {
      */
     confirmation?:
         | GitBookIntegrationToolConfirmation
-        | ((input: object) => GitBookIntegrationToolConfirmation);
+        | ((
+              input: object
+          ) => GitBookIntegrationToolConfirmation | Promise<GitBookIntegrationToolConfirmation>);
 
     /**
      * Callback when the tool is executed.

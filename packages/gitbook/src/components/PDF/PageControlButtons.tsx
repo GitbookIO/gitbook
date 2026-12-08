@@ -4,7 +4,7 @@ import React from 'react';
 
 import { Icon } from '@gitbook/icons';
 
-import { type PDFSearchParams, getPDFURLSearchParams } from './urls';
+import { PDF_MAX_LIMIT, type PDFSearchParams, getPDFURLSearchParams } from './urls';
 import { useScrollActiveId } from '@/components/hooks';
 import { Button } from '@/components/primitives';
 import { t, tString, useLanguage } from '@/intl/client';
@@ -37,6 +37,7 @@ export function PageControlButtons(props: {
     });
     const activeIndex = (activeDivId ? divIds.indexOf(activeDivId) : 0) + 1;
     const activePageId = pageIds[activeIndex - 1]?.[0];
+    const limitExtension = Math.min(limitExtend, PDF_MAX_LIMIT - params.limit);
 
     return (
         <>
@@ -113,19 +114,21 @@ export function PageControlButtons(props: {
                         />{' '}
                         <div>
                             <div>{t(language, 'pdf_limit_reached', total, pageIds.length)}</div>
-                            <div>
-                                <a
-                                    href={`?${getPDFURLSearchParams({
-                                        ...params,
-                                        page: undefined,
-                                        only: false,
-                                        limit: params.limit + limitExtend,
-                                    }).toString()}`}
-                                    className={tcls('underline')}
-                                >
-                                    {t(language, 'pdf_limit_reached_continue', limitExtend)}
-                                </a>
-                            </div>
+                            {limitExtension > 0 && (
+                                <div>
+                                    <a
+                                        href={`?${getPDFURLSearchParams({
+                                            ...params,
+                                            page: undefined,
+                                            only: false,
+                                            limit: params.limit + limitExtension,
+                                        }).toString()}`}
+                                        className={tcls('underline')}
+                                    >
+                                        {t(language, 'pdf_limit_reached_continue', limitExtension)}
+                                    </a>
+                                </div>
+                            )}
                         </div>
                     </div>
                 ) : null}
