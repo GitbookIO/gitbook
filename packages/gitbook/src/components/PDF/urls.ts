@@ -28,9 +28,9 @@ export function getPDFSearchParams(searchParams: URLSearchParams): PDFSearchPara
     if (searchParams.has('only')) {
         params.only = true;
     }
-    const limit = parseLimit(searchParams.get('limit'));
+    const limit = parseRequestedPDFLimit(searchParams.get('limit'));
     if (limit !== null) {
-        params.limit = limit;
+        params.limit = Math.min(limit, PDF_MAX_LIMIT);
     }
     if (searchParams.has('back')) {
         params.back = searchParams.get('back') ?? '';
@@ -68,10 +68,11 @@ export function getPDFURLSearchParams(
     return searchParams;
 }
 
-function parseLimit(raw: string | null): number | null {
+/** Parse a canonical positive integer limit from the query string, before clamping to PDF_MAX_LIMIT. */
+export function parseRequestedPDFLimit(raw: string | null): number | null {
     const limit = Number(raw);
     if (!Number.isInteger(limit) || limit < 1 || String(limit) !== raw) {
         return null;
     }
-    return Math.min(limit, PDF_MAX_LIMIT);
+    return limit;
 }

@@ -16,7 +16,7 @@ import { ImagesLoadingStatus } from './ImagesLoadingStatus';
 import { createPDFLinker, getPagePDFContainerId } from './linker';
 import { PageControlButtons } from './PageControlButtons';
 import { PDFPrintControls } from './PDFPrintControls';
-import { type PDFSearchParams, getPDFSearchParams } from './urls';
+import { type PDFSearchParams, getPDFSearchParams, parseRequestedPDFLimit } from './urls';
 import { DocumentView } from '@/components/DocumentView';
 import { Trademark } from '@/components/TableOfContents/Trademark';
 import type { PolymorphicComponentProp } from '@/components/utils/types';
@@ -64,6 +64,7 @@ export async function PDFPage(props: {
     const { pages, total } = selectPages(baseContext.revision.pages, pdfParams);
 
     const rawLimit = searchParams.get('limit');
+    const requestedLimit = parseRequestedPDFLimit(rawLimit);
     const normalized = rawLimit !== null && rawLimit !== String(pdfParams.limit);
     const labels: LogLabels = { spaceId: baseContext.space.id };
     if ('site' in baseContext) {
@@ -72,9 +73,10 @@ export async function PDFPage(props: {
     getLogger()
         .subLogger('pdf', { labels })
         .info('Rendering PDF', {
+            requestedLimit,
+            effectiveLimit: pdfParams.limit,
             renderedPages: pages.length,
             totalPages: total,
-            effectiveLimit: pdfParams.limit,
             only: Boolean(pdfParams.only),
             normalized,
         });
