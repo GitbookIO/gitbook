@@ -30,6 +30,9 @@ const PLACEHOLDER_ROWS: [crumb: number, title: number, description: number][] = 
     [22, 60, 76],
 ];
 
+/** Longest a result's entrance takes, its stagger included: it keeps its animation until then. */
+const RESULT_ENTRANCE_MS = 1500;
+
 export interface SearchResultsRef {
     select(): boolean;
     /** Activate the first result, ignoring the cursor. */
@@ -87,20 +90,39 @@ export const SearchResults = React.forwardRef(function SearchResults(
     const shouldAnimateResults = !query;
     const previousCursor = React.useRef<number | null>(cursor);
     const seenResultKeys = React.useRef(new Set<string>());
+    // Results still entering: re-rendering before their animation ends must not drop it midway.
+    const enteringResultKeys = React.useRef(new Set<string>());
     const lastQuery = React.useRef(query);
 
     if (lastQuery.current !== query) {
         lastQuery.current = query;
         seenResultKeys.current.clear();
+        enteringResultKeys.current.clear();
     }
 
     const refs = React.useRef<(null | HTMLAnchorElement)[]>([]);
     const selectedByPointer = React.useRef(false);
 
     React.useEffect(() => {
+        const entering: string[] = [];
         for (const item of results) {
-            seenResultKeys.current.add(getResultKey(item));
+            const key = getResultKey(item);
+            if (!seenResultKeys.current.has(key)) {
+                seenResultKeys.current.add(key);
+                enteringResultKeys.current.add(key);
+                entering.push(key);
+            }
         }
+        if (entering.length === 0) {
+            return;
+        }
+
+        const timeout = setTimeout(() => {
+            for (const key of entering) {
+                enteringResultKeys.current.delete(key);
+            }
+        }, RESULT_ENTRANCE_MS);
+        return () => clearTimeout(timeout);
     }, [results]);
 
     // Scroll to the active result, unless the mouse picked it: it is already under the pointer.
@@ -214,7 +236,10 @@ export const SearchResults = React.forwardRef(function SearchResults(
                         {results.map((item, index) => {
                             const itemKey = getResultKey(item);
                             const shouldAnimateItem =
-                                shouldAnimateResults || !seenResultKeys.current.has(itemKey);
+                                shouldAnimateResults ||
+                                !seenResultKeys.current.has(itemKey) ||
+                                enteringResultKeys.current.has(itemKey);
+                            const entrance = getResultEntrance(layout, index);
                             const handleResultSelect = (
                                 event: React.MouseEvent<HTMLAnchorElement>
                             ) => {
@@ -270,12 +295,10 @@ export const SearchResults = React.forwardRef(function SearchResults(
                                             <div
                                                 className={
                                                     shouldAnimateItem
-                                                        ? 'animate-blur-in-height'
+                                                        ? entrance.className
                                                         : undefined
                                                 }
-                                                style={{
-                                                    animationDelay: `${index * 25}ms,${100 + index * 25}ms`,
-                                                }}
+                                                style={{ animationDelay: entrance.animationDelay }}
                                             >
                                                 <SearchPageResultItem
                                                     ref={(ref) => {
@@ -287,7 +310,7 @@ export const SearchResults = React.forwardRef(function SearchResults(
                                                     resultsCount={results.length}
                                                     active={index === cursor}
                                                     style={{
-                                                        animationDelay: `${index * 25}ms,${100 + index * 25}ms`,
+                                                        animationDelay: entrance.animationDelay,
                                                     }}
                                                     layout={layout}
                                                     {...resultItemProps}
@@ -341,12 +364,10 @@ export const SearchResults = React.forwardRef(function SearchResults(
                                             <div
                                                 className={
                                                     shouldAnimateItem
-                                                        ? 'animate-blur-in-height'
+                                                        ? entrance.className
                                                         : undefined
                                                 }
-                                                style={{
-                                                    animationDelay: `${index * 25}ms,${100 + index * 25}ms`,
-                                                }}
+                                                style={{ animationDelay: entrance.animationDelay }}
                                             >
                                                 <SearchRecordResultItem
                                                     ref={(ref) => {
@@ -359,7 +380,7 @@ export const SearchResults = React.forwardRef(function SearchResults(
                                                     resultsCount={results.length}
                                                     active={index === cursor}
                                                     style={{
-                                                        animationDelay: `${index * 25}ms,${100 + index * 25}ms`,
+                                                        animationDelay: entrance.animationDelay,
                                                     }}
                                                     layout={layout}
                                                     {...resultItemProps}
@@ -388,6 +409,27 @@ export const SearchResults = React.forwardRef(function SearchResults(
         </output>
     );
 });
+
+/**
+ * How a result enters. In the popover, results unfold one after the other; the full-screen search
+ * fades them in where they stand, two by two.
+ */
+function getResultEntrance(
+    layout: SearchResultsLayout,
+    index: number
+): { className: string; animationDelay: string } {
+    if (layout === 'full-screen') {
+        return {
+            className: 'animate-blur-in',
+            animationDelay: `${Math.floor(index / 2) * 50}ms`,
+        };
+    }
+
+    return {
+        className: 'animate-blur-in-height',
+        animationDelay: `${index * 25}ms,${100 + index * 25}ms`,
+    };
+}
 
 /**
  * Loading rows shaped like a page result: breadcrumb, title and description lines in the real
