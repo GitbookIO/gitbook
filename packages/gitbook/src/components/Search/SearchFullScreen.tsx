@@ -38,8 +38,6 @@ export function SearchFullScreen(props: {
     onAskAssistant: (index: number) => void;
     /** Without sections or variants to pick, there is no scope to filter. */
     scope: SearchScopeControlProps | null;
-    /** The header input the search grows out of and shrinks back into, where it is on screen. */
-    origin?: React.RefObject<HTMLElement | null>;
 }) {
     const {
         open,
@@ -59,26 +57,8 @@ export function SearchFullScreen(props: {
         onSearch,
         onAskAssistant,
         scope,
-        origin,
     } = props;
     const language = useLanguage();
-
-    const popupRef = React.useRef<HTMLDivElement | null>(null);
-    const setPopup = React.useCallback(
-        (popup: HTMLDivElement | null) => {
-            popupRef.current = popup;
-            if (popup) {
-                setOrigin(popup, origin?.current ?? null);
-            }
-        },
-        [origin]
-    );
-    // Measured again on close, in case the window was resized while open.
-    React.useLayoutEffect(() => {
-        if (!open && popupRef.current) {
-            setOrigin(popupRef.current, origin?.current ?? null);
-        }
-    }, [open, origin]);
 
     const listRef = React.useRef<HTMLDivElement>(null);
     const highlightRef = React.useRef<HTMLDivElement>(null);
@@ -96,18 +76,9 @@ export function SearchFullScreen(props: {
             <Dialog.Portal>
                 {/* Over the AI chat side sheet and the cookies toast; its menus and tooltips portal after it, so stay above. */}
                 <Dialog.Popup
-                    ref={setPopup}
                     aria-label={tString(language, 'search')}
                     data-testid="search-full-screen"
-                    className={tcls(
-                        'group outline-hidden fixed inset-0 z-50 flex flex-col bg-tint-base',
-                        'transition-[clip-path,opacity,translate] duration-350 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:duration-200 data-ending-style:ease-in motion-reduce:transition-none',
-                        // A sheet on phones, where the header has no input to grow out of.
-                        'max-md:data-ending-style:translate-y-full max-md:data-starting-style:translate-y-full',
-                        'md:data-ending-style:opacity-0 md:data-starting-style:opacity-0',
-                        // Grows out of the header input instead of fading, where the input is on screen.
-                        'md:data-origin:[clip-path:inset(0_round_0)] md:data-origin:data-ending-style:opacity-100 md:data-origin:data-starting-style:opacity-100 md:data-origin:data-ending-style:[clip-path:var(--search-origin)] md:data-origin:data-starting-style:[clip-path:var(--search-origin)]'
-                    )}
+                    className="outline-hidden data-ending-style:opacity-0 data-starting-style:opacity-0 data-ending-style:duration-150 data-ending-style:ease-in fixed inset-0 z-50 flex flex-col bg-tint-base transition-opacity duration-200 ease-out"
                 >
                     <div className="relative shrink-0 border-b border-tint-subtle">
                         <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
@@ -132,7 +103,7 @@ export function SearchFullScreen(props: {
                             <div className="h-full w-full origin-left animate-crawl bg-primary-solid" />
                         </div>
                     </div>
-                    <div className="md:group-data-ending-style:opacity-0 md:group-data-ending-style:delay-0 md:group-data-ending-style:duration-150 md:group-data-starting-style:translate-y-2 md:group-data-starting-style:opacity-0 min-h-0 flex-1 overflow-y-auto motion-reduce:transition-none md:transition-[opacity,translate] md:delay-75 md:duration-300">
+                    <div className="min-h-0 flex-1 overflow-y-auto">
                         <div className="mx-auto flex w-full max-w-6xl gap-10 px-4 sm:px-6">
                             <aside
                                 aria-label={tString(language, 'search_scope_title')}
@@ -148,7 +119,7 @@ export function SearchFullScreen(props: {
                             <div className="flex min-w-0 max-w-3xl flex-1 flex-col gap-6 py-6">
                                 {scope ? (
                                     // The sidebar's filters, as a toolbar where it doesn't fit.
-                                    <div className="-my-2 flex text-sm text-tint lg:hidden">
+                                    <div className="animate-blur-in -my-2 flex text-sm text-tint lg:hidden">
                                         <SearchScopeControl {...scope} />
                                     </div>
                                 ) : null}
@@ -196,38 +167,6 @@ export function SearchFullScreen(props: {
             </Dialog.Portal>
         </Dialog.Root>
     );
-}
-
-/** Clip the popup to the input it grows out of while it opens and closes, or let it fade. */
-function setOrigin(popup: HTMLElement, origin: HTMLElement | null) {
-    const clear = () => {
-        delete popup.dataset.origin;
-        popup.style.removeProperty('--search-origin');
-    };
-    if (!origin) {
-        clear();
-        return;
-    }
-
-    // Before measuring: the layout read settles the styles the opening transitions start from.
-    popup.dataset.origin = '';
-    const rect = origin.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) {
-        clear();
-        return;
-    }
-
-    const bounds = popup.getBoundingClientRect();
-    const inset = [
-        rect.top - bounds.top,
-        bounds.right - rect.right,
-        bounds.bottom - rect.bottom,
-        rect.left - bounds.left,
-    ]
-        .map((value) => `${Math.max(0, value)}px`)
-        .join(' ');
-    const radius = getComputedStyle(origin).borderTopLeftRadius;
-    popup.style.setProperty('--search-origin', `inset(${inset} round ${radius})`);
 }
 
 /**

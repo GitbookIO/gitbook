@@ -170,7 +170,7 @@ function FilterGroup(props: {
         <div
             role={radio ? 'radiogroup' : 'group'}
             aria-labelledby={labelId}
-            className="flex flex-col gap-0.5"
+            className="animate-blur-in flex flex-col gap-0.5"
         >
             <p
                 id={labelId}

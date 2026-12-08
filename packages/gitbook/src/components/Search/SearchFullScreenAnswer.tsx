@@ -126,7 +126,8 @@ export function SearchFullScreenAnswer(props: {
     }
 
     return (
-        <div className="flex flex-col gap-3">
+        // Each block enters like the results below, including the answer that replaces the card.
+        <div className="*:animate-blur-in flex flex-col gap-3">
             {kind === 'assistant' && assistantAnswer ? (
                 <AssistantAnswer
                     key={answerKey}
