@@ -469,7 +469,9 @@ function AnswerFrame(props: {
  * in view below it.
  */
 function CollapsedAnswer(props: { children: React.ReactNode }) {
-    const { children } = props;
+    // Answers stream in through an external store, whose updates render urgently: a chunk that
+    // suspends would hide the whole search. Deferred, the previous content stays up meanwhile.
+    const children = React.useDeferredValue(props.children);
     const language = useLanguage();
     const contentRef = React.useRef<HTMLDivElement>(null);
     const [collapsible, setCollapsible] = React.useState(false);
@@ -499,7 +501,9 @@ function CollapsedAnswer(props: { children: React.ReactNode }) {
                         : undefined
                 }
             >
-                <div ref={contentRef}>{children}</div>
+                <div ref={contentRef}>
+                    <React.Suspense fallback={null}>{children}</React.Suspense>
+                </div>
             </div>
             {collapsible ? (
                 <Button
