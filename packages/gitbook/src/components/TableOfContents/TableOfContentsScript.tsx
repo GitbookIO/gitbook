@@ -8,6 +8,7 @@ import { useEffect } from 'react';
 export function TableOfContentsScript() {
     useEffect(() => {
         const root = document.documentElement;
+        const supportsScrollTimeline = CSS.supports('animation-timeline: view()');
 
         // Older Chrome (e.g. 130) emits a mutation record even when the value is unchanged,
         // which would make the observer below re-trigger itself forever.
@@ -24,7 +25,6 @@ export function TableOfContentsScript() {
             const banner = document.querySelector<HTMLElement>('[data-gb-announcement-banner]');
             const footer = document.querySelector<HTMLElement>('[data-gb-site-footer]');
             const pageCover = document.querySelector<HTMLElement>('[data-gb-page-cover]');
-            const toc = document.querySelector<HTMLElement>('[data-gb-table-of-contents]');
 
             // Set sticky top position based on header
             const headerHeight = header?.offsetHeight ?? 0;
@@ -42,9 +42,8 @@ export function TableOfContentsScript() {
                 }
             }
 
-            // A sticky TOC already stops at the footer (it ends its container) without lagging
-            // behind the scroll; only a fixed one needs lifting above it.
-            if (footer && toc && window.getComputedStyle(toc).position === 'fixed') {
+            // Where scroll-driven animations exist, the `animate-footer-overlap` CSS handles the footer.
+            if (footer && !supportsScrollTimeline) {
                 const footerRect = footer.getBoundingClientRect();
                 if (footerRect.top < window.innerHeight) {
                     height -= Math.min(footerRect.height, window.innerHeight - footerRect.top);

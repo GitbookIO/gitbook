@@ -53,7 +53,7 @@ export async function TableOfContents(props: {
                     'border-tint-subtle',
 
                     'lg:flex!',
-                    'lg:animate-none!',
+                    'lg:animate-footer-overlap!',
                     'lg:sticky',
                     'lg:mr-12',
                     'lg:z-0',
@@ -84,9 +84,9 @@ export async function TableOfContents(props: {
 
                     // Client-side dynamic positioning (CSS vars applied by script)
                     'lg:[html[style*="--toc-top-offset"]_&]:top-(--toc-top-offset)!',
-                    'lg:[html[style*="--toc-height"]_&]:h-(--toc-height)!',
+                    'lg:[html[style*="--toc-height"]_&]:h-[calc(var(--toc-height)-var(--footer-overlap,0px))]!',
                     'lg:page-no-toc:[html[style*="--outline-top-offset"]_&]:top-(--outline-top-offset)!',
-                    'lg:page-no-toc:[html[style*="--outline-height"]_&]:h-(--outline-height)!',
+                    'lg:page-no-toc:[html[style*="--outline-height"]_&]:h-[calc(var(--outline-height)-var(--footer-overlap,0px))]!',
 
                     'pt-6 pb-4',
                     'supports-[-webkit-touch-callout]:pb-[env(safe-area-inset-bottom)]', // Override bottom padding on iOS since we have a transparent bottom bar

@@ -129,6 +129,29 @@
   @apply theme-gradient-tint:bg-gradient-tint;
 }
 
+/* How much of the footer is on screen, so sticky columns can end above it while their top stays put. */
+@property --footer-overlap {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes footer-overlap {
+  to {
+    --footer-overlap: 100vh;
+  }
+}
+
+@utility animate-footer-overlap {
+  animation: none;
+  @supports (animation-timeline: view()) {
+    animation: footer-overlap linear both;
+    animation-timeline: --site-footer;
+    /* Same length as the keyframe's end value: 1px of overlap per pixel scrolled past the footer's top */
+    animation-range: entry 0px entry 100vh;
+  }
+}
+
 @utility elevate-link {
   & a[href]:not(.link-overlay),
   & [data-annotation] {
@@ -285,6 +308,12 @@ html {
   /** Ensure PDF export and print correctly displays the background colors */
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
+
+  timeline-scope: --site-footer;
+}
+
+[data-gb-site-footer] {
+  view-timeline: --site-footer;
 }
 html.dark {
   color-scheme: dark light;
