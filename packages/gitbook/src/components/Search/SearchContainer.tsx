@@ -11,6 +11,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { Button, Popover } from '../primitives';
 import { KeyboardShortcut } from '../primitives/KeyboardShortcut';
 import { SideSheet } from '../primitives/SideSheet';
+import { useFullScreenSearchOptIn } from './full-screen-opt-in';
 import type { SearchBaseProps } from './search-props';
 import { SearchInput } from './SearchInput';
 import { SearchLiveResultsAnnouncer } from './SearchLiveResultsAnnouncer';
@@ -84,7 +85,7 @@ export function SearchContainer({
         scopeControl,
     } = useSearchController(searchProps, { requestsEnabled: visible });
     const uiAssistants = assistants.filter((assistant) => assistant.ui === true);
-    const fullScreen = Boolean(searchProps.withFullScreen);
+    const fullScreen = useFullScreenSearchOptIn(Boolean(searchProps.withFullScreen));
 
     useHotkeys(
         'mod+k',

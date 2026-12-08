@@ -32,7 +32,7 @@ export interface SearchBaseProps {
     /** The reader is on a version other than the section's default, see {@link isOnNonDefaultVersion}. */
     onNonDefaultVersion: boolean;
     searchURL: string;
-    /** The search takes over the screen instead of opening in a popover. */
+    /** The search can take over the screen instead of opening in a popover, once the reader turns it on. */
     withFullScreen?: boolean;
 }
 
