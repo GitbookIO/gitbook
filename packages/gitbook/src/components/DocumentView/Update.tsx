@@ -1,7 +1,12 @@
 import { assertNever } from 'assert-never';
 import { assert } from 'ts-essentials';
 
-import type { DocumentBlockUpdate, DocumentBlockUpdates, TranslationLanguage } from '@gitbook/api';
+import {
+    DocumentBlockUpdatesDateDisplay,
+    type DocumentBlockUpdate,
+    type DocumentBlockUpdates,
+    type TranslationLanguage,
+} from '@gitbook/api';
 
 import { Tag } from '../Tag';
 import type { BlockProps } from './Block';
@@ -54,7 +59,7 @@ export function Update(props: BlockProps<DocumentBlockUpdate>) {
     // Then get the format from the parent Updates block and use that format
     const dateFormat = parentUpdates.data?.format ?? 'full';
     const dateFormatter = getDateFormatter(dateFormat, contextProps.context.contentContext?.locale);
-    const dateHidden = parentUpdates.data?.dateDisplay === 'hidden';
+    const dateHidden = parentUpdates.data?.dateDisplay === DocumentBlockUpdatesDateDisplay.Hidden;
 
     // Resolve tags from the block data using revision-level tag definitions
     const revisionTags = getRevisionTags(contextProps.context.contentContext?.revision);
