@@ -40,7 +40,6 @@ function makeContext(
         site: { id: siteId, title: 'Acme', visibility },
         customization: {
             pageActions: { items: pageActions },
-            // DO NOT MERGE - mocking type for development
             ...(mcpEnabled === undefined ? {} : { mcp: { enabled: mcpEnabled } }),
         },
         linker: createLinker({ host, siteBasePath, spaceBasePath: siteBasePath }),

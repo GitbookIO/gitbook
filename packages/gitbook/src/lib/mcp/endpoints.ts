@@ -7,12 +7,10 @@ import type { GitBookSiteContext } from '@/lib/context';
  * customizations that predate the setting.
  */
 export function isSiteMcpEnabled(context: Pick<GitBookSiteContext, 'customization'>): boolean {
-    // DO NOT MERGE - mocking type for development
-    const mcp = (context.customization as { mcp?: { enabled: boolean } }).mcp;
-    if (mcp) {
-        return mcp.enabled;
-    }
-    return context.customization.pageActions.items.includes(CustomizationPageActionType.Mcp);
+    return (
+        context.customization.mcp?.enabled ??
+        context.customization.pageActions.items.includes(CustomizationPageActionType.Mcp)
+    );
 }
 
 /**

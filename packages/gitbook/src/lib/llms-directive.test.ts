@@ -56,7 +56,6 @@ describe('llms directive', () => {
             ...context,
             customization: {
                 pageActions: { items: [] as CustomizationPageActionType[] },
-                // DO NOT MERGE - mocking type for development
                 mcp: { enabled: true },
             },
         } as unknown as GitBookSiteContext;
