@@ -66,7 +66,7 @@ export async function PageAside(props: {
 
                 // Client-side dynamic positioning (CSS vars applied by script)
                 'lg:[html[style*="--outline-top-offset"]_&]:top-(--outline-top-offset)!',
-                'lg:[html[style*="--outline-height"]_&]:max-h-[calc(var(--outline-height)-var(--footer-overlap,0px))]!',
+                'lg:[html[style*="--outline-height"]_&]:max-h-(--outline-height)!',
 
                 'layout-default:max-xl:border-l',
                 'layout-wide:max-3xl:border-l',
@@ -83,21 +83,21 @@ export async function PageAside(props: {
                 'layout-default:xl:chat-closed:pr-0',
                 'layout-default:xl:chat-closed:pl-8',
                 'layout-default:xl:chat-closed:flex!',
-                'layout-default:xl:chat-closed:animate-footer-overlap!',
+                'layout-default:xl:chat-closed:animate-none!',
                 'layout-default:3xl:flex!',
-                'layout-default:3xl:animate-footer-overlap!',
+                'layout-default:3xl:animate-none!',
 
                 // In layout-wide mode, hide outline when viewport is too narrow
                 // or when chat is open and viewport is narrow, to prevent layout overflow
                 'layout-wide:xl:-mr-68',
                 'layout-wide:3xl:chat-closed:flex!',
-                'layout-wide:3xl:chat-closed:animate-footer-overlap!',
+                'layout-wide:3xl:chat-closed:animate-none!',
 
                 // Show outline if page has OpenAPI block
                 // TODO: remove this in favour of a nicer, more immediately accessible solution in the future.
                 'page-api-block:page-has-outline:min-[96rem]:max-3xl:-mr-[max(calc((100vw-90rem)/2),0rem)]',
                 'page-api-block:page-has-outline:min-[96rem]:flex!',
-                'page-api-block:page-has-outline:min-[96rem]:animate-footer-overlap!',
+                'page-api-block:page-has-outline:min-[96rem]:animate-none!',
                 'page-api-block:page-has-outline:min-[96rem]:border-l-0',
                 'page-api-block:page-has-outline:min-[96rem]:pl-8',
 

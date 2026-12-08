@@ -129,25 +129,19 @@
   @apply theme-gradient-tint:bg-gradient-tint;
 }
 
-/* How much of the footer is on screen, so sticky columns can end above it while their top stays put. */
-@property --footer-overlap {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@keyframes footer-overlap {
+/* Moves content down by as much of the footer as is on screen, cancelling out a full-height sticky
+   parent being pushed up by the footer. A transform on a scroll timeline runs on the compositor. */
+@keyframes footer-counter-scroll {
   to {
-    --footer-overlap: 100vh;
+    transform: translateY(100vh);
   }
 }
 
-@utility animate-footer-overlap {
-  animation: none;
-  @supports (animation-timeline: view()) {
-    animation: footer-overlap linear both;
+@utility animate-footer-counter-scroll {
+  @supports (timeline-scope: none) {
+    animation: footer-counter-scroll linear both;
     animation-timeline: --site-footer;
-    /* Same length as the keyframe's end value: 1px of overlap per pixel scrolled past the footer's top */
+    /* Same length as the keyframe's translation: 1px per pixel scrolled past the footer's top */
     animation-range: entry 0px entry 100vh;
   }
 }
