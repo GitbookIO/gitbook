@@ -57,6 +57,7 @@ export function SearchContainer({
     // The header and sidebar copies are shown and hidden by CSS at the `lg` breakpoint.
     const belowLg = useIsMobile();
     const visible = viewport === 'desktop' ? !belowLg : viewport === 'mobile' ? belowLg : true;
+    const fullScreenOptIn = useFullScreenSearchOptIn(Boolean(searchProps.withFullScreen));
     const {
         assistants,
         askQuery,
@@ -83,9 +84,13 @@ export function SearchContainer({
         withAI,
         withSearchAI,
         scopeControl,
-    } = useSearchController(searchProps, { requestsEnabled: visible });
+    } = useSearchController(searchProps, {
+        requestsEnabled: visible,
+        withAskEntries: !fullScreenOptIn,
+    });
     const uiAssistants = assistants.filter((assistant) => assistant.ui === true);
-    const fullScreen = useFullScreenSearchOptIn(Boolean(searchProps.withFullScreen));
+    // The full-screen search has no AI yet: an AI search answer opens in the popover.
+    const fullScreen = fullScreenOptIn && !showAsk;
 
     useHotkeys(
         'mod+k',
@@ -105,11 +110,9 @@ export function SearchContainer({
         'mod+i',
         (e) => {
             e.preventDefault();
-            if (state?.open && query && askCount > 0) {
-                // The full-screen search asks about its query itself.
-                if (!fullScreen) {
-                    askInAssistant();
-                }
+            // The full-screen search lists no "Ask" entries, but its query goes to the assistant too.
+            if (state?.open && query && (fullScreen ? assistants.length > 0 : askCount > 0)) {
+                askInAssistant();
                 return;
             }
             if (fullScreen && state?.open) {
@@ -199,8 +202,6 @@ export function SearchContainer({
                 // `close` navigates to its argument: keep the Close button's click event out of it.
                 onClose={() => close()}
                 input={frameInput}
-                query={query}
-                siteSpaceId={searchProps.siteSpace.id}
                 results={results}
                 resultsId={resultsId}
                 resultsQuery={resultsQuery}
@@ -210,8 +211,6 @@ export function SearchContainer({
                 error={error}
                 onResultSelect={onResultSelect}
                 onResultHover={onResultHover}
-                onSearch={setQuery}
-                onAskAssistant={askInAssistant}
                 scope={searchProps.withVariants || searchProps.withSections ? scopeControl : null}
             />
         ) : null;

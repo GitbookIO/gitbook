@@ -272,6 +272,8 @@ export function useSearchController(
         restoreLastQueryOnMount?: boolean;
         /** False for a container the current viewport hides, so only the shown one sends searches. */
         requestsEnabled?: boolean;
+        /** False when no "Ask" entries follow the results, so the cursor stops at the last result. */
+        withAskEntries?: boolean;
     } = {}
 ) {
     const {
@@ -460,7 +462,8 @@ export function useSearchController(
         [abort, assistants, normalizedQuery, setSearchState, siteSpace.id, state?.scope]
     );
 
-    const askCount = normalizedQuery && !showAsk ? assistants.length : 0;
+    const askCount =
+        options.withAskEntries !== false && normalizedQuery && !showAsk ? assistants.length : 0;
 
     const { cursor, setCursor, onInputKeyDown } = useSearchKeyboardNavigation({
         query: normalizedQuery,

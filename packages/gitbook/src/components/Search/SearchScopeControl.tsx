@@ -177,7 +177,8 @@ function SearchScopeSectionControl(
     );
 }
 
-function SearchSectionMenuItem(props: {
+/** A section in the scope menus, or a section group as a submenu of its sections. */
+export function SearchSectionMenuItem(props: {
     item: SearchSectionItem;
     currentSectionId?: string;
     selectedSectionId?: string;
@@ -228,7 +229,8 @@ function SearchSectionMenuItem(props: {
     );
 }
 
-function SearchScopeVariantControl(
+/** Menu to search the current variant only, or every variant. */
+export function SearchScopeVariantControl(
     props: SearchScopeControlProps & { selection: SearchScopeSelection }
 ) {
     const { selection, spaceTitle } = props;

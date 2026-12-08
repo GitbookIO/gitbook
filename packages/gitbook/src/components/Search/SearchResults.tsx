@@ -7,6 +7,7 @@ import React from 'react';
 import { Button } from '../primitives';
 import { isExternalLink } from '../utils/link';
 import { addRecentSearchQuery } from './recent-queries';
+import type { SearchResultsLayout } from './search-types';
 import { SearchPageResultItem } from './SearchPageResultItem';
 import { SearchQuestionResultItem } from './SearchQuestionResultItem';
 import { SearchRecordResultItem } from './SearchRecordResultItem';
@@ -64,11 +65,22 @@ export const SearchResults = React.forwardRef(function SearchResults(
         error: boolean;
         onResultSelect?: () => void;
         onResultHover?: (index: number) => void;
+        layout?: SearchResultsLayout;
     },
     ref: React.Ref<SearchResultsRef>
 ) {
-    const { children, id, query, results, fetching, cursor, error, onResultSelect, onResultHover } =
-        props;
+    const {
+        children,
+        id,
+        query,
+        results,
+        fetching,
+        cursor,
+        error,
+        onResultSelect,
+        onResultHover,
+        layout = 'popover',
+    } = props;
 
     const language = useLanguage();
     const { siteSpaceId } = useCurrentContent();
@@ -277,6 +289,7 @@ export const SearchResults = React.forwardRef(function SearchResults(
                                                     style={{
                                                         animationDelay: `${index * 25}ms,${100 + index * 25}ms`,
                                                     }}
+                                                    layout={layout}
                                                     {...resultItemProps}
                                                 />
                                             </div>
@@ -348,6 +361,7 @@ export const SearchResults = React.forwardRef(function SearchResults(
                                                     style={{
                                                         animationDelay: `${index * 25}ms,${100 + index * 25}ms`,
                                                     }}
+                                                    layout={layout}
                                                     {...resultItemProps}
                                                 />
                                             </div>
@@ -368,7 +382,7 @@ export const SearchResults = React.forwardRef(function SearchResults(
                     aria-busy="true"
                     className="flex animate-[fadeIn_150ms_ease-out_both,pulse_2.4s_ease-in-out_600ms_infinite] flex-col gap-1 motion-reduce:animate-none"
                 >
-                    <SearchResultsPlaceholder />
+                    <SearchResultsPlaceholder layout={layout} />
                 </div>
             ) : null}
         </output>
@@ -379,26 +393,36 @@ export const SearchResults = React.forwardRef(function SearchResults(
  * Loading rows shaped like a page result: breadcrumb, title and description lines in the real
  * row's box, so the first result lands where the first placeholder was.
  */
-const SearchResultsPlaceholder = () =>
-    PLACEHOLDER_ROWS.map(([crumb, title, description], index) => (
-        <div
-            key={index}
-            data-search-placeholder-row
-            aria-hidden
-            className="flex items-center gap-3 py-2 pl-3 pr-2"
-        >
-            <div className="grow">
-                <PlaceholderLine className="text-xs" barClassName="h-2" width={crumb} />
-                <PlaceholderLine
-                    className="font-heading text-base font-semibold leading-snug"
-                    barClassName="h-3.5 bg-tint-solid/3"
-                    width={title}
-                />
-                <PlaceholderLine className="h-5 text-sm" barClassName="h-2.5" width={description} />
+const SearchResultsPlaceholder = (props: { layout: SearchResultsLayout }) =>
+    PLACEHOLDER_ROWS.map(([crumb, title, description], index) => {
+        const crumbLine = <PlaceholderLine className="text-xs" barClassName="h-2" width={crumb} />;
+        return (
+            <div
+                key={index}
+                data-search-placeholder-row
+                aria-hidden
+                className="flex items-center gap-3 py-2 pl-3 pr-2"
+            >
+                <div className="grow">
+                    {props.layout === 'full-screen' ? null : crumbLine}
+                    <PlaceholderLine
+                        className="font-heading text-base font-semibold leading-snug"
+                        barClassName="h-3.5 bg-tint-solid/3"
+                        width={title}
+                    />
+                    <PlaceholderLine
+                        className="h-5 text-sm"
+                        barClassName="h-2.5"
+                        width={description}
+                    />
+                    {props.layout === 'full-screen' ? (
+                        <div className="mt-1">{crumbLine}</div>
+                    ) : null}
+                </div>
+                <div className="size-7 shrink-0" />
             </div>
-            <div className="size-7 shrink-0" />
-        </div>
-    ));
+        );
+    });
 
 /** One text line of a placeholder row: the line box of the real text, with a bar inside it. */
 const PlaceholderLine = (props: { className: string; barClassName: string; width: number }) => (
