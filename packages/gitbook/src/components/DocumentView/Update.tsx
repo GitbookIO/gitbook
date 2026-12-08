@@ -54,7 +54,7 @@ export function Update(props: BlockProps<DocumentBlockUpdate>) {
     // Then get the format from the parent Updates block and use that format
     const dateFormat = parentUpdates.data?.format ?? 'full';
     const dateFormatter = getDateFormatter(dateFormat, contextProps.context.contentContext?.locale);
-    const dateHidden = (parentUpdates.data as UpdatesDataWithDateDisplay)?.dateDisplay === 'hidden';
+    const dateHidden = parentUpdates.data?.dateDisplay === 'hidden';
 
     // Resolve tags from the block data using revision-level tag definitions
     const revisionTags = getRevisionTags(contextProps.context.contentContext?.revision);
@@ -106,11 +106,6 @@ export function Update(props: BlockProps<DocumentBlockUpdate>) {
         </FilteredUpdate>
     );
 }
-
-// TODO: remove once `@gitbook/api` includes `dateDisplay` on the updates block.
-type UpdatesDataWithDateDisplay =
-    | (DocumentBlockUpdates['data'] & { dateDisplay?: 'auto' | 'hidden' })
-    | undefined;
 
 function getDateFormatter(
     format: 'numeric' | 'full' | 'short',
