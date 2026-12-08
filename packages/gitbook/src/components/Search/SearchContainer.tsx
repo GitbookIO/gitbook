@@ -24,6 +24,16 @@ const SearchFrame = dynamic(() => import('./SearchFrame').then((mod) => mod.Sear
     ssr: false,
 });
 
+const SearchFullScreen = dynamic(
+    () => import('./SearchFullScreen').then((mod) => mod.SearchFullScreen),
+    { ssr: false }
+);
+
+/** Load the full-screen search ahead of its first opening, so typing that opens it isn't lost. */
+function preloadSearchFullScreen() {
+    void import('./SearchFullScreen');
+}
+
 interface SearchContainerProps extends SearchBaseProps {
     style: CustomizationSearchStyle;
     className?: string;
@@ -74,6 +84,7 @@ export function SearchContainer({
         scopeControl,
     } = useSearchController(searchProps, { requestsEnabled: visible });
     const uiAssistants = assistants.filter((assistant) => assistant.ui === true);
+    const fullScreen = Boolean(searchProps.withFullScreen);
 
     useHotkeys(
         'mod+k',
@@ -94,7 +105,16 @@ export function SearchContainer({
         (e) => {
             e.preventDefault();
             if (state?.open && query && askCount > 0) {
-                askInAssistant();
+                // The full-screen search asks about its query itself.
+                if (!fullScreen) {
+                    askInAssistant();
+                }
+                return;
+            }
+            if (fullScreen && state?.open) {
+                // The assistant opens beside the page, which the full-screen search covers. It
+                // updates the search state too, so only once the close has been applied.
+                void close().then(() => assistants[0]?.open());
                 return;
             }
             assistants[0]?.open();
@@ -136,9 +156,11 @@ export function SearchContainer({
         }
     }, [isSearchOpen]);
 
-    const shouldShowSearchFrame = usesSideSheet
-        ? Boolean(state?.open || state?.query || wasSearchOpened)
-        : Boolean(state?.query || withAI);
+    const shouldShowSearchFrame =
+        !fullScreen &&
+        (usesSideSheet
+            ? Boolean(state?.open || state?.query || wasSearchOpened)
+            : Boolean(state?.query || withAI));
 
     useSearchPopupFocusTrap({ close, searchInputRef, searchPopup, usesSideSheet });
 
@@ -168,6 +190,30 @@ export function SearchContainer({
             />
         </SearchInput>
     );
+
+    const searchFullScreen =
+        fullScreen && (isSearchOpen || wasSearchOpened) ? (
+            <SearchFullScreen
+                open={isSearchOpen}
+                // `close` navigates to its argument: keep the Close button's click event out of it.
+                onClose={() => close()}
+                input={frameInput}
+                query={query}
+                siteSpaceId={searchProps.siteSpace.id}
+                results={results}
+                resultsId={resultsId}
+                resultsQuery={resultsQuery}
+                resultsRef={resultsRef}
+                cursor={cursor}
+                fetching={fetching}
+                error={error}
+                onResultSelect={onResultSelect}
+                onResultHover={onResultHover}
+                onSearch={setQuery}
+                onAskAssistant={askInAssistant}
+                scope={searchProps.withVariants || searchProps.withSections ? scopeControl : null}
+            />
+        ) : null;
 
     const searchFrame = shouldShowSearchFrame ? (
         <SearchFrame
@@ -213,6 +259,30 @@ export function SearchContainer({
                     aria-label={tString(language, withSearchAI ? 'search_or_ask' : 'search')}
                     aria-expanded={isSearchOpen}
                     aria-controls={resultsId}
+                />
+            ) : fullScreen ? (
+                <SearchInput
+                    ref={searchInputRef}
+                    aria-controls={resultsId}
+                    onChange={setQuery}
+                    onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === 'ArrowDown') {
+                            event.preventDefault();
+                            open();
+                        }
+                    }}
+                    {...inputHandlers}
+                    value={searchValue}
+                    withAI={withSearchAI}
+                    // The full-screen search has its own input: this one opens it, on a click or
+                    // when typed in, but not on focus, so tabbing through the page doesn't.
+                    isOpen={false}
+                    onFocus={preloadSearchFullScreen}
+                    onClick={open}
+                    className={className}
+                    resultsCount={0}
+                    fetching={false}
+                    showAsk={false}
                 />
             ) : (
                 <>
@@ -291,7 +361,8 @@ export function SearchContainer({
                     />
                 </>
             )}
-            {usesSideSheet ? (
+            {searchFullScreen}
+            {usesSideSheet && !fullScreen ? (
                 <SideSheet
                     side="right"
                     open={isSearchOpen}

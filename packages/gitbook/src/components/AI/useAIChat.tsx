@@ -56,6 +56,16 @@ export type AIChatMessageActivity = {
     hasFinalAnswer: boolean;
 };
 
+export type AIChatLoadedConversation = {
+    query: string;
+    /** Rendered answer to the query. */
+    answer: React.ReactNode;
+    activity: AIChatMessageActivity;
+    /** ID of the answer, continued by the next message. */
+    responseId: string;
+    followUpSuggestions: string[];
+};
+
 export type AIChatStatus =
     | 'default'
     | 'thinking'
@@ -186,6 +196,11 @@ export type AIChatController = {
     setDraft: (draft: string) => void;
     /** Remove a follow-up queued to send after the current answer finishes, by its queue index. */
     cancelQueuedMessage: (index: number) => void;
+    /**
+     * Replace the conversation with a question answered outside the chat (e.g. on the search
+     * page), so that follow-ups continue it.
+     */
+    loadConversation: (conversation: AIChatLoadedConversation) => void;
     /** Register an event listener */
     on: <T extends AIChatEvent['type']>(
         event: T,
@@ -789,6 +804,37 @@ export function AIChatProvider(props: {
         }));
     }, [setSearchState]);
 
+    const onLoadConversation = React.useCallback((conversation: AIChatLoadedConversation) => {
+        // Like a clear: in-flight streams and the per-conversation tool state belong to the old one.
+        streamGenerationRef.current += 1;
+        responseToRateRef.current = { responseId: null, query: null };
+        reportedAgentFeedbackRef.current = false;
+        globalState.setState({
+            responding: false,
+            loading: false,
+            messages: [
+                {
+                    role: AIMessageRole.User,
+                    content: conversation.query,
+                    query: conversation.query,
+                },
+                {
+                    role: AIMessageRole.Assistant,
+                    content: conversation.answer,
+                    activity: conversation.activity,
+                },
+            ],
+            query: conversation.query,
+            followUpSuggestions: conversation.followUpSuggestions,
+            control: null,
+            responseId: conversation.responseId,
+            error: false,
+            initialQuery: conversation.query,
+            references: [],
+            queuedMessages: [],
+        });
+    }, []);
+
     const onAddReference = React.useCallback((ref: AIChatReference) => {
         globalState.setState((state) => {
             if (state.references.some((existingRef) => existingRef.id === ref.id)) {
@@ -862,6 +908,7 @@ export function AIChatProvider(props: {
             focus: onFocus,
             setDraft: onSetDraft,
             cancelQueuedMessage: onCancelQueuedMessage,
+            loadConversation: onLoadConversation,
             on: onEvent,
         };
     }, [
@@ -875,6 +922,7 @@ export function AIChatProvider(props: {
         onFocus,
         onSetDraft,
         onCancelQueuedMessage,
+        onLoadConversation,
         onEvent,
     ]);
 
@@ -937,7 +985,10 @@ function getLatestAssistantMessage(messages: AIChatMessage[]) {
     return null;
 }
 
-function updateAIChatMessageActivity(
+/**
+ * Update the activity of an assistant message with an event of its response stream.
+ */
+export function updateAIChatMessageActivity(
     activity: AIChatMessageActivity,
     event: AIStreamResponse
 ): AIChatMessageActivity {
@@ -973,7 +1024,7 @@ function updateAIChatMessageActivity(
     }
 }
 
-function getDefaultAIChatMessageActivity(): AIChatMessageActivity {
+export function getDefaultAIChatMessageActivity(): AIChatMessageActivity {
     return {
         currentPhase: undefined,
         toolCount: 0,

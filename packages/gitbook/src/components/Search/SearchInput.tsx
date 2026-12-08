@@ -13,6 +13,7 @@ interface SearchInputProps {
     onChange: (value: string) => void;
     onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void;
     onFocus?: () => void;
+    onClick?: () => void;
     onInput?: (event: React.FormEvent<HTMLInputElement>) => void;
     onCompositionEnd?: (event: React.CompositionEvent<HTMLInputElement>) => void;
     value: string;
