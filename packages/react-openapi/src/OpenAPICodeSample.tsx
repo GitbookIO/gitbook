@@ -1,6 +1,11 @@
 import type { OpenAPIV3 } from '@gitbook/openapi-parser';
 
-import { type CodeSampleGenerator, codeSampleGenerators, parseHostAndPath } from './code-samples';
+import {
+    type CodeSampleGenerator,
+    codeSampleGenerators,
+    parseHostAndPath,
+    readCustomCodeSamples,
+} from './code-samples';
 import { type OpenAPIContext, getOpenAPIClientContext } from './context';
 import { generateMediaTypeExamples, generateSchemaExample } from './generateSchemaExample';
 import {
@@ -18,8 +23,6 @@ import {
     resolveURLWithPrefillCodePlaceholdersFromServer,
 } from './util/tryit-prefill';
 import { checkIsReference, extractOperationSecurityInfo } from './utils';
-
-const CUSTOM_CODE_SAMPLES_KEYS = ['x-custom-examples', 'x-code-samples', 'x-codeSamples'] as const;
 
 /**
  * Display code samples to execute the operation.
@@ -240,6 +243,7 @@ function OpenAPICodeSampleFooter(props: {
                     context={resolveTryItClientContext(context, servers)}
                     withProxy={Boolean(data.operation['x-enable-proxy'] ?? data['x-enable-proxy'])}
                     data={data}
+                    renderCodeBlock={context.renderCodeBlock}
                 />
             )}
         </div>
@@ -268,37 +272,14 @@ function resolveTryItClientContext(
  */
 function getCustomCodeSamples(props: { data: OpenAPIOperationData; context: OpenAPIContext }) {
     const { data, context } = props;
-
-    let customCodeSamples:
-        | null
-        | {
-              key: string;
-              label: string;
-              body: React.ReactNode;
-          }[] = null;
-
-    CUSTOM_CODE_SAMPLES_KEYS.forEach((key) => {
-        const customSamples = data.operation[key];
-        if (customSamples && Array.isArray(customSamples)) {
-            customCodeSamples = customSamples
-                .filter((sample) => {
-                    return typeof sample.source === 'string' && typeof sample.lang === 'string';
-                })
-                .map((sample, index) => ({
-                    key: `custom-sample-${sample.lang}-${index}`,
-                    label: sample.label || sample.lang,
-                    body: context.renderCodeBlock({
-                        code: sample.source,
-                        syntax: sample.lang,
-                    }),
-                    footer: (
-                        <OpenAPICodeSampleFooter renderers={[]} data={data} context={context} />
-                    ),
-                }));
-        }
-    });
-
-    return customCodeSamples;
+    return (
+        readCustomCodeSamples(data.operation)?.map((sample) => ({
+            key: sample.key,
+            label: sample.label,
+            body: context.renderCodeBlock({ code: sample.source, syntax: sample.lang }),
+            footer: <OpenAPICodeSampleFooter renderers={[]} data={data} context={context} />,
+        })) ?? null
+    );
 }
 
 export function getSecurityHeaders(args: {

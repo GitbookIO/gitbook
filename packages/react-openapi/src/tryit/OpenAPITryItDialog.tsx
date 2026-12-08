@@ -2,13 +2,14 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
-import type { OpenAPIClientContext } from '../context';
+import type { OpenAPIClientContext, OpenAPIContext } from '../context';
 import { OpenAPIPortalContainer } from '../OpenAPIPortalContainer';
 import { t, tString } from '../translate';
 import type { OpenAPIOperationData } from '../types';
 import { buildTryItOperation } from './buildTryItOperation';
 import { TryItAuth } from './TryItAuth';
 import { TryItBody } from './TryItBody';
+import { TryItCodePanel } from './TryItCode';
 import { TryItFormProvider } from './TryItFormContext';
 import { TryItHeader } from './TryItHeader';
 import { TryItParameterSection, TryItServerSection } from './TryItParameters';
@@ -23,6 +24,7 @@ export interface OpenAPITryItDialogProps {
     data: OpenAPIOperationData;
     withProxy: boolean;
     context: OpenAPIClientContext;
+    renderCodeBlock: OpenAPIContext['renderCodeBlock'];
     onClose: () => void;
 }
 
@@ -32,7 +34,7 @@ const LOCATIONS: TryItParameterLocation[] = ['path', 'query', 'header', 'cookie'
 
 /** Loaded only after a reader opens Try it. */
 export function OpenAPITryItDialog(props: OpenAPITryItDialogProps) {
-    const { data, withProxy, context, onClose } = props;
+    const { data, withProxy, context, renderCodeBlock, onClose } = props;
     const { translation } = context;
     const titleId = useId();
     const dialogRef = useRef<HTMLDialogElement>(null);
@@ -215,6 +217,13 @@ export function OpenAPITryItDialog(props: OpenAPITryItDialogProps) {
                             </div>
                         </TryItFormProvider>
                         <div className="openapi-tryit-side">
+                            <TryItCodePanel
+                                request={form.request}
+                                mediaType={form.values.mediaType}
+                                operation={data.operation}
+                                context={context}
+                                renderCodeBlock={renderCodeBlock}
+                            />
                             <TryItResponsePanel
                                 state={response.state}
                                 examples={operation.responses}

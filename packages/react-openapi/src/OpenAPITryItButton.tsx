@@ -3,7 +3,7 @@
 import { type ComponentType, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import type { OpenAPIClientContext } from './context';
+import type { OpenAPIClientContext, OpenAPIContext } from './context';
 import { useOpenAPIOperationContext } from './OpenAPIOperationContext';
 import { t } from './translate';
 import type { OpenAPITryItDialogProps } from './tryit/OpenAPITryItDialog';
@@ -30,8 +30,9 @@ export function OpenAPITryItButton(props: {
     data: OpenAPIOperationData;
     withProxy: boolean;
     context: OpenAPIClientContext;
+    renderCodeBlock: OpenAPIContext['renderCodeBlock'];
 }) {
-    const { data, withProxy, context } = props;
+    const { data, withProxy, context, renderCodeBlock } = props;
     const { onOpenClient } = useOpenAPIOperationContext();
     const [Dialog, setDialog] = useState<ComponentType<OpenAPITryItDialogProps> | null>(null);
     const [isOpen, setIsOpen] = useState(false);
@@ -104,6 +105,7 @@ export function OpenAPITryItButton(props: {
                           data={data}
                           withProxy={withProxy}
                           context={context}
+                          renderCodeBlock={renderCodeBlock}
                           onClose={() => setIsOpen(false)}
                       />,
                       document.body

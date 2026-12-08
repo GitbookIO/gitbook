@@ -112,4 +112,6 @@ export const es = {
     tryit_add_property: 'Añadir una propiedad',
     tryit_add_value: 'Añadir…',
     tryit_remove_value: 'Eliminar ${1}',
+    tryit_your_request: 'Tu solicitud',
+    tryit_from_the_docs: 'De la documentación',
 };

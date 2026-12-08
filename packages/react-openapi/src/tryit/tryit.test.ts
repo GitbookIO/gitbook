@@ -5,7 +5,14 @@ import type { OpenAPIV3 } from '@gitbook/openapi-parser';
 import { translations } from '../translations';
 import type { OpenAPIOperationData } from '../types';
 import { buildTryItOperation } from './buildTryItOperation';
-import { type TryItValues, authKey, buildTryItRequest, toProxyRequest } from './request';
+import {
+    type TryItValues,
+    authKey,
+    buildTryItRequest,
+    maskSecrets,
+    toCodeSampleInput,
+    toProxyRequest,
+} from './request';
 import { type TryItStreamEvent, createStreamParser, getStreamKind } from './response';
 import {
     getFields,
@@ -655,6 +662,56 @@ describe('findMissing', () => {
                 bodyValue: undefined,
             })
         ).toEqual(['body:photo']);
+    });
+});
+
+describe('request code', () => {
+    const data = operationData();
+    const operation = build(data);
+
+    it('hands the request to the code generators with a parsed JSON body', () => {
+        const request = buildTryItRequest({
+            operation,
+            values: values({
+                data,
+                overrides: {
+                    parameters: { 'path:petId': '1', 'query:sort': 'asc' },
+                    bodyText: '{"name":"Rex"}',
+                },
+            }),
+        });
+        expect(toCodeSampleInput({ request, mediaType: operation.body?.mediaTypes[0] })).toEqual({
+            method: 'POST',
+            url: { origin: 'https://eu.example.com', path: '/v1/pets/1?sort=asc' },
+            headers: { 'Content-Type': 'application/json' },
+            body: { name: 'Rex' },
+        });
+    });
+
+    it('declares the multipart type the browser would add, and names files', () => {
+        const multipart = operation.body?.mediaTypes[1];
+        const request = buildTryItRequest({
+            operation,
+            values: values({
+                data,
+                overrides: {
+                    mediaType: multipart,
+                    parameters: { 'path:petId': '1', 'query:sort': 'asc' },
+                    bodyFiles: { photo: [new File(['x'], 'photo.png')] },
+                },
+            }),
+        });
+        expect(toCodeSampleInput({ request, mediaType: multipart })).toMatchObject({
+            headers: { 'Content-Type': 'multipart/form-data' },
+            body: { photo: 'photo.png' },
+        });
+    });
+
+    it('masks credentials but keeps their end', () => {
+        expect(
+            maskSecrets({ text: 'Bearer sk_live_1234567890', secrets: ['sk_live_1234567890'] })
+        ).toBe('Bearer ••••••7890');
+        expect(maskSecrets({ text: 'key=short', secrets: ['short'] })).toBe('key=••••••');
     });
 });
 

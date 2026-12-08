@@ -2,7 +2,7 @@
 
 import { Select } from '@base-ui/react/select';
 import clsx from 'classnames';
-import { useCallback } from 'react';
+import { Fragment, useCallback } from 'react';
 import { useStore } from 'zustand';
 
 import { getOrCreateStoreByKey } from './getOrCreateStoreByKey';
@@ -14,6 +14,8 @@ export type Key = string | number;
 export type OpenAPISelectItem = {
     key: Key;
     label: string | React.ReactNode;
+    /** Consecutive items of the same group are listed under its name. */
+    group?: string;
 };
 
 /** react-aria's `placement`, reduced to what the call sites actually use. */
@@ -118,21 +120,46 @@ export function OpenAPISelect<T extends OpenAPISelectItem>(props: OpenAPISelectP
                     <Select.Popup className="openapi-select-popover">
                         {/* Base UI scrolls and reveals the selected item through the list, not the popup. */}
                         <Select.List className="openapi-select-list">
-                            {items.map((item) => (
-                                <OpenAPISelectItem
-                                    key={item.key}
-                                    value={item.key}
-                                    className={itemClassName}
-                                >
-                                    {children(item)}
-                                </OpenAPISelectItem>
-                            ))}
+                            {groupItems(items).map((group, index) => {
+                                const options = group.items.map((item) => (
+                                    <OpenAPISelectItem
+                                        key={item.key}
+                                        value={item.key}
+                                        className={itemClassName}
+                                    >
+                                        {children(item)}
+                                    </OpenAPISelectItem>
+                                ));
+                                return group.name ? (
+                                    <Select.Group key={index} className="openapi-select-group">
+                                        <Select.GroupLabel className="openapi-select-group-label">
+                                            {group.name}
+                                        </Select.GroupLabel>
+                                        {options}
+                                    </Select.Group>
+                                ) : (
+                                    <Fragment key={index}>{options}</Fragment>
+                                );
+                            })}
                         </Select.List>
                     </Select.Popup>
                 </Select.Positioner>
             </Select.Portal>
         </Select.Root>
     );
+}
+
+function groupItems<T extends OpenAPISelectItem>(items: T[]) {
+    const groups: { name: string | undefined; items: T[] }[] = [];
+    for (const item of items) {
+        const last = groups.at(-1);
+        if (last && last.name === item.group) {
+            last.items.push(item);
+        } else {
+            groups.push({ name: item.group, items: [item] });
+        }
+    }
+    return groups;
 }
 
 export function OpenAPISelectItem(props: {

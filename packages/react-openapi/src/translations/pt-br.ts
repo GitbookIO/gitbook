@@ -112,4 +112,6 @@ export const pt_br = {
     tryit_add_property: 'Adicionar uma propriedade',
     tryit_add_value: 'Adicionar…',
     tryit_remove_value: 'Remover ${1}',
+    tryit_your_request: 'Sua requisição',
+    tryit_from_the_docs: 'Da documentação',
 };

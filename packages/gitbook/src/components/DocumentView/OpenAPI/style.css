@@ -679,6 +679,14 @@ button.openapi-mcp {
     @apply overflow-x-hidden max-h-52 overflow-y-auto;
 }
 
+.openapi-select-group-label {
+    @apply px-1.5 pt-2 pb-1 text-xs font-medium text-tint-subtle;
+}
+
+.openapi-select-group:first-child .openapi-select-group-label {
+    @apply pt-0.5;
+}
+
 .openapi-select-item {
     @apply text-sm flex items-center cursor-pointer px-1.5 overflow-hidden py-1 text-tint ring-0 border-none rounded-md straight-corners:rounded-none circular-corners:rounded-lg !outline-none;
     @apply hover:bg-tint-hover hover:theme-gradient:bg-tint-12/1 hover:text-tint-strong contrast-more:hover:ring-1 contrast-more:hover:ring-inset contrast-more:hover:ring-current;

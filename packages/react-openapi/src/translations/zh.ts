@@ -109,4 +109,6 @@ export const zh = {
     tryit_add_property: '添加属性',
     tryit_add_value: '添加…',
     tryit_remove_value: '删除 ${1}',
+    tryit_your_request: '你的请求',
+    tryit_from_the_docs: '来自文档',
 };

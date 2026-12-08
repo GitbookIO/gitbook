@@ -136,6 +136,10 @@
     @apply flex-1;
 }
 
+.openapi-tryit-side > .openapi-codesample {
+    @apply max-h-[50%];
+}
+
 .openapi-tryit-side .openapi-response-examples-header-content {
     @apply flex items-center gap-2;
 }

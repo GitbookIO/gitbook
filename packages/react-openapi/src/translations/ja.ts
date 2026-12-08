@@ -110,4 +110,6 @@ export const ja = {
     tryit_add_property: 'プロパティを追加',
     tryit_add_value: '追加…',
     tryit_remove_value: '${1} を削除',
+    tryit_your_request: 'あなたのリクエスト',
+    tryit_from_the_docs: 'ドキュメントから',
 };

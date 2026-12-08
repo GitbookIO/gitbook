@@ -111,4 +111,6 @@ export const nl = {
     tryit_add_property: 'Eigenschap toevoegen',
     tryit_add_value: 'Toevoegen…',
     tryit_remove_value: '${1} verwijderen',
+    tryit_your_request: 'Jouw verzoek',
+    tryit_from_the_docs: 'Uit de documentatie',
 };

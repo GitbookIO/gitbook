@@ -1,5 +1,6 @@
 import type { OpenAPIV3 } from '@gitbook/openapi-parser';
 
+import type { CodeSampleInput } from '../code-samples';
 import { isFormData, isPlainObject } from '../contentTypeChecks';
 import type { OpenAPICustomSecurityScheme } from '../types';
 import type { TryItPrefillAuthValue } from '../util/tryit-prefill';
@@ -387,6 +388,59 @@ export function parseJSON(
     } catch (error) {
         return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
+}
+
+/** The request in the shape `codeSampleGenerators` take, so the code matches the docs'. */
+export function toCodeSampleInput(args: {
+    request: TryItRequest;
+    mediaType: TryItMediaType | undefined;
+}): CodeSampleInput {
+    const { request, mediaType } = args;
+    const url = new URL(request.url);
+    const headers = { ...request.headers };
+    // The browser adds the multipart type with its boundary; outside a browser, the code must.
+    if (mediaType && isFormData(mediaType.mediaType)) {
+        headers['Content-Type'] = mediaType.mediaType;
+    }
+    if (request.cookies) {
+        headers.Cookie = request.cookies;
+    }
+    return {
+        method: request.method,
+        url: { origin: url.origin, path: `${url.pathname}${url.search}` },
+        headers,
+        body: toCodeSampleBody(request.body),
+    };
+}
+
+function toCodeSampleBody(body: TryItRequest['body']): unknown {
+    if (body === undefined) {
+        return undefined;
+    }
+    if (typeof body === 'string') {
+        const parsed = parseJSON(body);
+        return parsed.ok ? parsed.value : body;
+    }
+    if (body instanceof File) {
+        return body.name;
+    }
+    const entries: Record<string, string> = {};
+    body.forEach((value, key) => {
+        entries[key] = typeof value === 'string' ? value : value.name;
+    });
+    return entries;
+}
+
+/** Hide credentials, keeping their last characters so the reader can tell them apart. */
+export function maskSecrets(args: { text: string; secrets: string[] }): string {
+    return args.secrets
+        .filter((secret) => secret.length > 0)
+        .sort((a, b) => b.length - a.length)
+        .reduce(
+            (result, secret) =>
+                result.replaceAll(secret, `••••••${secret.length > 8 ? secret.slice(-4) : ''}`),
+            args.text
+        );
 }
 
 /** Route the request through GitBook's proxy, for APIs that don't allow CORS. */

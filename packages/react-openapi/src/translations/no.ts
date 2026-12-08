@@ -111,4 +111,6 @@ export const no = {
     tryit_add_property: 'Legg til en egenskap',
     tryit_add_value: 'Legg til…',
     tryit_remove_value: 'Fjern ${1}',
+    tryit_your_request: 'Din forespørsel',
+    tryit_from_the_docs: 'Fra dokumentasjonen',
 };
