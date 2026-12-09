@@ -97,7 +97,7 @@ const SEARCH_RESULTS: (SearchSpaceResult | SearchRecordResult)[] = [
                         urls: { app: 'https://app.gitbook.com/s/space_api/auth#scopes' },
                     },
                 ],
-                ancestors: [],
+                ancestors: [{ title: 'Reference' }],
                 urls: { app: 'https://app.gitbook.com/s/space_api/auth' },
             },
             {
@@ -129,7 +129,7 @@ describe('searchDocumentation MCP tool', () => {
         const content = result.content as { type: 'text'; text: string }[];
 
         expect(content.map((item) => item.text.split('\n')[0])).toEqual([
-            'Title: API auth',
+            'Title: Reference › API auth',
             'Title: Guides overview',
             'Title: API errors',
             'Title: Guides faq',
@@ -137,7 +137,7 @@ describe('searchDocumentation MCP tool', () => {
         ]);
         expect(content[0]?.text).toBe(
             [
-                'Title: API auth',
+                'Title: Reference › API auth',
                 'Section: Tokens',
                 'Link: https://docs.acme.org/api/auth#tokens',
                 'Content: Bearer tokens',
