@@ -39,7 +39,11 @@ import { getLogger } from '@/lib/logger';
 import { getPagePath } from '@/lib/pages';
 import { resolveContentRef } from '@/lib/references';
 import { isPageIndexable, isSiteIndexable } from '@/lib/seo';
-import { getSiteSpacePagePaths, resolveSiteSpaceCustomHomePage } from '@/lib/sites';
+import {
+    getSiteDescription,
+    getSiteSpacePagePaths,
+    resolveSiteSpaceCustomHomePage,
+} from '@/lib/sites';
 import { getRevisionTags, resolveTag } from '@/lib/tags';
 import { tcls } from '@/lib/tailwind';
 import {
@@ -326,7 +330,7 @@ export async function generateSitePageMetadata(props: SitePageProps): Promise<Me
 
     return {
         title,
-        description: page.description ?? '',
+        description: page.description || getSiteDescription(context) || '',
         keywords: page.keywords?.length ? page.keywords : undefined,
         other: {
             'gitbook:page-tag': pageTagSlugs,

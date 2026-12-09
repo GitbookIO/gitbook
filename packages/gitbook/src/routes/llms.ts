@@ -20,6 +20,7 @@ import {
     getFallbackSiteSpacePath,
     getLocalizedDescription,
     getLocalizedTitle,
+    getSiteDescription,
     getSiteStructureSections,
     resolveSiteSpacePagePathDocumentOrGroup,
 } from '@/lib/sites';
@@ -57,13 +58,7 @@ export async function serveLLMsTxt(context: GitBookSiteContext, pagePath?: strin
  */
 function getSummary(context: GitBookSiteContext, rootURL: string | undefined): PhrasingContent[][] {
     const paragraphs: PhrasingContent[][] = [];
-    const description = rootURL
-        ? undefined
-        : getLocalizedDescription(
-              // @ts-expect-error -- `description` isn't in the pinned @gitbook/api yet; remove when bumping it.
-              context.customization,
-              context.locale
-          );
+    const description = rootURL ? undefined : getSiteDescription(context);
     // Parsers read only the first line as the summary, so the description gets its own paragraph.
     if (description) {
         paragraphs.push([{ type: 'text', value: description }]);
