@@ -38,6 +38,7 @@ export const ja: TranslationLanguage = {
     search_scope_variant_all_description: '利用可能なすべてのバリエーション',
     search_filter_sections: 'セクション',
     search_filter_variants: 'バリエーション',
+    search_filter_languages: '言語',
     ask: '質問する',
     reply: '返信',
     ai_chat_ask_query: '"${2}" を ${1} に質問する',

@@ -26,6 +26,10 @@ export interface SearchState {
     scope: SearchScope;
     /** A section or section group selected independently from the page currently being viewed. */
     section?: string | null;
+    /** A variant of the section searched, picked in the full-screen search's filters. */
+    variant?: string | null;
+    /** A language whose variants of the section searched are all searched, when no variant is picked. */
+    lang?: string | null;
 
     // Local UI state
     open: boolean;
@@ -37,6 +41,8 @@ const keyMap = {
     ask: parseAsString,
     scope: parseAsStringLiteral(SEARCH_SCOPES).withDefault('default'),
     section: parseAsString,
+    variant: parseAsString,
+    lang: parseAsString,
 };
 
 export type UpdateSearchState = (
@@ -95,6 +101,8 @@ export function SearchContextProvider(
             ask: normalized.ask,
             scope: normalized.scope,
             section: normalized.section,
+            variant: normalized.variant,
+            lang: normalized.lang,
             open,
         };
     }, [rawState, open]);
@@ -164,7 +172,14 @@ export function SearchContextProvider(
             if (update === null) {
                 setIsOpen(false);
                 return setRawState(
-                    { q: null, ask: null, scope: 'default', section: null },
+                    {
+                        q: null,
+                        ask: null,
+                        scope: 'default',
+                        section: null,
+                        variant: null,
+                        lang: null,
+                    },
                     options
                 );
             }
@@ -179,6 +194,12 @@ export function SearchContextProvider(
                         update.section === undefined
                             ? (stateRef.current?.section ?? null)
                             : update.section,
+                    variant:
+                        update.variant === undefined
+                            ? (stateRef.current?.variant ?? null)
+                            : update.variant,
+                    lang:
+                        update.lang === undefined ? (stateRef.current?.lang ?? null) : update.lang,
                 },
                 options
             );

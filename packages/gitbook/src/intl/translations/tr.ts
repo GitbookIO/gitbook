@@ -38,6 +38,7 @@ export const tr: TranslationLanguage = {
     search_scope_variant_all_description: 'Kullanılabilir her varyant',
     search_filter_sections: 'Bölümler',
     search_filter_variants: 'Varyantlar',
+    search_filter_languages: 'Diller',
     ask: 'Sor',
     reply: 'Yanıtla',
     search_ask: '"${1}" sor',

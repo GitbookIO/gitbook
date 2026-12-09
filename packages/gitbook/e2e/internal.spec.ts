@@ -1456,6 +1456,36 @@ const testCases: TestsCase[] = [
         contentBaseURL: 'https://gitbook-open-e2e-sites.gitbook.io/multi-variants/',
         tests: [
             {
+                name: 'Search - Full screen - Picking a variant searches only that variant',
+                url: FULL_SCREEN_SEARCH_URL,
+                screenshot: false,
+                run: async (page) => {
+                    await waitForHydration(page);
+                    const heldSearch = await holdSearchRequests(page);
+                    const fullScreen = page.getByTestId('search-full-screen');
+
+                    await page.getByTestId('search-input').click();
+                    await fullScreen.getByTestId('search-input').pressSequentially('page');
+                    const currentSearch = await heldSearch('page');
+                    const { siteSpaceId } = currentSearch.request().postDataJSON().scope;
+                    await currentSearch.fulfill({ json: [] });
+
+                    const rfcs = fullScreen
+                        .getByRole('group', { name: 'Variants' })
+                        .getByRole('button', { name: 'RFCs', exact: true });
+                    await rfcs.click();
+                    const rfcsSearch = await heldSearch('page');
+                    const { scope } = rfcsSearch.request().postDataJSON();
+                    await rfcsSearch.fulfill({ json: [] });
+
+                    expect(scope.mode).toBe('specific');
+                    expect(scope.siteSpaceIds).toHaveLength(1);
+                    expect(scope.siteSpaceIds).not.toContain(siteSpaceId);
+                    await expect(rfcs).toHaveAttribute('aria-pressed', 'true');
+                    await expect(page).toHaveURL(/[?&]variant=/);
+                },
+            },
+            {
                 name: 'Variants dropdown',
                 url: '',
                 run: async (page) => {

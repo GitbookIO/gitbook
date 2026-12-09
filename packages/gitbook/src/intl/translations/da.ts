@@ -38,6 +38,7 @@ export const da: TranslationLanguage = {
     search_scope_variant_all_description: 'Alle tilgængelige varianter',
     search_filter_sections: 'Afsnit',
     search_filter_variants: 'Varianter',
+    search_filter_languages: 'Sprog',
     ask: 'Spørg',
     reply: 'Svar',
     search_ask: 'Spørg "${1}"',

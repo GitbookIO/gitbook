@@ -38,6 +38,7 @@ export const fi: TranslationLanguage = {
     search_scope_variant_all_description: 'Kaikki saatavilla olevat variantit',
     search_filter_sections: 'Osiot',
     search_filter_variants: 'Variantit',
+    search_filter_languages: 'Kielet',
     ask: 'Kysy',
     reply: 'Vastaa',
     search_ask: 'Kysy "${1}"',

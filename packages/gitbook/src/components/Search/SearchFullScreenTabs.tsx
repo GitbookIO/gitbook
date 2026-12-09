@@ -2,24 +2,24 @@
 
 import React from 'react';
 
-import { Button, DropdownMenu, ToggleChevron } from '../primitives';
+import { Button, DropdownMenu, DropdownMenuItem, ToggleChevron } from '../primitives';
 import { ScrollContainer } from '../primitives/ScrollContainer';
 import { SECTION_TAB_ACTIVE_CLASSNAME } from '../SiteSections/SiteSectionTabs';
 import { findSearchSectionItem, type SearchSectionGroup } from './search-props';
 import {
     type SearchScopeControlProps,
-    SearchScopeVariantControl,
     SearchSectionGroupMenuItems,
     getSearchSectionScope,
     useSearchScopeSelection,
     useSetSearchScope,
 } from './SearchScopeControl';
+import { useSearchVariantFilter } from './useSearchVariantFilter';
 import { tString, useLanguage } from '@/intl/client';
 import { type ClassValue, tcls } from '@/lib/tailwind';
 
 /**
  * Tabs under the full-screen search's input: the sections it searches, like the site's own section
- * tabs, and the variants at their end.
+ * tabs, and the languages and variants at their end.
  */
 export const SearchFullScreenTabs = React.memo(function SearchFullScreenTabs(props: {
     scope: SearchScopeControlProps;
@@ -29,6 +29,7 @@ export const SearchFullScreenTabs = React.memo(function SearchFullScreenTabs(pro
     const language = useLanguage();
     const selection = useSearchScopeSelection(scope);
     const setSearchScope = useSetSearchScope();
+    const variantFilter = useSearchVariantFilter(scope, selection);
     const { selectedSectionId } = selection;
 
     return (
@@ -73,9 +74,68 @@ export const SearchFullScreenTabs = React.memo(function SearchFullScreenTabs(pro
             ) : (
                 <div className="grow" />
             )}
-            {selection.withVariantControl ? (
-                <div className="shrink-0 text-sm text-tint">
-                    <SearchScopeVariantControl selection={selection} {...scope} />
+            {variantFilter ? (
+                <div className="flex shrink-0 items-center text-sm text-tint">
+                    {variantFilter.languages.length > 0 ? (
+                        <DropdownMenu
+                            button={
+                                <Button
+                                    variant="blank"
+                                    size="small"
+                                    label={
+                                        variantFilter.languages.find(
+                                            ({ lang }) => lang === variantFilter.language
+                                        )?.label ?? variantFilter.language
+                                    }
+                                    trailing={<ToggleChevron />}
+                                />
+                            }
+                        >
+                            {variantFilter.languages.map(({ lang, label }) => (
+                                <DropdownMenuItem
+                                    key={lang}
+                                    active={lang === variantFilter.language}
+                                    onClick={() => variantFilter.pickLanguage(lang)}
+                                >
+                                    <span className="text-tint-strong">{label}</span>
+                                </DropdownMenuItem>
+                            ))}
+                        </DropdownMenu>
+                    ) : null}
+                    {variantFilter.variantsInLanguage.length > 0 ? (
+                        <DropdownMenu
+                            button={
+                                <Button
+                                    variant="blank"
+                                    size="small"
+                                    label={
+                                        variantFilter.variantsInLanguage.find(
+                                            (variant) => variant.id === variantFilter.variantId
+                                        )?.title ?? tString(language, 'search_scope_variant_all')
+                                    }
+                                    trailing={<ToggleChevron />}
+                                />
+                            }
+                        >
+                            <DropdownMenuItem
+                                active={variantFilter.variantId === null}
+                                onClick={variantFilter.pickAllVariants}
+                            >
+                                <span className="text-tint-strong">
+                                    {tString(language, 'search_scope_variant_all')}
+                                </span>
+                            </DropdownMenuItem>
+                            {variantFilter.variantsInLanguage.map((variant) => (
+                                <DropdownMenuItem
+                                    key={variant.id}
+                                    active={variant.id === variantFilter.variantId}
+                                    onClick={() => variantFilter.pickVariant(variant.id)}
+                                >
+                                    <span className="text-tint-strong">{variant.title}</span>
+                                </DropdownMenuItem>
+                            ))}
+                        </DropdownMenu>
+                    ) : null}
                 </div>
             ) : null}
         </div>

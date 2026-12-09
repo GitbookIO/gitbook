@@ -13,12 +13,13 @@ import {
     useSearchScopeSelection,
     useSetSearchScope,
 } from './SearchScopeControl';
+import { useSearchVariantFilter } from './useSearchVariantFilter';
 import { tString, useLanguage } from '@/intl/client';
 import { type ClassValue, tcls } from '@/lib/tailwind';
 
 /**
  * Filters beside the full-screen search's results: every section, with its groups laid open, then
- * the variants of the section searched. Styled like the site's table of contents.
+ * the languages and variants of the section searched. Styled like the site's table of contents.
  */
 export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSidebar(props: {
     scope: SearchScopeControlProps;
@@ -28,6 +29,7 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
     const language = useLanguage();
     const selection = useSearchScopeSelection(scope);
     const setSearchScope = useSetSearchScope();
+    const variantFilter = useSearchVariantFilter(scope, selection);
     const currentSectionId = scope.section?.id;
 
     return (
@@ -48,18 +50,33 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
                     />
                 </SidebarGroup>
             ) : null}
-            {selection.withVariantControl ? (
+            {variantFilter && variantFilter.languages.length > 0 ? (
+                <SidebarGroup label={tString(language, 'search_filter_languages')}>
+                    {variantFilter.languages.map(({ lang, label }) => (
+                        <SidebarItem
+                            key={lang}
+                            label={label}
+                            active={lang === variantFilter.language}
+                            onClick={() => variantFilter.pickLanguage(lang)}
+                        />
+                    ))}
+                </SidebarGroup>
+            ) : null}
+            {variantFilter && variantFilter.variantsInLanguage.length > 0 ? (
                 <SidebarGroup label={tString(language, 'search_filter_variants')}>
                     <SidebarItem
-                        label={scope.spaceTitle}
-                        active={!selection.variantScopeIsExtended}
-                        onClick={() => setSearchScope(selection.currentVariantScope)}
-                    />
-                    <SidebarItem
                         label={tString(language, 'search_scope_variant_all')}
-                        active={selection.variantScopeIsExtended}
-                        onClick={() => setSearchScope('extended')}
+                        active={variantFilter.variantId === null}
+                        onClick={variantFilter.pickAllVariants}
                     />
+                    {variantFilter.variantsInLanguage.map((variant) => (
+                        <SidebarItem
+                            key={variant.id}
+                            label={variant.title}
+                            active={variant.id === variantFilter.variantId}
+                            onClick={() => variantFilter.pickVariant(variant.id)}
+                        />
+                    ))}
                 </SidebarGroup>
             ) : null}
         </div>

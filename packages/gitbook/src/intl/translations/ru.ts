@@ -38,6 +38,7 @@ export const ru: TranslationLanguage = {
     search_scope_variant_all_description: 'Каждый доступный вариант',
     search_filter_sections: 'Разделы',
     search_filter_variants: 'Варианты',
+    search_filter_languages: 'Языки',
     ask: 'Спросить',
     reply: 'Ответить',
     ai_chat_ask_query: 'Спросить у ${1} "${2}"',

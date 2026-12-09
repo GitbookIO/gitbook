@@ -14,13 +14,18 @@ import {
     type SearchSection,
     type SearchSectionGroup,
     type SearchSectionItem,
+    type SearchVariant,
 } from './search-props';
+import type { SearchVariantPick } from './search-variants';
 import { type SearchScope, useSearchState, useSetSearchState } from './useSearch';
 import { useCurrentContent } from '@/components/hooks';
 import { t, tString, useLanguage } from '@/intl/client';
 
 export interface SearchScopeControlProps {
     spaceTitle: string;
+    siteSpaceId: string;
+    /** Variants of the section being read, for the full-screen search's filters. */
+    variants: SearchVariant[];
     section?: SearchSection;
     sections: SearchSectionItem[];
     withVariants: boolean;
@@ -110,16 +115,17 @@ export function getSearchSectionScope(
 
 /**
  * Set the scope picked in the search, and remember it for the next searches on the site.
- * Without a `section`, the selected section is kept.
+ * Without a `section`, the selected section is kept; a variant or language picked is not.
  */
 export function useSetSearchScope() {
     const { siteId } = useCurrentContent();
     const state = useSearchState();
     const setSearchState = useSetSearchState();
 
-    return (scope: SearchScope, section = state?.section ?? null) => {
-        setLastSearchScope(siteId, { scope, section });
-        setSearchState((prev) => (prev ? { ...prev, scope, section } : null));
+    return (scope: SearchScope, section = state?.section ?? null, pick: SearchVariantPick = {}) => {
+        const value = { scope, section, variant: pick.variant ?? null, lang: pick.lang ?? null };
+        setLastSearchScope(siteId, value);
+        setSearchState((prev) => (prev ? { ...prev, ...value } : null));
     };
 }
 
@@ -128,7 +134,7 @@ function SearchScopeTitle() {
     return <span className="mr-1">{t(language, 'search_scope_title')}</span>;
 }
 
-type SearchScopeSelection = ReturnType<typeof useSearchScopeSelection>;
+export type SearchScopeSelection = ReturnType<typeof useSearchScopeSelection>;
 
 function SearchScopeSectionControl(
     props: SearchScopeControlProps & { selection: SearchScopeSelection }

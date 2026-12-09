@@ -20,6 +20,7 @@ import {
     getSearchSectionItemSiteSpaceIds,
     type SearchBaseProps,
 } from './search-props';
+import { getSearchVariantFilter } from './search-variants';
 import type { SearchResultsRef } from './SearchResults';
 import {
     type SearchState,
@@ -89,9 +90,21 @@ function useFilteredSiteSpaceIds(props: {
  */
 function getOpeningScope(prev: SearchState | null, siteId: string) {
     if (prev && isCustomSearchScope(prev)) {
-        return { scope: prev.scope, section: prev.section ?? null };
+        return {
+            scope: prev.scope,
+            section: prev.section ?? null,
+            variant: prev.variant ?? null,
+            lang: prev.lang ?? null,
+        };
     }
-    return getLastSearchScope(siteId) ?? { scope: 'default' as const, section: null };
+    return (
+        getLastSearchScope(siteId) ?? {
+            scope: 'default' as const,
+            section: null,
+            variant: null,
+            lang: null,
+        }
+    );
 }
 
 /**
@@ -100,11 +113,14 @@ function getOpeningScope(prev: SearchState | null, siteId: string) {
 function useSaveURLSearchScope(state: SearchState | null, siteId: string) {
     const scope = state?.scope;
     const section = state?.section ?? null;
+    const variant = state?.variant ?? null;
+    const lang = state?.lang ?? null;
     React.useEffect(() => {
-        if (scope && isCustomSearchScope({ scope, section })) {
-            setLastSearchScope(siteId, { scope, section });
+        const value = { section, variant, lang };
+        if (scope && isCustomSearchScope({ scope, ...value })) {
+            setLastSearchScope(siteId, { scope, ...value });
         }
-    }, [siteId, scope, section]);
+    }, [siteId, scope, section, variant, lang]);
 }
 
 /** Edits that complete a query rather than continue typing it. */
@@ -294,6 +310,7 @@ export function useSearchController(
         siteSpaces,
         searchURL,
         withFullScreen,
+        variants,
     } = props;
 
     const { assistants, config } = useAI();
@@ -433,10 +450,33 @@ export function useSearchController(
         siteSpaces,
         language: siteSpace.space.language,
     });
+    const scope = state?.scope ?? 'default';
+    const pickedSection = state?.section ?? null;
+    const pickedVariant = state?.variant ?? null;
+    const pickedLang = state?.lang ?? null;
     const selectedSectionSiteSpaceIds = React.useMemo(() => {
-        const item = state?.section ? findSearchSectionItem(sections, state.section) : undefined;
+        const picked = getSearchVariantFilter({
+            state: { scope, section: pickedSection, variant: pickedVariant, lang: pickedLang },
+            siteSpaceId: siteSpace.id,
+            section,
+            sections,
+            variants,
+        })?.siteSpaceIds;
+        if (picked) {
+            return picked;
+        }
+        const item = pickedSection ? findSearchSectionItem(sections, pickedSection) : undefined;
         return item ? getSearchSectionItemSiteSpaceIds(item) : undefined;
-    }, [sections, state?.section]);
+    }, [
+        scope,
+        pickedSection,
+        pickedVariant,
+        pickedLang,
+        siteSpace.id,
+        section,
+        sections,
+        variants,
+    ]);
 
     const { consumeImmediate, flushRef, inputHandlers } = useSearchInputIntent();
     const { results, resultsQuery, fetching, error, requestKey, flush, abort } = useSearchResults({
@@ -447,7 +487,7 @@ export function useSearchController(
         siteSpaceId: siteSpace.id,
         siteSpaceIds,
         selectedSectionSiteSpaceIds,
-        scope: state?.scope ?? 'default',
+        scope,
         suggestions: config.suggestions,
         searchURL,
         withSections,
@@ -515,6 +555,8 @@ export function useSearchController(
             section,
             sections,
             spaceTitle: getLocalizedTitle(siteSpace, siteSpace.space.language),
+            siteSpaceId: siteSpace.id,
+            variants,
             withVariants,
             withSiteVariants,
             withSections,
@@ -524,6 +566,7 @@ export function useSearchController(
             section,
             sections,
             siteSpace,
+            variants,
             withVariants,
             withSiteVariants,
             withSections,

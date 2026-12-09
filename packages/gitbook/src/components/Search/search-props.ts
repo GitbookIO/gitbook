@@ -4,12 +4,23 @@ import { hasMultipleSiteSections } from '../SiteSections';
 import type { GitBookSiteContext } from '@/lib/context';
 import { getSearchSpaceLookup } from '@/lib/search';
 import type { DirectSearchProps } from '@/lib/search-results';
-import { getLocalizedTitle } from '@/lib/sites';
+import { getLocalizedTitle, normalizeLanguage } from '@/lib/sites';
+
+/** A variant the full-screen search's filters can narrow a section to. */
+export type SearchVariant = {
+    id: string;
+    title: string;
+    /** Language code, English for a space without one, as in the site's language picker. */
+    language: string;
+    default: boolean;
+};
 
 export type SearchSection = Pick<SiteSection, 'id' | 'icon' | 'object'> & {
     title: string;
     /** Variants searched when the section is selected, see {@link getSectionSearchSiteSpaces}. */
     siteSpaceIds: string[];
+    /** The section's variants, for the full-screen search's filters, see {@link getSearchVariants}. */
+    variants?: SearchVariant[];
 };
 
 export type SearchSectionGroup = Pick<SiteSectionGroup, 'id' | 'icon' | 'object'> & {
@@ -33,11 +44,17 @@ export interface SearchBaseProps {
     searchURL: string;
     /** The search takes over the screen instead of opening in a popover, as set in the site's customization. */
     withFullScreen: boolean;
+    /** Variants of the section being read, for the full-screen search's filters. */
+    variants: SearchVariant[];
 }
 
 export function getSearchBaseProps(context: GitBookSiteContext): SearchBaseProps {
     const { siteSpace, visibleSections, visibleSiteSpaces } = context;
-    const sections = visibleSections ? encodeSearchSections(context, visibleSections.list) : [];
+    // @ts-expect-error -- `fullScreenSearch` isn't in the pinned @gitbook/api yet; remove when bumping it.
+    const withFullScreen = context.customization.fullScreenSearch?.enabled === true;
+    const sections = visibleSections
+        ? encodeSearchSections(context, visibleSections.list, withFullScreen)
+        : [];
     const section = visibleSections
         ? findSearchSection(sections, visibleSections.current.id)
         : undefined;
@@ -55,9 +72,32 @@ export function getSearchBaseProps(context: GitBookSiteContext): SearchBaseProps
             ) ?? false,
         withVariants: visibleSiteSpaces.length > 1,
         onNonDefaultVersion: isOnNonDefaultVersion(siteSpace, visibleSiteSpaces),
-        // @ts-expect-error -- `fullScreenSearch` isn't in the pinned @gitbook/api yet; remove when bumping it.
-        withFullScreen: context.customization.fullScreenSearch?.enabled === true,
+        withFullScreen,
+        variants: withFullScreen ? getSearchVariants(context, context.siteSpaces) : [],
     };
+}
+
+/**
+ * Variants of a section that visitors can see, plus the one being read: none when there is only
+ * one, since there is nothing to pick.
+ */
+export function getSearchVariants(
+    context: Pick<GitBookSiteContext, 'siteSpace' | 'locale'>,
+    siteSpaces: SiteSpace[]
+): SearchVariant[] {
+    const visible = siteSpaces.filter(
+        (siteSpace) => !siteSpace.hidden || siteSpace.id === context.siteSpace.id
+    );
+    if (visible.length < 2) {
+        return [];
+    }
+
+    return visible.map((siteSpace) => ({
+        id: siteSpace.id,
+        title: getLocalizedTitle(siteSpace, context.locale),
+        language: normalizeLanguage(siteSpace.space.language),
+        default: siteSpace.default === true,
+    }));
 }
 
 /**
@@ -80,7 +120,8 @@ export function isOnNonDefaultVersion(
 
 function encodeSearchSections(
     context: GitBookSiteContext,
-    items: (SiteSection | SiteSectionGroup | SiteExternalLink)[]
+    items: (SiteSection | SiteSectionGroup | SiteExternalLink)[],
+    withVariants: boolean
 ): SearchSectionItem[] {
     const sections: SearchSectionItem[] = [];
 
@@ -96,6 +137,9 @@ function encodeSearchSections(
                         item.siteSpaces,
                         context.siteSpace
                     ).map((siteSpace) => siteSpace.id),
+                    ...(withVariants
+                        ? { variants: getSearchVariants(context, item.siteSpaces) }
+                        : {}),
                 });
                 break;
             case 'site-section-group':
@@ -104,7 +148,7 @@ function encodeSearchSections(
                     icon: item.icon,
                     object: item.object,
                     title: getLocalizedTitle(item, context.locale),
-                    children: encodeSearchSections(context, item.children),
+                    children: encodeSearchSections(context, item.children, withVariants),
                 });
                 break;
             case 'site-external-link':

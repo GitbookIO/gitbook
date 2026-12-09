@@ -38,6 +38,7 @@ export const hr: TranslationLanguage = {
     search_scope_variant_all_description: 'Svaka dostupna varijanta',
     search_filter_sections: 'Odjeljci',
     search_filter_variants: 'Varijante',
+    search_filter_languages: 'Jezici',
     ask: 'Pitaj',
     reply: 'Odgovori',
     search_ask: 'Pitaj "${1}"',

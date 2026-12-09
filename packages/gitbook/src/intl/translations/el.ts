@@ -38,6 +38,7 @@ export const el: TranslationLanguage = {
     search_scope_variant_all_description: 'Κάθε διαθέσιμη παραλλαγή',
     search_filter_sections: 'Ενότητες',
     search_filter_variants: 'Παραλλαγές',
+    search_filter_languages: 'Γλώσσες',
     ask: 'Ρωτήστε',
     reply: 'Απάντηση',
     search_ask: 'Ρωτήστε "${1}"',

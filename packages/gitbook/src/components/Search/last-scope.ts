@@ -4,6 +4,8 @@ import { getLocalStorageItem, setLocalStorageItem } from '@/lib/browser';
 type LastSearchScope = {
     scope: SearchScope;
     section: string | null;
+    variant: string | null;
+    lang: string | null;
 };
 
 function getStorageKey(siteId: string) {
@@ -18,8 +20,15 @@ function isSearchScope(value: unknown): value is SearchScope {
 export function isCustomSearchScope(value: {
     scope: SearchScope;
     section?: string | null;
+    variant?: string | null;
+    lang?: string | null;
 }): boolean {
-    return value.scope !== 'default' || Boolean(value.section);
+    return (
+        value.scope !== 'default' ||
+        Boolean(value.section) ||
+        Boolean(value.variant) ||
+        Boolean(value.lang)
+    );
 }
 
 /**
@@ -33,6 +42,8 @@ export function getLastSearchScope(siteId: string): LastSearchScope | null {
     return {
         scope: value.scope,
         section: typeof value.section === 'string' ? value.section : null,
+        variant: typeof value.variant === 'string' ? value.variant : null,
+        lang: typeof value.lang === 'string' ? value.lang : null,
     };
 }
 

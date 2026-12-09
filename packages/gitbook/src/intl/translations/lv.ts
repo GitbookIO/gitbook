@@ -38,6 +38,7 @@ export const lv: TranslationLanguage = {
     search_scope_variant_all_description: 'Katrs pieejamais variants',
     search_filter_sections: 'Sadaļas',
     search_filter_variants: 'Varianti',
+    search_filter_languages: 'Valodas',
     ask: 'Jautāt',
     reply: 'Atbildēt',
     search_ask: 'Jautāt "${1}"',

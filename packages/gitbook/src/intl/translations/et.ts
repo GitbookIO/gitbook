@@ -38,6 +38,7 @@ export const et: TranslationLanguage = {
     search_scope_variant_all_description: 'Iga saadaolev variant',
     search_filter_sections: 'Jaotised',
     search_filter_variants: 'Variandid',
+    search_filter_languages: 'Keeled',
     ask: 'Küsi',
     reply: 'Vasta',
     search_ask: 'Küsi "${1}"',

@@ -38,6 +38,7 @@ export const yue: TranslationLanguage = {
     search_scope_variant_all_description: '所有可用版本',
     search_filter_sections: '章節',
     search_filter_variants: '版本',
+    search_filter_languages: '語言',
     ask: '發問',
     reply: '回覆',
     search_ask: '問「${1}」',

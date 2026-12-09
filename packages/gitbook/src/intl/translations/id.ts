@@ -38,6 +38,7 @@ export const id: TranslationLanguage = {
     search_scope_variant_all_description: 'Setiap varian yang tersedia',
     search_filter_sections: 'Bagian',
     search_filter_variants: 'Varian',
+    search_filter_languages: 'Bahasa',
     ask: 'Tanya',
     reply: 'Balas',
     search_ask: 'Tanya "${1}"',

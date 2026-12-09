@@ -38,6 +38,7 @@ export const sv: TranslationLanguage = {
     search_scope_variant_all_description: 'Varje tillgänglig variant',
     search_filter_sections: 'Avsnitt',
     search_filter_variants: 'Varianter',
+    search_filter_languages: 'Språk',
     ask: 'Fråga',
     reply: 'Svara',
     search_ask: 'Fråga "${1}"',

@@ -38,6 +38,7 @@ export const no: TranslationLanguage = {
     search_scope_variant_all_description: 'Hver tilgjengelig variant',
     search_filter_sections: 'Seksjoner',
     search_filter_variants: 'Varianter',
+    search_filter_languages: 'Språk',
     ask: 'Spør',
     reply: 'Svar',
     ai_chat_ask_query: 'Spør ${1} "${2}"',
