@@ -120,6 +120,9 @@ export function createSiteMcpTools(
                             if (result.description) {
                                 lines.push(`Content: ${result.description}`);
                             }
+                            if (result.excerpt) {
+                                lines.push(`Excerpt: ${result.excerpt}`);
+                            }
                             return {
                                 type: 'context',
                                 results: [{ type: 'text', text: lines.join('\n') }],
@@ -154,7 +157,11 @@ export function createSiteMcpTools(
                                     // A page-level match comes with an arbitrary section: link the page.
                                     const isPageMatch = section.resultType === 'page';
                                     if (!isPageMatch && section.title) {
-                                        lines.push(`Section: ${section.title}`);
+                                        const headings = [
+                                            ...(section.ancestors ?? []).map(({ title }) => title),
+                                            section.title,
+                                        ];
+                                        lines.push(`Section: ${headings.join(' › ')}`);
                                     }
                                     lines.push(
                                         `Link: ${toURL(isPageMatch ? pageResult.path : section.path)}`

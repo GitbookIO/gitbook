@@ -59,6 +59,7 @@ const SEARCH_RESULTS: (SearchSpaceResult | SearchRecordResult)[] = [
         id: 'record_1',
         title: 'External record',
         description: 'Context description',
+        excerpt: 'The part of the thread that matches',
         url: 'https://example.com/record',
         score: 100,
     } as SearchRecordResult,
@@ -88,6 +89,7 @@ const SEARCH_RESULTS: (SearchSpaceResult | SearchRecordResult)[] = [
                     {
                         id: 'sec_2',
                         title: 'Scopes',
+                        ancestors: [{ title: 'Authentication' }],
                         body: 'Token scopes',
                         path: 'auth#scopes',
                         score: 1,
@@ -139,9 +141,17 @@ describe('searchDocumentation MCP tool', () => {
                 'Section: Tokens',
                 'Link: https://docs.acme.org/api/auth#tokens',
                 'Content: Bearer tokens',
-                'Section: Scopes',
+                'Section: Authentication › Scopes',
                 'Link: https://docs.acme.org/api/auth#scopes',
                 'Content: Token scopes',
+            ].join('\n')
+        );
+        expect(content[4]?.text).toBe(
+            [
+                'Title: External record',
+                'Link: https://example.com/record',
+                'Content: Context description',
+                'Excerpt: The part of the thread that matches',
             ].join('\n')
         );
     });
