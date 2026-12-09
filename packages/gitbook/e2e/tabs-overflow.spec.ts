@@ -139,7 +139,7 @@ test.describe('tab overflow rule', () => {
     });
 
     test('cuts a nested bar earlier, since its pane padding narrows it', async ({ page }) => {
-        // A nested tab bar sits inside a `p-4` pane, so it has 32px less to work with. At 330 the
+        // A nested tab bar sits inside a `px-4` pane, so it has 32px less to work with. At 330 the
         // outer bar keeps all three tabs; the nested one at 330 - 32 cannot.
         expect(await measure(page, { container: 330, tabs: [100, 100, 100] })).toEqual([]);
         expect(await measure(page, { container: 330 - 32, tabs: [100, 100, 100] })).toEqual([

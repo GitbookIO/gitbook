@@ -130,7 +130,7 @@ const TabPanel = memo(function TabPanel(props: {
             aria-labelledby={getTabButtonId(tab.id)}
             className="scroll-mt-[calc(var(--content-scroll-margin)+var(--spacing)*20)]"
         >
-            <div className="px-8 py-6">{tab.body}</div>
+            <div className="px-4 py-3">{tab.body}</div>
         </div>
     );
 });
