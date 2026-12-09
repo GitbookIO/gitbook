@@ -1,6 +1,7 @@
 import { readStreamableValue } from 'ai/rsc';
 import React from 'react';
 import { assert } from 'ts-essentials';
+import { useEventCallback } from 'usehooks-ts';
 
 import { useTrackEvent } from '../Insights';
 import {
@@ -93,6 +94,14 @@ export function useSearchResults(props: {
             ),
         [scope, siteSpaceId, siteSpaceIds, withSections, selectedSectionSiteSpaceIds]
     );
+
+    const trackSearchQuery = useEventCallback((query: string, results: RemoteSearchResult[]) => {
+        trackEvent({
+            type: 'search_type_query',
+            query,
+            resultsCount: getDisplayedSearchResults(results, filterSiteSpaceIds).length,
+        });
+    });
 
     const remoteScope = React.useMemo(
         () =>
@@ -236,7 +245,7 @@ export function useSearchResults(props: {
                         requestKey,
                         answer: { scopeKey, query, results },
                     });
-                    trackEvent({ type: 'search_type_query', query });
+                    trackSearchQuery(query, results);
                 };
                 const onError = () => {
                     if (cancelled) {
@@ -278,7 +287,7 @@ export function useSearchResults(props: {
         remoteScope,
         requestKey,
         scopeKey,
-        trackEvent,
+        trackSearchQuery,
         withAI,
         siteSpaceId,
         disabled,
