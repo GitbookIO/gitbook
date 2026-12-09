@@ -12,7 +12,7 @@ import {
 import { computeFilterSiteSpaceIds, getDisplayedSearchResults } from './filter';
 import { useRecentSearchQueries } from './recent-queries';
 import { computeRemoteSearchScope } from './remote-scope';
-import { SEARCH_FALLBACK_HEADER, type SearchPassStore } from './search-pass-store';
+import type { SearchPassStore } from './search-pass-store';
 import type {
     OrderedComputedResult,
     SearchResultSource,
@@ -405,7 +405,6 @@ async function fetchSearchResults(
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            ...(direct?.reason ? { [SEARCH_FALLBACK_HEADER]: direct.reason } : {}),
         },
         body: JSON.stringify({
             asEmbeddable,

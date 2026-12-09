@@ -1,8 +1,8 @@
 import { isAIAgent } from '@vercel/agent-readability';
 import Negotiator from 'negotiator';
 import { cookies } from 'next/headers';
-import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
 import rison from 'rison';
 import { getDomain } from 'tldts';
 
@@ -327,14 +327,6 @@ async function serveDirectSearch(request: NextRequest, organizationId = '', site
         ]) {
             const value = upstream.headers.get(name);
             if (value !== null) responseHeaders.set(name, value);
-        }
-        const fallback = request.headers.get('x-gitbook-search-fallback');
-        if (upstream.ok && (fallback === 'network' || fallback === 'timeout')) {
-            getLogger().subLogger('directSiteSearch').info('Direct search recovered via proxy', {
-                reason: fallback,
-                organizationId,
-                siteId,
-            });
         }
         return new Response(responseBody, { status: upstream.status, headers: responseHeaders });
     } catch {

@@ -12,9 +12,6 @@ import {
     toSearchSiteContentBody,
 } from '@/lib/search-results';
 
-/** Request header on a search route call naming why the search did not go to the API. */
-export const SEARCH_FALLBACK_HEADER = 'x-gitbook-search-fallback';
-
 const PASS_REQUEST_TIMEOUT_MS = 3_000;
 const EXPIRY_MARGIN_MS = 5_000;
 const RATE_LIMIT_WAIT_MS = 2_000;
@@ -25,18 +22,18 @@ const DIRECT_SEARCH_TIMEOUT_MS = 5_000;
 const RATE_LIMIT_SCOPE_HEADER = 'x-ratelimit-scope';
 
 type SearchPassState =
-    | { status: 'none'; reason?: string }
+    | { status: 'none'; hadRejectedPass: boolean }
     | { status: 'ready'; token: string; expiresAt: number; replacesRejectedPass: boolean }
-    | { status: 'route'; reason: string; cooldownUntil: number };
+    | { status: 'route'; cooldownUntil: number };
 
 type DirectSearchOutcome =
     | { type: 'results'; results: OrderedComputedResult[] }
-    | { type: 'route'; reason?: string };
+    | { type: 'route' };
 
 type SearchAttempt =
     | { type: 'success'; body: string }
     | { type: 'http'; response: Response }
-    | { type: 'failure'; reason: 'network' | 'timeout' };
+    | { type: 'failure' };
 
 export type SearchPassStore = ReturnType<typeof createSearchPassStore>;
 
@@ -44,7 +41,7 @@ export type SearchPassStore = ReturnType<typeof createSearchPassStore>;
  * Hold a search pass from the site's search pass route in memory, and search the API with it.
  */
 export function createSearchPassStore(directSearch: DirectSearchProps | undefined) {
-    let state: SearchPassState = { status: 'none' };
+    let state: SearchPassState = { status: 'none', hadRejectedPass: false };
     let useProxy = false;
     let pendingRequest: Promise<void> | null = null;
 
@@ -54,9 +51,7 @@ export function createSearchPassStore(directSearch: DirectSearchProps | undefine
         }
         // The held pass may belong to a session that has since ended, so it waits for the reply.
         if (state.status === 'ready') {
-            state = state.replacesRejectedPass
-                ? { status: 'none', reason: '401' }
-                : { status: 'none' };
+            state = { status: 'none', hadRejectedPass: state.replacesRejectedPass };
         }
         const request = new AbortController();
         const timeout = setTimeout(() => request.abort(), PASS_REQUEST_TIMEOUT_MS);
@@ -81,26 +76,22 @@ export function createSearchPassStore(directSearch: DirectSearchProps | undefine
                     token,
                     expiresAt: Date.now() + expiresIn,
                     replacesRejectedPass:
-                        (current.status === 'none' && current.reason === '401') ||
+                        (current.status === 'none' && current.hadRejectedPass) ||
                         (current.status === 'ready' && current.replacesRejectedPass),
                 };
                 if (!useProxy) {
                     ReactDOM.preconnect(directSearch.apiURL, { crossOrigin: 'anonymous' });
                 }
             } else if (current.status === 'ready') {
-                state = { status: 'none' };
+                state = { status: 'none', hadRejectedPass: false };
             }
             if (!response.ok) {
                 throw new Error(`Search pass request failed: ${response.status}`);
             }
         } catch (error) {
             const current = state as SearchPassState;
-            // Keep the 401 so a later replacement pass is still refused only once.
-            if (
-                current.status === 'ready' ||
-                (current.status === 'none' && current.reason !== '401')
-            ) {
-                state = { status: 'none', reason: 'pass_request' };
+            if (current.status === 'ready') {
+                state = { status: 'none', hadRejectedPass: current.replacesRejectedPass };
             }
             throw error;
         } finally {
@@ -115,20 +106,20 @@ export function createSearchPassStore(directSearch: DirectSearchProps | undefine
         return pendingRequest;
     };
 
-    const dropPass = (token: string, reason: string): DirectSearchOutcome => {
+    const dropPass = (token: string, rejected = false): DirectSearchOutcome => {
         if (state.status === 'ready' && state.token === token) {
-            state = { status: 'none', reason };
+            state = { status: 'none', hadRejectedPass: rejected };
             void requestPass().catch(() => undefined);
-        } else if (state.status === 'none' && reason === '401') {
+        } else if (state.status === 'none' && rejected) {
             // The pass was suspended for a pending request: its reply must still see the rejection.
-            state = { status: 'none', reason };
+            state = { status: 'none', hadRejectedPass: true };
         }
-        return { type: 'route', reason };
+        return { type: 'route' };
     };
 
-    const fallBack = (reason: string): DirectSearchOutcome => {
-        state = { status: 'route', reason, cooldownUntil: 0 };
-        return { type: 'route', reason };
+    const fallBack = (): DirectSearchOutcome => {
+        state = { status: 'route', cooldownUntil: 0 };
+        return { type: 'route' };
     };
 
     const search = async (input: {
@@ -143,13 +134,13 @@ export function createSearchPassStore(directSearch: DirectSearchProps | undefine
             return { type: 'route' };
         }
         if (state.status === 'ready' && state.expiresAt - Date.now() <= EXPIRY_MARGIN_MS) {
-            return dropPass(state.token, 'expired');
+            return dropPass(state.token);
         }
         if (state.status === 'route') {
             return waitForCooldown(state, signal);
         }
         if (state.status !== 'ready') {
-            return { type: 'route', reason: state.reason === '401' ? undefined : state.reason };
+            return { type: 'route' };
         }
         if (query.length <= 1) {
             return { type: 'results', results: [] };
@@ -171,17 +162,10 @@ export function createSearchPassStore(directSearch: DirectSearchProps | undefine
             if (current.status === 'ready') {
                 useProxy = true;
                 pass = current;
-                attempt = await sendSearch(
-                    proxyURL,
-                    true,
-                    pass.token,
-                    body,
-                    signal,
-                    attempt.reason
-                );
+                attempt = await sendSearch(proxyURL, true, pass.token, body, signal);
             } else if (current.status === 'none') {
                 useProxy = true;
-                return { type: 'route', reason: attempt.reason };
+                return { type: 'route' };
             }
         }
 
@@ -190,25 +174,24 @@ export function createSearchPassStore(directSearch: DirectSearchProps | undefine
             if (current.status === 'route') {
                 return waitForCooldown(current, signal);
             }
-            return fallBack(attempt.reason);
+            return fallBack();
         }
         if (attempt.type === 'http') {
             const { response } = attempt;
             if (response.status === 401) {
                 if (pass.replacesRejectedPass) {
-                    return fallBack('401');
+                    return fallBack();
                 }
-                return dropPass(pass.token, '401');
+                return dropPass(pass.token, true);
             }
             if (response.status === 429) {
                 state = {
                     status: 'route',
-                    reason: '429',
                     cooldownUntil: Date.now() + getRateLimitWaitMs(response),
                 };
                 return waitForCooldown(state, signal);
             }
-            return fallBack(String(response.status));
+            return fallBack();
         }
 
         try {
@@ -226,11 +209,11 @@ export function createSearchPassStore(directSearch: DirectSearchProps | undefine
                 spaces: directSearch.spaces,
             });
             if (!results) {
-                return { type: 'route', reason: 'unknown_space' };
+                return { type: 'route' };
             }
             return { type: 'results', results };
         } catch {
-            return fallBack('invalid');
+            return fallBack();
         }
     };
 
@@ -242,8 +225,7 @@ async function sendSearch(
     useProxy: boolean,
     token: string,
     body: string,
-    signal: AbortSignal,
-    fallbackReason?: 'network' | 'timeout'
+    signal: AbortSignal
 ): Promise<SearchAttempt> {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     let mode: RequestMode | undefined;
@@ -252,9 +234,6 @@ async function sendSearch(
         mode = 'same-origin';
         credentials = 'same-origin';
         headers['x-gitbook-search-pass'] = token;
-        if (fallbackReason) {
-            headers[SEARCH_FALLBACK_HEADER] = fallbackReason;
-        }
     } else {
         headers.Authorization = `Bearer ${token}`;
     }
@@ -283,10 +262,7 @@ async function sendSearch(
         if (signal.aborted) {
             throw error;
         }
-        if (request.signal.aborted) {
-            return { type: 'failure', reason: 'timeout' };
-        }
-        return { type: 'failure', reason: 'network' };
+        return { type: 'failure' };
     } finally {
         clearTimeout(timeout);
         signal.removeEventListener('abort', abort);
@@ -311,7 +287,7 @@ async function waitForCooldown(
             throw new DOMException('Search aborted', 'AbortError');
         }
     }
-    return { type: 'route', reason: route.reason };
+    return { type: 'route' };
 }
 
 /**
