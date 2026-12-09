@@ -79,7 +79,9 @@ export const ms: TranslationLanguage = {
     edit_on_git: 'Edit di ${1}',
     edit: 'Edit',
     notfound_title: 'Halaman tidak ditemui',
-    notfound_link: 'Pautan ini menghala ke halaman yang telah dialih keluar atau tidak lagi wujud.',
+    notfound_link_title: 'Halaman tidak tersedia',
+    notfound_link:
+        'Anda mungkin perlu log masuk untuk melihat halaman ini, atau halaman ini mungkin tidak lagi wujud.',
     notfound: 'Halaman yang anda cari tidak wujud.',
     notfound_adaptive_title: 'Log masuk untuk melihat halaman ini',
     notfound_adaptive:

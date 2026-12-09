@@ -79,7 +79,9 @@ export const ro: TranslationLanguage = {
     edit_on_git: 'Editează pe ${1}',
     edit: 'Editează',
     notfound_title: 'Pagina nu a fost găsită',
-    notfound_link: 'Acest link indică o pagină care a fost eliminată sau nu mai există.',
+    notfound_link_title: 'Pagină indisponibilă',
+    notfound_link:
+        'Este posibil să trebuiască să te autentifici pentru a vedea această pagină sau ca aceasta să nu mai existe.',
     notfound: 'Pagina pe care o cauți nu există.',
     notfound_adaptive_title: 'Autentifică-te pentru a vedea această pagină',
     notfound_adaptive:

@@ -79,7 +79,9 @@ export const et: TranslationLanguage = {
     edit_on_git: 'Muuda keskkonnas ${1}',
     edit: 'Muuda',
     notfound_title: 'Lehte ei leitud',
-    notfound_link: 'See link viitab lehele, mis on eemaldatud või mida enam ei eksisteeri.',
+    notfound_link_title: 'Leht pole saadaval',
+    notfound_link:
+        'Selle lehe vaatamiseks võib olla vaja sisse logida või ei pruugi leht enam olemas olla.',
     notfound: 'Lehte, mida otsite, ei eksisteeri.',
     notfound_adaptive_title: 'Selle lehe vaatamiseks logi sisse',
     notfound_adaptive:

@@ -79,7 +79,9 @@ export const uk: TranslationLanguage = {
     edit_on_git: 'Редагувати в ${1}',
     edit: 'Редагувати',
     notfound_title: 'Сторінку не знайдено',
-    notfound_link: 'Це посилання веде на сторінку, яку видалено або якої більше не існує.',
+    notfound_link_title: 'Сторінка недоступна',
+    notfound_link:
+        'Можливо, для перегляду цієї сторінки потрібно увійти, або вона більше не існує.',
     notfound: 'Сторінка, яку ви шукаєте, не існує.',
     notfound_adaptive_title: 'Увійдіть, щоб переглянути цю сторінку',
     notfound_adaptive:

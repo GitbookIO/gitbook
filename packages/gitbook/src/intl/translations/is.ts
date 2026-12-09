@@ -79,7 +79,9 @@ export const is: TranslationLanguage = {
     edit_on_git: 'Breyta á ${1}',
     edit: 'Breyta',
     notfound_title: 'Síða fannst ekki',
-    notfound_link: 'Þessi tengill vísar á síðu sem hefur verið fjarlægð eða er ekki lengur til.',
+    notfound_link_title: 'Síða ekki tiltæk',
+    notfound_link:
+        'Þú gætir þurft að skrá þig inn til að skoða þessa síðu, eða hún er ekki lengur til.',
     notfound: 'Síðan sem þú leitar að er ekki til.',
     notfound_adaptive_title: 'Skráðu þig inn til að skoða þessa síðu',
     notfound_adaptive:
