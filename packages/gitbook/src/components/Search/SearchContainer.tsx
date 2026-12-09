@@ -11,7 +11,6 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { Button, Popover } from '../primitives';
 import { KeyboardShortcut } from '../primitives/KeyboardShortcut';
 import { SideSheet } from '../primitives/SideSheet';
-import { useFullScreenSearchOptIn } from './full-screen-opt-in';
 import type { SearchBaseProps } from './search-props';
 import { SearchInput } from './SearchInput';
 import { SearchLiveResultsAnnouncer } from './SearchLiveResultsAnnouncer';
@@ -57,7 +56,7 @@ export function SearchContainer({
     // The header and sidebar copies are shown and hidden by CSS at the `lg` breakpoint.
     const belowLg = useIsMobile();
     const visible = viewport === 'desktop' ? !belowLg : viewport === 'mobile' ? belowLg : true;
-    const fullScreenOptIn = useFullScreenSearchOptIn(Boolean(searchProps.withFullScreen));
+    const withFullScreen = Boolean(searchProps.withFullScreen);
     const {
         assistants,
         askQuery,
@@ -86,11 +85,11 @@ export function SearchContainer({
         scopeControl,
     } = useSearchController(searchProps, {
         requestsEnabled: visible,
-        withAskEntries: !fullScreenOptIn,
+        withAskEntries: !withFullScreen,
     });
     const uiAssistants = assistants.filter((assistant) => assistant.ui === true);
     // The full-screen search has no AI yet: an AI search answer opens in the popover.
-    const fullScreen = fullScreenOptIn && !showAsk;
+    const fullScreen = withFullScreen && !showAsk;
 
     useHotkeys(
         'mod+k',

@@ -2,7 +2,6 @@ import type { SiteExternalLink, SiteSection, SiteSectionGroup, SiteSpace } from 
 
 import { hasMultipleSiteSections } from '../SiteSections';
 import type { GitBookSiteContext } from '@/lib/context';
-import { isFullScreenSearchEnabled } from '@/lib/full-screen-search';
 import { getSearchSpaceLookup } from '@/lib/search';
 import type { DirectSearchProps } from '@/lib/search-results';
 import { getLocalizedTitle } from '@/lib/sites';
@@ -32,7 +31,7 @@ export interface SearchBaseProps {
     /** The reader is on a version other than the section's default, see {@link isOnNonDefaultVersion}. */
     onNonDefaultVersion: boolean;
     searchURL: string;
-    /** The search can take over the screen instead of opening in a popover, once the reader turns it on. */
+    /** The search takes over the screen instead of opening in a popover, as set in the site's customization. */
     withFullScreen?: boolean;
 }
 
@@ -56,7 +55,8 @@ export function getSearchBaseProps(context: GitBookSiteContext): SearchBaseProps
             ) ?? false,
         withVariants: visibleSiteSpaces.length > 1,
         onNonDefaultVersion: isOnNonDefaultVersion(siteSpace, visibleSiteSpaces),
-        withFullScreen: isFullScreenSearchEnabled(),
+        // @ts-expect-error -- `fullScreenSearch` isn't in the pinned @gitbook/api yet; remove when bumping it.
+        withFullScreen: context.customization.fullScreenSearch?.enabled === true,
     };
 }
 
