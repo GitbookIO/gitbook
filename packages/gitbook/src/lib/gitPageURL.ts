@@ -79,6 +79,9 @@ export function findGitPageURLTarget(
     }
 
     const candidates = [...matches.values()];
+    if (candidates.length === 0) {
+        return findGitPageURLTargetByDirectory(url, anchor, spaces);
+    }
     if (
         new Set(candidates.flatMap((candidate) => (candidate.tree ? [candidate.tree] : []))).size >
         1
@@ -193,4 +196,52 @@ function findPreviousGitPath(url: URL, previous: URL): string | null {
     // Keep the ref until revision lookup: its slash boundary is not recorded separately.
     const suffix = url.pathname.match(/\/(?:tree|blob)\/(.+)$/)?.[1];
     return suffix ? decodeGitPath(suffix) : null;
+}
+
+/**
+ * Match a tree or blob URL of any host, repository and ref by the project directory its path is
+ * in. An import stores a link it cannot resolve as a URL of the space's repository, which must
+ * keep resolving once the site syncs with another repository or provider. A space at the
+ * repository root is left out, as it would claim the files of every repository.
+ */
+function findGitPageURLTargetByDirectory(
+    url: URL,
+    anchor: string | undefined,
+    spaces: readonly GitPageURLSpace[]
+): GitPageURLTarget | null {
+    // GitLab: /group/subgroup/repo/-/tree/<ref>/<path>, GitHub: /owner/repo/tree/<ref>/<path>
+    const refAndPath =
+        url.pathname.match(/^\/.+?\/-\/(?:tree|blob)\/(.+)$/)?.[1] ??
+        url.pathname.match(/^\/[^/]+\/[^/]+\/(?:tree|blob)\/(.+)$/)?.[1];
+    if (!refAndPath) {
+        return null;
+    }
+
+    const directories = spaces.flatMap((space) => {
+        const directory = (space.gitSync?.installationProjectDirectory ?? '')
+            .replace(/^\.\//, '')
+            .replace(/^\/+|\/+$/g, '');
+        return directory ? [{ space: space.id, directory }] : [];
+    });
+
+    // A ref can contain slashes: take the shortest one followed by a project directory.
+    const segments = refAndPath.split('/');
+    for (let index = 1; index < segments.length; index++) {
+        const filePath = decodeGitPath(segments.slice(index).join('/'))?.replace(/\/$/, '');
+        if (!filePath) {
+            continue;
+        }
+        const owners = directories.filter(
+            ({ directory }) => filePath === directory || filePath.startsWith(`${directory}/`)
+        );
+        if (owners.length === 0) {
+            continue;
+        }
+        const longest = Math.max(...owners.map(({ directory }) => directory.length));
+        const owner = new Set(
+            owners.filter(({ directory }) => directory.length === longest).map(({ space }) => space)
+        );
+        return owner.size === 1 ? { space: [...owner][0]!, path: filePath, anchor } : null;
+    }
+    return null;
 }

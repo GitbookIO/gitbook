@@ -46,16 +46,51 @@ describe('findGitPageURLTarget', () => {
         ).toBeNull();
     });
 
-    it('accepts the www host alias without accepting unrelated hosts', () => {
+    it('accepts the www host alias', () => {
         expect(
             findGitPageURLTarget('https://www.github.com/acme/docs/tree/main/api/auth.md', SPACES)
                 ?.space
         ).toBe('b');
+    });
+
+    it.each([
+        'https://github.com/other/docs/tree/main/api/auth.md',
+        'https://github.com/acme/docs/tree/preview/api/auth.md',
+        'https://github.com.evil.test/acme/docs/tree/main/api/auth.md',
+        'https://gitlab.com/group/sub/docs/-/blob/release/v2/api/auth.md',
+    ])('matches a project directory in any repository, ref or host: %s', (url) => {
+        expect(findGitPageURLTarget(url, SPACES)).toEqual({
+            space: 'b',
+            path: 'api/auth.md',
+            anchor: undefined,
+        });
+    });
+
+    it('matches a project directory link to its README page', () => {
+        const target = findGitPageURLTarget('https://github.com/old/docs/tree/main/api/', SPACES);
+        expect(target && matchesGitPageURLTargetPath(target, 'api/README.md')).toBe(true);
+    });
+
+    it('keeps a project directory in another repository unresolved when it is ambiguous', () => {
         expect(
-            findGitPageURLTarget(
-                'https://www.github.com.evil.test/acme/docs/tree/main/api/auth.md',
-                SPACES
-            )
+            findGitPageURLTarget('https://github.com/old/docs/tree/main/api/auth.md', [
+                ...SPACES,
+                {
+                    id: 'duplicate',
+                    gitSync: {
+                        url: 'https://gitlab.com/acme/docs/-/tree/main',
+                        installationProjectDirectory: 'api',
+                    },
+                },
+            ])
+        ).toBeNull();
+    });
+
+    it('does not let a space at the repository root claim links to other repositories', () => {
+        expect(
+            findGitPageURLTarget('https://github.com/babel/babel/tree/main/README.md', [
+                { id: 'root', gitSync: { url: 'https://github.com/acme/docs/tree/main' } },
+            ])
         ).toBeNull();
     });
 
@@ -69,10 +104,8 @@ describe('findGitPageURLTarget', () => {
     });
 
     it.each([
-        'https://github.com/other/docs/tree/main/api/auth.md',
-        'https://github.com/acme/docs/tree/preview/api/auth.md',
-        'https://github.com.evil.test/acme/docs/tree/main/api/auth.md',
         'https://github.com/acme/docs/tree/main/api-other/auth.md',
+        'https://github.com/acme/docs/issues/tree/main/api/auth.md',
         'https://github.com/acme/docs/tree/main/api/auth.md?raw=1',
         'https://github.com/acme/docs/tree/main/api/%ZZ.md',
         'https://github.com/acme/docs/tree/main/api/%2Fsecret.md',

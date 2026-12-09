@@ -51,6 +51,9 @@ import {
 import { type GitBookLinker, createLinker, linkerWithAbsoluteURLs } from '@/lib/links';
 
 // The spaces of each site that can own a repository URL, and the hosts of their repositories.
+// The path of a GitHub or GitLab tree or blob URL.
+const GIT_TREE_URL_PATH = /^https?:\/\/[^/]+\/[^?#]+\/(?:tree|blob)\//;
+
 const siteGitSpaces = new WeakMap<
     SiteStructure,
     { spaces: GitPageURLSpace[]; hosts: Set<string> }
@@ -698,8 +701,9 @@ async function resolveContentRefInSpace(
 }
 
 /**
- * Locate the site space owning a repository URL. Links to other hosts, which most are, skip
- * matching against every space of the site.
+ * Locate the site space owning a repository URL. Links that are neither on a host the site syncs
+ * with nor a tree or blob URL, which most are, skip matching against every space of the site.
+ * A tree or blob URL of another host can still be a link stored before a change of provider.
  */
 function findSiteGitPageURLTarget(structure: SiteStructure, href: string): GitPageURLTarget | null {
     let site = siteGitSpaces.get(structure);
@@ -718,7 +722,7 @@ function findSiteGitPageURLTarget(structure: SiteStructure, href: string): GitPa
     }
 
     const host = getURLHost(href);
-    if (!host || !site.hosts.has(host)) {
+    if (!host || (!site.hosts.has(host) && !GIT_TREE_URL_PATH.test(href))) {
         return null;
     }
     return findGitPageURLTarget(href, site.spaces);
