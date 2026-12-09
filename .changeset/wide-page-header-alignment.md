@@ -2,4 +2,4 @@
 "gitbook": patch
 ---
 
-Widen content on wide pages to match the header on very large screens.
+Let content on wide pages without a sidebar span the header's width.
