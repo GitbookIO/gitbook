@@ -8,6 +8,7 @@ import { useEffect } from 'react';
 export function TableOfContentsScript() {
     useEffect(() => {
         const root = document.documentElement;
+        const supportsScrollTimeline = CSS.supports('timeline-scope: none');
 
         // Older Chrome (e.g. 130) emits a mutation record even when the value is unchanged,
         // which would make the observer below re-trigger itself forever.
@@ -41,8 +42,11 @@ export function TableOfContentsScript() {
                 }
             }
 
-            // Subtract visible footer (if any)
-            if (footer) {
+            // A sticky TOC stops at the footer by itself, and `animate-footer-counter-scroll` keeps its
+            // content in place. Shrink it only when it's fixed, or without scroll-driven animations.
+            const toc = document.querySelector<HTMLElement>('[data-gb-table-of-contents]');
+            const isFixed = toc ? window.getComputedStyle(toc).position === 'fixed' : false;
+            if (footer && (isFixed || !supportsScrollTimeline)) {
                 const footerRect = footer.getBoundingClientRect();
                 if (footerRect.top < window.innerHeight) {
                     height -= Math.min(footerRect.height, window.innerHeight - footerRect.top);

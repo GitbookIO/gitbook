@@ -122,32 +122,39 @@ export async function TableOfContents(props: {
                         '[html.sidebar-filled.circular-corners_&]:layout-wide:rounded-4xl'
                     )}
                 >
-                    <BackToSpaceButton
-                        spaceId={context.space.id}
-                        // Use the section/variant title as shown in the site navigation,
-                        // falling back to the site title for the default space.
-                        spaceTitle={getSiteStructureTitle(context) || context.site.title}
-                    />
-                    {innerHeader}
-                    <ScrollContainer
-                        data-testid="toc-scroll-container"
-                        orientation="vertical"
-                        contentClassName="flex flex-col p-2 gutter-stable"
-                        active="[data-active=true]"
-                        followActive
-                        leading={{
-                            fade: true,
-                            button: {
-                                className: '-mt-4',
-                            },
-                        }}
-                    >
-                        <PagesList
-                            pages={pages}
-                            isRoot={true}
-                            style="grow border-tint-subtle sidebar-list-line:border-l page-no-toc:hidden"
-                        />
-                    </ScrollContainer>
+                    {/* When the footer pushes the sidebar up, the list stays put and gets cut off above the trademark.
+                    The negative margin keeps the clip from cutting the scroll-back button, which sticks out above the list. */}
+                    <div className="-mt-4 flex min-h-0 grow flex-col overflow-y-clip pt-4">
+                        <div className="lg:has-sidebar:animate-footer-counter-scroll flex min-h-0 grow flex-col">
+                            <BackToSpaceButton
+                                spaceId={context.space.id}
+                                // Use the section/variant title as shown in the site navigation,
+                                // falling back to the site title for the default space.
+                                spaceTitle={getSiteStructureTitle(context) || context.site.title}
+                            />
+                            {innerHeader}
+                            <ScrollContainer
+                                data-testid="toc-scroll-container"
+                                orientation="vertical"
+                                className="lg:has-sidebar:animate-footer-counter-space"
+                                contentClassName="flex flex-col p-2 gutter-stable"
+                                active="[data-active=true]"
+                                followActive
+                                leading={{
+                                    fade: true,
+                                    button: {
+                                        className: '-mt-4',
+                                    },
+                                }}
+                            >
+                                <PagesList
+                                    pages={pages}
+                                    isRoot={true}
+                                    style="grow border-tint-subtle sidebar-list-line:border-l page-no-toc:hidden"
+                                />
+                            </ScrollContainer>
+                        </div>
+                    </div>
                     {withTrademark && customization.trademark.enabled ? (
                         <>
                             {/* Normal trademark shown when there's a TOC */}
