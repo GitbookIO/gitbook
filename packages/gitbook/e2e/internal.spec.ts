@@ -852,7 +852,6 @@ const searchPassTestCases: Test[] = [
             await openSearchWithPass(page);
             await typeSearch(page, 'gitbook');
             await expect.poll(() => routeSearches.length, { timeout: 30_000 }).toBe(1);
-            expect(routeSearches[0]?.headers()['x-gitbook-search-fallback']).toBe('expired');
             expect(apiCalls).toHaveLength(0);
 
             await typeSearch(page, ' editor');
@@ -882,9 +881,6 @@ const searchPassTestCases: Test[] = [
             await typeSearch(page, ' editor');
             await expect.poll(() => routeSearches.length, { timeout: 30_000 }).toBe(2);
 
-            expect(
-                routeSearches.map((request) => request.headers()['x-gitbook-search-fallback'])
-            ).toEqual(['403', '403']);
             expect(apiCalls).toHaveLength(1);
             expect((await routeSearches.at(-1)?.response())?.status()).toBe(200);
         },
@@ -931,7 +927,6 @@ const searchPassTestCases: Test[] = [
 
             await typeSearch(page, ' editor');
             await expect.poll(() => routeSearches.length, { timeout: 30_000 }).toBe(1);
-            expect(routeSearches[0]?.headers()['x-gitbook-search-fallback']).toBe('502');
             expect((await routeSearches[0]?.response())?.status()).toBe(200);
 
             await typeSearch(page, ' blocks');

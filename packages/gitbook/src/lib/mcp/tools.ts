@@ -1,7 +1,7 @@
 import type { McpServer, ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
-import type { ZodRawShape } from 'zod';
 import { z } from 'zod';
+import type { ZodRawShape } from 'zod';
 
 import {
     AgentFeedbackSource,
@@ -100,7 +100,6 @@ export function createSiteMcpTools(
                         organizationId: context.organizationId,
                         siteId: site.id,
                         query,
-                        routeReason: 'mcp',
                         scope: getLanguageSearchScope(context.structure, searchLanguage),
                     })
                 );
