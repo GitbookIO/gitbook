@@ -28,7 +28,7 @@ import {
     resolvePrefillCodePlaceholderFromSecurityScheme,
     resolveURLWithPrefillCodePlaceholdersFromServer,
 } from './util/tryit-prefill';
-import { checkIsReference, extractOperationSecurityInfo } from './utils';
+import { checkIsReference, extractOperationSecurityInfo, isHttpMethod } from './utils';
 
 const CUSTOM_CODE_SAMPLES_KEYS = ['x-custom-examples', 'x-code-samples', 'x-codeSamples'] as const;
 
@@ -271,7 +271,7 @@ function OpenAPICodeSampleFooter(props: {
         return null;
     }
 
-    if (!validateHttpMethod(method) || (!hasMultipleMediaTypes && !hasValidHost)) {
+    if (!isHttpMethod(method) || (!hasMultipleMediaTypes && !hasValidHost)) {
         return null;
     }
 
@@ -445,10 +445,6 @@ export function getSecurityHeaders(args: {
         }
     }
     return headers;
-}
-
-function validateHttpMethod(method: string): method is OpenAPIV3.HttpMethods {
-    return ['get', 'post', 'put', 'delete', 'patch', 'head', 'options', 'trace'].includes(method);
 }
 
 function hasServerPrefill(server: OpenAPIServerWithCustomProperties): boolean {

@@ -80,8 +80,8 @@ export const no: TranslationLanguage = {
     edit_on_git: 'Rediger på ${1}',
     edit: 'Rediger',
     notfound_title: 'Siden ble ikke funnet',
-    notfound_link:
-        'Denne lenken peker til en side som har blitt fjernet eller ikke lenger eksisterer.',
+    notfound_link_title: 'Siden er ikke tilgjengelig',
+    notfound_link: 'Du må kanskje logge inn for å se denne siden, eller så finnes den ikke lenger.',
     notfound: 'Siden du leter etter eksisterer ikke.',
     notfound_adaptive_title: 'Logg inn for å se denne siden',
     notfound_adaptive:

@@ -129,6 +129,39 @@
   @apply theme-gradient-tint:bg-gradient-tint;
 }
 
+/* Moves content down by as much of the footer as is on screen, cancelling out a full-height sticky
+   parent being pushed up by the footer. A transform on a scroll timeline runs on the compositor. */
+@keyframes footer-counter-scroll {
+  to {
+    transform: translateY(100vh);
+  }
+}
+
+/* Shrinks a scroll container by the same amount, so its scrollbar and scroll range end at the clip.
+   This runs on the main thread, but what is on screen is still placed by the transform and the clip. */
+@keyframes footer-counter-space {
+  to {
+    margin-bottom: 100vh;
+  }
+}
+
+@utility animate-footer-counter-scroll {
+  @supports (timeline-scope: none) {
+    animation: footer-counter-scroll linear both;
+    animation-timeline: --site-footer;
+    /* Same length as the keyframe's translation: 1px per pixel scrolled past the footer's top */
+    animation-range: entry 0px entry 100vh;
+  }
+}
+
+@utility animate-footer-counter-space {
+  @supports (timeline-scope: none) {
+    animation: footer-counter-space linear both;
+    animation-timeline: --site-footer;
+    animation-range: entry 0px entry 100vh;
+  }
+}
+
 @utility elevate-link {
   & a[href]:not(.link-overlay),
   & [data-annotation] {
@@ -285,6 +318,12 @@ html {
   /** Ensure PDF export and print correctly displays the background colors */
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
+
+  timeline-scope: --site-footer;
+}
+
+[data-gb-site-footer] {
+  view-timeline: --site-footer;
 }
 html.dark {
   color-scheme: dark light;

@@ -79,7 +79,9 @@ export const lt: TranslationLanguage = {
     edit_on_git: 'Redaguoti ${1}',
     edit: 'Redaguoti',
     notfound_title: 'Puslapis nerastas',
-    notfound_link: 'Ši nuoroda veda į puslapį, kuris buvo pašalintas arba nebeegzistuoja.',
+    notfound_link_title: 'Puslapis nepasiekiamas',
+    notfound_link:
+        'Gali reikėti prisijungti, kad peržiūrėtumėte šį puslapį, arba jis nebeegzistuoja.',
     notfound: 'Puslapis, kurio ieškote, neegzistuoja.',
     notfound_adaptive_title: 'Prisijunkite, kad peržiūrėtumėte šį puslapį',
     notfound_adaptive:

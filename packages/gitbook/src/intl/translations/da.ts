@@ -79,7 +79,9 @@ export const da: TranslationLanguage = {
     edit_on_git: 'Rediger på ${1}',
     edit: 'Rediger',
     notfound_title: 'Siden blev ikke fundet',
-    notfound_link: 'Dette link peger på en side, der er blevet fjernet eller ikke længere findes.',
+    notfound_link_title: 'Siden er ikke tilgængelig',
+    notfound_link:
+        'Du skal muligvis logge ind for at se denne side, eller også findes den ikke længere.',
     notfound: 'Siden, du leder efter, findes ikke.',
     notfound_adaptive_title: 'Log ind for at se denne side',
     notfound_adaptive:

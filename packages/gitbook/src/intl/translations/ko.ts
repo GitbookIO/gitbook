@@ -80,7 +80,9 @@ export const ko: TranslationLanguage = {
     edit_on_git: '${1}에서 수정',
     edit: '수정',
     notfound_title: '페이지를 찾을 수 없음',
-    notfound_link: '이 링크는 삭제되었거나 더 이상 존재하지 않는 페이지를 가리킵니다.',
+    notfound_link_title: '페이지를 사용할 수 없음',
+    notfound_link:
+        '이 페이지를 보려면 로그인이 필요하거나 페이지가 더 이상 존재하지 않을 수 있습니다.',
     notfound: '찾으시는 페이지가 존재하지 않습니다.',
     notfound_adaptive_title: '이 페이지를 보려면 로그인하세요',
     notfound_adaptive:

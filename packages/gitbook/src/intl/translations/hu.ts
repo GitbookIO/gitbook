@@ -79,7 +79,9 @@ export const hu: TranslationLanguage = {
     edit_on_git: 'Szerkesztés itt: ${1}',
     edit: 'Szerkesztés',
     notfound_title: 'Az oldal nem található',
-    notfound_link: 'Ez a hivatkozás egy eltávolított vagy már nem létező oldalra mutat.',
+    notfound_link_title: 'Az oldal nem érhető el',
+    notfound_link:
+        'Lehet, hogy be kell jelentkeznie az oldal megtekintéséhez, vagy az oldal már nem létezik.',
     notfound: 'A keresett oldal nem létezik.',
     notfound_adaptive_title: 'Jelentkezzen be az oldal megtekintéséhez',
     notfound_adaptive:

@@ -79,7 +79,9 @@ export const bg: TranslationLanguage = {
     edit_on_git: 'Редактиране в ${1}',
     edit: 'Редактиране',
     notfound_title: 'Страницата не е намерена',
-    notfound_link: 'Тази връзка сочи към страница, която е премахната или вече не съществува.',
+    notfound_link_title: 'Страницата не е достъпна',
+    notfound_link:
+        'Може да се наложи да влезете, за да видите тази страница, или тя вече не съществува.',
     notfound: 'Страницата, която търсите, не съществува.',
     notfound_adaptive_title: 'Влезте, за да видите тази страница',
     notfound_adaptive:

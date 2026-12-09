@@ -79,7 +79,8 @@ export const hi: TranslationLanguage = {
     edit_on_git: '${1} पर संपादित करें',
     edit: 'संपादित करें',
     notfound_title: 'पृष्ठ नहीं मिला',
-    notfound_link: 'यह लिंक ऐसे पृष्ठ पर जाता है जिसे हटा दिया गया है या जो अब मौजूद नहीं है।',
+    notfound_link_title: 'पृष्ठ उपलब्ध नहीं है',
+    notfound_link: 'यह पृष्ठ देखने के लिए आपको लॉग इन करना पड़ सकता है, या हो सकता है कि यह अब मौजूद न हो।',
     notfound: 'आप जिस पृष्ठ को खोज रहे हैं वह मौजूद नहीं है।',
     notfound_adaptive_title: 'यह पृष्ठ देखने के लिए लॉग इन करें',
     notfound_adaptive:

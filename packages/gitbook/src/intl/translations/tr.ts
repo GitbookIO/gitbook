@@ -79,7 +79,9 @@ export const tr: TranslationLanguage = {
     edit_on_git: '${1} üzerinde düzenle',
     edit: 'Düzenle',
     notfound_title: 'Sayfa bulunamadı',
-    notfound_link: 'Bu bağlantı kaldırılmış veya artık mevcut olmayan bir sayfaya işaret ediyor.',
+    notfound_link_title: 'Sayfa kullanılamıyor',
+    notfound_link:
+        'Bu sayfayı görüntülemek için oturum açmanız gerekebilir veya sayfa artık mevcut olmayabilir.',
     notfound: 'Aradığınız sayfa mevcut değil.',
     notfound_adaptive_title: 'Bu sayfayı görüntülemek için oturum açın',
     notfound_adaptive:

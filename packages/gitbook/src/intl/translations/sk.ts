@@ -79,7 +79,8 @@ export const sk: TranslationLanguage = {
     edit_on_git: 'Upraviť v ${1}',
     edit: 'Upraviť',
     notfound_title: 'Stránka sa nenašla',
-    notfound_link: 'Tento odkaz smeruje na stránku, ktorá bola odstránená alebo už neexistuje.',
+    notfound_link_title: 'Stránka nie je dostupná',
+    notfound_link: 'Na zobrazenie tejto stránky sa možno musíte prihlásiť, alebo už neexistuje.',
     notfound: 'Stránka, ktorú hľadáte, neexistuje.',
     notfound_adaptive_title: 'Na zobrazenie tejto stránky sa prihláste',
     notfound_adaptive:
