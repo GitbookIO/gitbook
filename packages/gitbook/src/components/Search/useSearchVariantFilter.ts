@@ -51,6 +51,8 @@ export function useSearchVariantFilter(
     const variantsInLanguage = filter.variants.filter(
         (variant) => variant.language === filter.language
     );
+    // Like the page's language picker: a language with one variant shows that variant's title.
+    const oneVariantPerLanguage = sectionLanguages.length === filter.variants.length;
 
     return {
         ...filter,
@@ -59,7 +61,12 @@ export function useSearchVariantFilter(
             sectionLanguages.length > 1
                 ? sectionLanguages.map((lang) => ({
                       lang,
-                      label: languages[lang as keyof typeof languages]?.language ?? lang,
+                      label:
+                          (oneVariantPerLanguage
+                              ? filter.variants.find((variant) => variant.language === lang)?.title
+                              : undefined) ??
+                          languages[lang as keyof typeof languages]?.language ??
+                          lang,
                   }))
                 : [],
         /** The section's variants in the language picked, when it has more than one. */
