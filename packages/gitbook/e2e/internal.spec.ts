@@ -58,6 +58,14 @@ const AI_PROMPT = [
 // Leaves room for two header links before the rest collapse into "more".
 const HEADER_OVERFLOW_VIEWPORT_WIDTH = 1024;
 
+const FULL_SCREEN_SEARCH_URL = getCustomizationURL({
+    ai: {
+        mode: CustomizationAIMode.None,
+    },
+    // @ts-expect-error -- `fullScreenSearch` isn't in the pinned @gitbook/api yet; remove when bumping it.
+    fullScreenSearch: { enabled: true },
+});
+
 const dropdownHeaderLinks: CustomizationHeaderItem[] = [
     'Learn',
     'Documentation',
@@ -144,6 +152,40 @@ function searchPageResult(route: Route, siteSpaceId: string, title: string, path
         score: 1,
         rank: 1,
     };
+}
+
+/**
+ * Carry the URL's customization override to the pages the test navigates to, as previews do.
+ */
+async function keepCustomizationOverride(page: Page, siteSpaceId: string) {
+    const customization = new URL(page.url()).searchParams.get('customization');
+    if (!customization) {
+        throw new Error('The page has no customization override');
+    }
+    await page.context().addCookies([
+        {
+            name: 'x-gitbook-customization',
+            value: encodeURIComponent(`${siteSpaceId}:${encodeURIComponent(customization)}`),
+            domain: new URL(page.url()).hostname,
+            path: '/',
+        },
+    ]);
+}
+
+/**
+ * Expect the page to be free to scroll: no scroll lock left on it.
+ */
+async function expectPageScrolls(page: Page) {
+    await expect(page.locator('html')).not.toHaveCSS('overflow-y', 'hidden');
+    await expect(page.locator('body')).not.toHaveCSS('overflow-y', 'hidden');
+    await page.evaluate(() => {
+        // The test pages are barely taller than the viewport.
+        document.body.style.minHeight = '300vh';
+        window.scrollTo(0, 0);
+    });
+    await page.mouse.move(400, 400);
+    await page.mouse.wheel(0, 400);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 }
 
 const overrideAIInitialState = () => {
@@ -320,6 +362,51 @@ const searchTestCases: Test[] = [
             });
             expect(scrollY).toBeGreaterThan(0);
             expect(topAfter).toBe(topBefore);
+        },
+    },
+    {
+        name: 'Search - Full screen - Leaving through a result and Back unlocks the page',
+        url: `blocks/lists${FULL_SCREEN_SEARCH_URL}`,
+        screenshot: false,
+        run: async (page) => {
+            await waitForHydration(page);
+            const heldSearch = await holdSearchRequests(page);
+            const fullScreen = page.getByTestId('search-full-screen');
+            const fullScreenInput = fullScreen.getByTestId('search-input');
+
+            await page.getByTestId('search-input').click();
+            await fullScreenInput.pressSequentially('gitbook');
+            const firstSearch = await heldSearch('gitbook');
+            await keepCustomizationOverride(
+                page,
+                firstSearch.request().postDataJSON().scope.siteSpaceId
+            );
+            await firstSearch.fulfill({ json: [] });
+            await page.keyboard.press('Escape');
+            await expect(fullScreen).toBeHidden();
+            await expect(page).not.toHaveURL(/[?&]q=/);
+
+            await page
+                .getByTestId('table-of-contents')
+                .getByRole('link', { name: 'Headings', exact: true })
+                .click();
+            await expect(page).toHaveURL(/\/blocks\/headings/);
+
+            await page.getByTestId('search-input').click();
+            // The search remembers the last query.
+            await fullScreenInput.fill('code');
+            await answerSearch(await heldSearch('code'));
+            await expect(page.locator('html')).toHaveCSS('overflow-y', 'hidden');
+            await fullScreen.getByTestId('search-page-result').first().click();
+            await expect(fullScreen).toBeHidden();
+            await expectPageScrolls(page);
+
+            await page.goBack();
+            await expect(page).toHaveURL(/\/blocks\/headings/);
+            await page.goBack();
+            await expect(page).toHaveURL(/\/blocks\/lists/);
+            await expect(fullScreen).toBeHidden();
+            await expectPageScrolls(page);
         },
     },
     {

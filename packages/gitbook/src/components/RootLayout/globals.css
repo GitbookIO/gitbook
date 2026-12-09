@@ -299,6 +299,12 @@ html[data-ai-chat-resizing="true"] * {
   transition-duration: 0s !important;
 }
 
+/** Lock the page under the open full-screen search: tied to the popup, so leaving the search by any route unlocks it */
+html:has([data-search-full-screen][data-open]) {
+  overflow-y: hidden;
+  scrollbar-gutter: stable;
+}
+
 html.announcement-hidden [data-gb-announcement-banner] {
   @apply hidden;
 }

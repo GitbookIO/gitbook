@@ -75,6 +75,8 @@ export function SearchFullScreen(props: {
         <SearchAskProvider value={searchAsk}>
             <Dialog.Root
                 open={open}
+                // Base UI's scroll lock could outlive the search across navigations; globals.css locks the page while the popup is open.
+                modal="trap-focus"
                 onOpenChange={(nextOpen) => {
                     if (!nextOpen) {
                         void onClose();
@@ -86,6 +88,7 @@ export function SearchFullScreen(props: {
                     <Dialog.Popup
                         aria-label={tString(language, 'search')}
                         data-testid="search-full-screen"
+                        data-search-full-screen
                         className="outline-hidden data-ending-style:opacity-0 data-starting-style:opacity-0 data-ending-style:duration-150 data-ending-style:ease-in fixed inset-0 z-50 flex flex-col bg-tint-base transition-opacity duration-200 ease-out"
                     >
                         <div className="relative shrink-0 border-b border-tint-subtle">
