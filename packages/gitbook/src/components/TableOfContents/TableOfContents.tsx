@@ -122,10 +122,14 @@ export async function TableOfContents(props: {
                         '[html.sidebar-filled.circular-corners_&]:layout-wide:rounded-4xl'
                     )}
                 >
-                    {/* When the footer pushes the sidebar up, the list stays put and gets cut off above the trademark.
-                    The negative margin keeps the clip from cutting the scroll-back button, which sticks out above the list. */}
-                    <div className="-mt-4 flex min-h-0 grow flex-col overflow-y-clip pt-4">
-                        <div className="lg:has-sidebar:animate-footer-counter-scroll flex min-h-0 grow flex-col">
+                    {/* When the footer pushes the sidebar up, the list sticks where it was and is cut off above the trademark.
+                    Sticky, not a transform: a transformed ancestor breaks the fixed backgrounds of group titles.
+                    `-mt-4` keeps the clip off the scroll-back button; `-mb-[100vh]` lets the list stick past its parent's end. */}
+                    <div
+                        data-gb-toc-list-clip
+                        className="-mt-4 flex min-h-0 grow flex-col overflow-y-clip pt-4"
+                    >
+                        <div className="lg:has-sidebar:top-(--toc-list-top) flex min-h-0 grow flex-col lg:has-sidebar:sticky lg:has-sidebar:-mb-[100vh] lg:has-sidebar:h-full lg:has-sidebar:flex-none">
                             <BackToSpaceButton
                                 spaceId={context.space.id}
                                 // Use the section/variant title as shown in the site navigation,
