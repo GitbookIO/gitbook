@@ -136,7 +136,7 @@ export async function TableOfContents(props: {
                             <ScrollContainer
                                 data-testid="toc-scroll-container"
                                 orientation="vertical"
-                                contentClassName="flex flex-col p-2 gutter-stable"
+                                contentClassName="flex flex-col p-2 gutter-stable lg:has-sidebar:after:animate-footer-counter-space"
                                 active="[data-active=true]"
                                 followActive
                                 leading={{
