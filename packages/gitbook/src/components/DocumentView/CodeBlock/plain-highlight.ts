@@ -60,6 +60,7 @@ export function plainHighlight(
                 return {
                     type: 'annotation',
                     body: inline?.body ?? null,
+                    kind: inline?.kind ?? 'definition',
                     children: [
                         {
                             type: 'plain',
