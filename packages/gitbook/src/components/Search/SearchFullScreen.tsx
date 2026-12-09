@@ -126,7 +126,7 @@ export function SearchFullScreen(props: {
                         <div className="min-h-0 flex-1 overflow-y-auto">
                             <div className={tcls(CONTAINER_CLASSNAME, 'flex-col py-4')}>
                                 {showAsk ? (
-                                    <SearchAskAnswer query={askQuery} />
+                                    <SearchAskAnswer query={askQuery} fullScreen />
                                 ) : (
                                     <div
                                         ref={listRef}
