@@ -56,7 +56,7 @@ export function SearchContainer({
     // The header and sidebar copies are shown and hidden by CSS at the `lg` breakpoint.
     const belowLg = useIsMobile();
     const visible = viewport === 'desktop' ? !belowLg : viewport === 'mobile' ? belowLg : true;
-    const fullScreen = searchProps.withFullScreen;
+    const { withFullScreen } = searchProps;
     const withScope = searchProps.withVariants || searchProps.withSections;
     const {
         assistants,
@@ -86,6 +86,8 @@ export function SearchContainer({
         scopeControl,
     } = useSearchController(searchProps, { requestsEnabled: visible });
     const uiAssistants = assistants.filter((assistant) => assistant.ui === true);
+    // The full-screen search shows no AI answer: on a site using AI search, it opens in the popover.
+    const fullScreen = withFullScreen && !showAsk;
 
     useHotkeys(
         'mod+k',
@@ -196,8 +198,6 @@ export function SearchContainer({
             <SearchFullScreen
                 open={isSearchOpen}
                 query={query}
-                askQuery={askQuery}
-                showAsk={showAsk}
                 // `close` navigates to its argument: keep the Close button's click event out of it.
                 onClose={() => close()}
                 input={frameInput}

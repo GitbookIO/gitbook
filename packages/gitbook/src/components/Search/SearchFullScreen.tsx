@@ -5,9 +5,7 @@ import React from 'react';
 
 import { useAI } from '../AI';
 import { Button } from '../primitives';
-import { SearchAskAnswer } from './SearchAskAnswer';
 import { SearchAskBar } from './SearchAskBar';
-import { SearchAskProvider, useSearchAskState } from './SearchAskContext';
 import { SearchFullScreenTabs } from './SearchFullScreenTabs';
 import { SearchResults, type SearchResultsRef } from './SearchResults';
 import type { SearchScopeControlProps } from './SearchScopeControl';
@@ -25,9 +23,6 @@ const CONTAINER_CLASSNAME = 'mx-auto flex w-full max-w-4xl px-4 sm:px-6';
 export function SearchFullScreen(props: {
     open: boolean;
     query: string;
-    /** The question an AI search answers, shown instead of the results while `showAsk`. */
-    askQuery: string;
-    showAsk: boolean;
     /** Resolves once the search state has been updated. */
     onClose: () => Promise<unknown>;
     /** The search input, wired to the search like the popover's. */
@@ -47,8 +42,6 @@ export function SearchFullScreen(props: {
     const {
         open,
         query,
-        askQuery,
-        showAsk,
         onClose,
         input,
         results,
@@ -64,128 +57,116 @@ export function SearchFullScreen(props: {
     } = props;
     const language = useLanguage();
     const { assistants } = useAI();
-    const searchAsk = useSearchAskState();
-    const withTabs = Boolean(scope) && !showAsk;
 
     const listRef = React.useRef<HTMLDivElement>(null);
     const highlightRef = React.useRef<HTMLDivElement>(null);
     useSlidingHighlight({ listRef, highlightRef, resultsId, cursor });
 
     return (
-        <SearchAskProvider value={searchAsk}>
-            <Dialog.Root
-                open={open}
-                onOpenChange={(nextOpen) => {
-                    if (!nextOpen) {
-                        void onClose();
-                    }
-                }}
-            >
-                <Dialog.Portal>
-                    {/* Over the AI chat side sheet and the cookies toast; its menus and tooltips portal after it, so stay above. */}
-                    <Dialog.Popup
-                        aria-label={tString(language, 'search')}
-                        data-testid="search-full-screen"
-                        className="outline-hidden data-ending-style:opacity-0 data-starting-style:opacity-0 data-ending-style:duration-150 data-ending-style:ease-in fixed inset-0 z-50 flex flex-col bg-tint-base transition-opacity duration-200 ease-out"
-                    >
-                        <div className="relative shrink-0 border-b border-tint-subtle">
+        <Dialog.Root
+            open={open}
+            onOpenChange={(nextOpen) => {
+                if (!nextOpen) {
+                    void onClose();
+                }
+            }}
+        >
+            <Dialog.Portal>
+                {/* Over the AI chat side sheet and the cookies toast; its menus and tooltips portal after it, so stay above. */}
+                <Dialog.Popup
+                    aria-label={tString(language, 'search')}
+                    data-testid="search-full-screen"
+                    className="outline-hidden data-ending-style:opacity-0 data-starting-style:opacity-0 data-ending-style:duration-150 data-ending-style:ease-in fixed inset-0 z-50 flex flex-col bg-tint-base transition-opacity duration-200 ease-out"
+                >
+                    <div className="relative shrink-0 border-b border-tint-subtle">
+                        <div
+                            className={tcls(
+                                CONTAINER_CLASSNAME,
+                                'items-center gap-2',
+                                scope ? 'pt-3' : 'py-3'
+                            )}
+                        >
+                            {input}
+                            <Button
+                                variant="blank"
+                                size="medium"
+                                iconOnly
+                                icon="close"
+                                label={tString(language, 'close')}
+                                className="shrink-0"
+                                onClick={onClose}
+                            />
+                        </div>
+                        {scope ? (
+                            <SearchFullScreenTabs
+                                scope={scope}
+                                className={tcls(CONTAINER_CLASSNAME, 'mt-2 animate-blur-in')}
+                            />
+                        ) : null}
+                        <div
+                            aria-hidden
+                            className={tcls(
+                                'pointer-events-none absolute inset-x-0 -bottom-px h-0.5 overflow-hidden',
+                                fetching ? 'block animate-fade-in' : 'hidden'
+                            )}
+                        >
+                            <div className="h-full w-full origin-left animate-crawl bg-primary-solid" />
+                        </div>
+                    </div>
+                    <div className="min-h-0 flex-1 overflow-y-auto">
+                        <div className={tcls(CONTAINER_CLASSNAME, 'flex-col py-4')}>
                             <div
+                                ref={listRef}
                                 className={tcls(
-                                    CONTAINER_CLASSNAME,
-                                    'items-center gap-2',
-                                    withTabs ? 'pt-3' : 'py-3'
+                                    // Results line up with the header's text; their padding hangs outside.
+                                    '-mx-3 flex flex-col',
+                                    // The highlight slides behind the active result instead.
+                                    'relative isolate grow transition-opacity duration-200 motion-reduce:transition-none [&_[role=option].is-active]:bg-transparent',
+                                    // Results of the previous query stay, dimmed, until the new ones replace them.
+                                    fetching && results.length > 0 ? 'opacity-50 delay-150' : null
                                 )}
                             >
-                                {input}
-                                <Button
-                                    variant="blank"
-                                    size="medium"
-                                    iconOnly
-                                    icon="close"
-                                    label={tString(language, 'close')}
-                                    className="shrink-0"
-                                    onClick={onClose}
+                                <div
+                                    ref={highlightRef}
+                                    aria-hidden
+                                    className="absolute inset-x-0 top-0 -z-10 bg-primary opacity-0 transition-[transform,height,opacity] duration-200 ease-out rounded-corners:rounded-md circular-corners:rounded-2xl motion-reduce:transition-none"
+                                />
+                                <SearchResults
+                                    ref={resultsRef}
+                                    id={resultsId}
+                                    query={resultsQuery}
+                                    results={results}
+                                    fetching={fetching}
+                                    cursor={cursor}
+                                    error={error}
+                                    onResultSelect={onResultSelect}
+                                    onResultHover={onResultHover}
+                                    layout="full-screen"
                                 />
                             </div>
-                            {scope && withTabs ? (
-                                <SearchFullScreenTabs
-                                    scope={scope}
-                                    className={tcls(CONTAINER_CLASSNAME, 'mt-2 animate-blur-in')}
-                                />
-                            ) : null}
-                            <div
-                                aria-hidden
-                                className={tcls(
-                                    'pointer-events-none absolute inset-x-0 -bottom-px h-0.5 overflow-hidden',
-                                    fetching ? 'block animate-fade-in' : 'hidden'
-                                )}
-                            >
-                                <div className="h-full w-full origin-left animate-crawl bg-primary-solid" />
-                            </div>
                         </div>
-                        <div className="min-h-0 flex-1 overflow-y-auto">
-                            <div className={tcls(CONTAINER_CLASSNAME, 'flex-col py-4')}>
-                                {showAsk ? (
-                                    <SearchAskAnswer query={askQuery} />
-                                ) : (
-                                    <div
-                                        ref={listRef}
-                                        className={tcls(
-                                            // Results line up with the header's text; their padding hangs outside.
-                                            '-mx-3 flex flex-col',
-                                            // The highlight slides behind the active result instead.
-                                            'relative isolate grow transition-opacity duration-200 motion-reduce:transition-none [&_[role=option].is-active]:bg-transparent',
-                                            // Results of the previous query stay, dimmed, until the new ones replace them.
-                                            fetching && results.length > 0
-                                                ? 'opacity-50 delay-150'
-                                                : null
-                                        )}
-                                    >
-                                        <div
-                                            ref={highlightRef}
-                                            aria-hidden
-                                            className="absolute inset-x-0 top-0 -z-10 bg-primary opacity-0 transition-[transform,height,opacity] duration-200 ease-out rounded-corners:rounded-md circular-corners:rounded-2xl motion-reduce:transition-none"
+                    </div>
+                    {query && assistants.length > 0 ? (
+                        <div className="shrink-0 border-t border-tint-subtle">
+                            <div className={tcls(CONTAINER_CLASSNAME, 'flex-col py-2')}>
+                                <div className="-mx-3 flex flex-col">
+                                    {assistants.map((assistant, index) => (
+                                        <SearchAskBar
+                                            key={assistant.id}
+                                            query={query}
+                                            assistant={assistant}
+                                            active={cursor === results.length + index}
+                                            onHover={() => onResultHover(results.length + index)}
+                                            onSelect={onResultSelect}
                                         />
-                                        <SearchResults
-                                            ref={resultsRef}
-                                            id={resultsId}
-                                            query={resultsQuery}
-                                            results={results}
-                                            fetching={fetching}
-                                            cursor={cursor}
-                                            error={error}
-                                            onResultSelect={onResultSelect}
-                                            onResultHover={onResultHover}
-                                            layout="full-screen"
-                                        />
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                        {!showAsk && query && assistants.length > 0 ? (
-                            <div className="shrink-0 border-t border-tint-subtle">
-                                <div className={tcls(CONTAINER_CLASSNAME, 'flex-col py-2')}>
-                                    <div className="-mx-3 flex flex-col">
-                                        {assistants.map((assistant, index) => (
-                                            <SearchAskBar
-                                                key={assistant.id}
-                                                query={query}
-                                                assistant={assistant}
-                                                active={cursor === results.length + index}
-                                                onHover={() =>
-                                                    onResultHover(results.length + index)
-                                                }
-                                                onSelect={onResultSelect}
-                                            />
-                                        ))}
-                                    </div>
+                                    ))}
                                 </div>
                             </div>
-                        ) : null}
-                    </Dialog.Popup>
-                </Dialog.Portal>
-            </Dialog.Root>
-        </SearchAskProvider>
+                        </div>
+                    ) : null}
+                </Dialog.Popup>
+            </Dialog.Portal>
+        </Dialog.Root>
     );
 }
 
