@@ -6,6 +6,7 @@ import {
     isGlobalPrivacyControlEnabled,
     setCookiesTracking,
 } from '../Insights';
+import { setIntercomLauncherHidden } from '@/components/AI/intercom';
 import { useCustomCookieBanner, useIntegrationsLoaded } from '@/components/Integrations';
 import { Button, StyledLink } from '@/components/primitives';
 import { useLanguage } from '@/intl/client';
@@ -41,6 +42,15 @@ export function CookiesToast(props: { privacyPolicy?: string }) {
         setShow(isCookiesTrackingDisabled() === undefined);
     }, [hasCustomCookieBanner, integrationsLoaded, isAI, hasGlobalPrivacyControl]);
 
+    // Keep Intercom's launcher out of the way while the banner is open.
+    React.useEffect(() => {
+        if (!show) {
+            return;
+        }
+        setIntercomLauncherHidden(true);
+        return () => setIntercomLauncherHidden(false);
+    }, [show]);
+
     if (!show) {
         return null;
     }
@@ -51,6 +61,19 @@ export function CookiesToast(props: { privacyPolicy?: string }) {
         window.location.reload();
     };
 
+    // Only an explicit Accept opts in. Reject records the refusal; X, the background and
+    // any other click just close the banner without storing a choice.
+    const onDismiss = () => setShow(false);
+
+    const onPanelClick = (event: React.MouseEvent<HTMLDivElement>) => {
+        const target = event.target as HTMLElement;
+        // Buttons and links handle their own clicks.
+        if (target.closest('button, a')) {
+            return;
+        }
+        onDismiss();
+    };
+
     const describedById = 'cookies-description';
 
     return (
@@ -59,32 +82,43 @@ export function CookiesToast(props: { privacyPolicy?: string }) {
             data-testid="cookies-dialog"
             aria-label={tString(language, 'cookies_title')}
             aria-describedby={describedById}
+            onClick={onPanelClick}
             className={tcls(
+                // Mobile: full-screen gray panel with no margin, above the chat launcher.
                 'fixed',
-                'z-50',
-                'bg-tint-base',
-                'rounded-sm',
-                'straight-corners:rounded-none',
-                'circular-corners:rounded-2xl',
-                'ring-1',
-                'ring-tint-subtle',
-                'shadow-1xs',
-                'depth-flat:shadow-none',
-                'p-4',
-                'pr-8',
-                // Sits above the injected chat launcher on mobile; full width there.
-                'bottom-[max(env(safe-area-inset-bottom),6rem)]',
-                'right-[max(env(safe-area-inset-right),1rem)]',
-                'left-[max(env(safe-area-inset-left),1rem)]',
-                'max-w-md',
-                'text-balance',
+                'inset-0',
+                'z-[2147483000]',
+                'flex',
+                'flex-col',
+                'justify-center',
+                'bg-tint-hover',
+                'p-6',
+                'pt-16',
+                'text-base',
+                // Desktop: the bottom-left toast.
+                'sm:inset-auto',
+                'sm:z-50',
+                'sm:block',
+                'sm:bg-tint-base',
+                'sm:rounded-sm',
+                'straight-corners:sm:rounded-none',
+                'circular-corners:sm:rounded-2xl',
+                'sm:ring-1',
+                'sm:ring-tint-subtle',
+                'sm:shadow-1xs',
+                'depth-flat:sm:shadow-none',
+                'sm:p-4',
+                'sm:pr-8',
                 'sm:bottom-[max(env(safe-area-inset-bottom),1rem)]',
+                'sm:left-[max(env(safe-area-inset-left),1rem)]',
                 'sm:right-auto',
+                'sm:max-w-md',
+                'sm:text-sm',
+                'text-balance',
                 'lg:chat-open:mr-(--ai-chat-width)',
                 'transition-all',
                 'motion-reduce:transition-none',
-                'duration-300',
-                'text-sm'
+                'duration-300'
             )}
         >
             <p id={describedById}>
@@ -102,10 +136,17 @@ export function CookiesToast(props: { privacyPolicy?: string }) {
                 size="small"
                 label={tString(language, 'close')}
                 variant="blank"
-                onClick={() => setShow(false)}
-                className={tcls('absolute', 'top-2', 'right-2', 'hover:bg-tint-hover')}
+                onClick={onDismiss}
+                className={tcls(
+                    'absolute',
+                    'top-4',
+                    'right-4',
+                    'sm:top-2',
+                    'sm:right-2',
+                    'hover:bg-tint-hover'
+                )}
             />
-            <div className="mt-3 flex flex-row gap-2">
+            <div className="mt-6 flex flex-row gap-3 sm:mt-3 sm:gap-2">
                 <Button
                     variant="primary"
                     size="small"
@@ -114,6 +155,7 @@ export function CookiesToast(props: { privacyPolicy?: string }) {
                         onUpdateState(true);
                     }}
                     label={tString(language, 'cookies_accept')}
+                    className={tcls('flex-1', 'sm:flex-initial')}
                 />
                 <Button
                     variant="secondary"
@@ -123,6 +165,7 @@ export function CookiesToast(props: { privacyPolicy?: string }) {
                         onUpdateState(false);
                     }}
                     label={tString(language, 'cookies_reject')}
+                    className={tcls('flex-1', 'sm:flex-initial')}
                 />
             </div>
         </div>
