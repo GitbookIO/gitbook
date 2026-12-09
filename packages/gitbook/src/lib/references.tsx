@@ -22,6 +22,7 @@ import {
     type GitPageURLTarget,
     findGitPageURLTarget,
     findPageForGitPageURLTarget,
+    isKnownGitPageURL,
 } from './gitPageURL';
 import { resolveFirstDocument, resolvePageId } from './pages';
 import {
@@ -174,10 +175,17 @@ export async function resolveContentRef(
                         );
                         const page =
                             targetContext &&
-                            findPageForGitPageURLTarget(
-                                targetContext.spaceContext.revision.pages,
-                                target
-                            );
+                            isKnownGitPageURL(contentRef.url, [
+                                targetContext.spaceContext.space.gitSync?.url,
+                                targetContext.spaceContext.space.previousGitSync?.url,
+                                targetContext.spaceContext.revision.git?.url,
+                                context.revision.git?.url,
+                            ])
+                                ? findPageForGitPageURLTarget(
+                                      targetContext.spaceContext.revision.pages,
+                                      target
+                                  )
+                                : null;
                         if (page?.type === 'document' && targetContext) {
                             const resolvedRef: ContentRef = target.anchor
                                 ? {

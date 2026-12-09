@@ -142,6 +142,10 @@ Screenshots are public, like this repository: capture GitBook's own sites, never
 
 Linting uses Oxlint and formatting uses Oxfmt. Always run `bun run format` before committing.
 
+## Git Sync links
+
+Repository page links must match a repository recorded in current or historical Git Sync metadata before being rewritten. A matching project path alone is insufficient. Preserve unverified external URLs and links matching multiple pages across possible ref/path splits.
+
 ## Comments
 
 Comment to explain *why*, not *what* — the code already shows what it does. Keep comments short, ideally a single line. Avoid multi-line block comments that narrate mechanics a reader can follow from the code; they add noise and go stale. Reserve longer comments for genuinely non-obvious rationale: a subtle invariant, or a workaround and the reason it exists.

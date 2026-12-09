@@ -771,6 +771,8 @@ describe('repository page links', () => {
             gitSync?: object | null;
             previousGitSync?: object;
             pageGitPath?: string;
+            gitCommitURL?: string;
+            extraPageGitPath?: string;
         } = {}
     ) {
         const page = {
@@ -814,9 +816,22 @@ describe('repository page links', () => {
         const getRevision = mock(async () => ({
             data: {
                 id: 'target-main',
+                git: options.gitCommitURL ? { url: options.gitCommitURL } : undefined,
                 pages: options.missing
                     ? []
-                    : [{ ...page, id: 'home', path: '', slug: '', git: undefined }, page],
+                    : [
+                          { ...page, id: 'home', path: '', slug: '', git: undefined },
+                          page,
+                          ...(options.extraPageGitPath
+                              ? [
+                                    {
+                                        ...page,
+                                        id: 'other-page',
+                                        git: { path: options.extraPageGitPath, oid: 'other' },
+                                    },
+                                ]
+                              : []),
+                      ],
                 files: [],
                 reusableContents: [],
             },
@@ -960,17 +975,39 @@ describe('repository page links', () => {
         }
     );
 
-    it('resolves a URL of another repository, branch or provider by its project directory', async () => {
-        const { context } = fixture();
-        for (const url of [
-            ref.url.replace('/main/', '/preview/'),
-            ref.url.replace('/acme/', '/other/'),
+    it.each([
+        [ref.url.replace('/main/', '/preview/'), undefined],
+        [ref.url.replace('/acme/', '/other/'), 'https://github.com/other/docs/commit/old'],
+        [
             'https://gitlab.com/acme/docs/-/blob/release/v2/api/auth.md#tokens',
-        ]) {
-            expect((await resolveContentRef({ kind: 'url', url }, context))?.href).toBe(
-                '/api/authentication#tokens'
-            );
-        }
+            'https://gitlab.com/acme/docs/-/commit/old',
+        ],
+    ])('resolves a URL of a recorded repository: %s', async (url, gitCommitURL) => {
+        const { context } = fixture({ gitCommitURL });
+        expect((await resolveContentRef({ kind: 'url', url }, context))?.href).toBe(
+            '/api/authentication#tokens'
+        );
+    });
+
+    it('keeps an intentional vendor repository link even when its path matches a page', async () => {
+        const { context } = fixture();
+        const url = 'https://github.com/vendor/docs/tree/main/api/auth.md#tokens';
+        expect((await resolveContentRef({ kind: 'url', url }, context))?.href).toBe(url);
+    });
+
+    it('keeps an old repository link when no history records that repository', async () => {
+        const { context } = fixture();
+        const url = 'https://github.com/old/docs/tree/main/api/auth.md#tokens';
+        expect((await resolveContentRef({ kind: 'url', url }, context))?.href).toBe(url);
+    });
+
+    it('keeps an ambiguous old-ref link when two pages match', async () => {
+        const { context } = fixture({
+            gitCommitURL: 'https://github.com/old/docs/commit/old',
+            extraPageGitPath: 'api/api/auth.md',
+        });
+        const url = 'https://github.com/old/docs/tree/release/api/api/auth.md';
+        expect((await resolveContentRef({ kind: 'url', url }, context))?.href).toBe(url);
     });
 
     it('does not fetch revisions for a URL outside the project directories', async () => {
