@@ -358,7 +358,7 @@
   },
   "catalog": {
     "@base-ui/react": "^1.7.0",
-    "@gitbook/api": "0.220.0",
+    "@gitbook/api": "0.221.0",
     "@scalar/api-client-react": "^1.3.46",
     "@tsconfig/node20": "^20.1.6",
     "@tsconfig/strictest": "^2.0.6",
@@ -726,7 +726,7 @@
 
     "@fortawesome/fontawesome-svg-core": ["@fortawesome/fontawesome-svg-core@7.2.0", "", { "dependencies": { "@fortawesome/fontawesome-common-types": "7.2.0" } }, "sha512-6639htZMjEkwskf3J+e6/iar+4cTNM9qhoWuRfj9F3eJD6r7iCzV1SWnQr2Mdv0QT0suuqU8BoJCZUyCtP9R4Q=="],
 
-    "@gitbook/api": ["@gitbook/api@0.220.0", "", { "dependencies": { "event-iterator": "^2.0.0", "eventsource-parser": "^3.0.0" } }, "sha512-G7okjviPy2GODLbZF3mh/rs7n2TLan+i8/yXE++01UbagPMoM5YxXna1NPNC+q6isOrZvgmFkkeHQU5hp+1H0g=="],
+    "@gitbook/api": ["@gitbook/api@0.221.0", "", { "dependencies": { "event-iterator": "^2.0.0", "eventsource-parser": "^3.0.0" } }, "sha512-LXJ8NhOz6Qr2T+Ol4CfvUlObSueJdVE86TIvC91A8NjAiVNfzv97WxNgLmEp134akqw9eCIx4x9dXhxC0q1pzQ=="],
 
     "@gitbook/browser-types": ["@gitbook/browser-types@workspace:packages/browser-types"],
 
