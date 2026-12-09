@@ -65,13 +65,11 @@ export function CookiesToast(props: { privacyPolicy?: string }) {
     // any other click just close the banner without storing a choice.
     const onDismiss = () => setShow(false);
 
-    const onPanelClick = (event: React.MouseEvent<HTMLDivElement>) => {
-        const target = event.target as HTMLElement;
-        // Buttons and links handle their own clicks.
-        if (target.closest('button, a')) {
-            return;
+    // Only clicks on the scrim itself, not on the panel, dismiss the banner.
+    const onScrimClick = (event: React.MouseEvent<HTMLDivElement>) => {
+        if (event.target === event.currentTarget) {
+            onDismiss();
         }
-        onDismiss();
     };
 
     const describedById = 'cookies-description';
@@ -82,91 +80,103 @@ export function CookiesToast(props: { privacyPolicy?: string }) {
             data-testid="cookies-dialog"
             aria-label={tString(language, 'cookies_title')}
             aria-describedby={describedById}
-            onClick={onPanelClick}
+            onClick={onScrimClick}
             className={tcls(
-                // Mobile: full-screen gray panel with no margin, above the chat launcher.
+                // Mobile: a full-width bottom sheet over a half-transparent gray scrim.
                 'fixed',
                 'inset-0',
                 'z-[2147483000]',
                 'flex',
                 'flex-col',
-                'justify-center',
-                'bg-tint-hover',
-                'p-6',
-                'pt-16',
-                'text-base',
-                // Desktop: the bottom-left toast.
+                'justify-end',
+                'bg-black/50',
+                // Desktop: the bottom-left toast, with no scrim and clicks passing through.
                 'sm:inset-auto',
                 'sm:z-50',
                 'sm:block',
-                'sm:bg-tint-base',
-                'sm:rounded-sm',
-                'straight-corners:sm:rounded-none',
-                'circular-corners:sm:rounded-2xl',
-                'sm:ring-1',
-                'sm:ring-tint-subtle',
-                'sm:shadow-1xs',
-                'depth-flat:sm:shadow-none',
-                'sm:p-4',
-                'sm:pr-8',
+                'sm:bg-transparent',
+                'sm:pointer-events-none',
                 'sm:bottom-[max(env(safe-area-inset-bottom),1rem)]',
                 'sm:left-[max(env(safe-area-inset-left),1rem)]',
                 'sm:right-auto',
                 'sm:max-w-md',
-                'sm:text-sm',
-                'text-balance',
                 'lg:chat-open:mr-(--ai-chat-width)',
                 'transition-all',
                 'motion-reduce:transition-none',
                 'duration-300'
             )}
         >
-            <p id={describedById}>
-                {t(
-                    language,
-                    'cookies_prompt',
-                    <StyledLink href={privacyPolicy}>
-                        {t(language, 'cookies_prompt_privacy')}
-                    </StyledLink>
-                )}
-            </p>
-            <Button
-                iconOnly
-                icon="close"
-                size="small"
-                label={tString(language, 'close')}
-                variant="blank"
-                onClick={onDismiss}
+            <div
                 className={tcls(
-                    'absolute',
-                    'top-4',
-                    'right-4',
-                    'sm:top-2',
-                    'sm:right-2',
-                    'hover:bg-tint-hover'
+                    'pointer-events-auto',
+                    'relative',
+                    'w-full',
+                    'bg-tint-base',
+                    'rounded-t-lg',
+                    'straight-corners:rounded-none',
+                    'circular-corners:rounded-t-2xl',
+                    'p-6',
+                    'pb-[max(env(safe-area-inset-bottom),1.5rem)]',
+                    'text-base',
+                    'text-balance',
+                    'sm:rounded-sm',
+                    'sm:ring-1',
+                    'sm:ring-tint-subtle',
+                    'sm:shadow-1xs',
+                    'depth-flat:sm:shadow-none',
+                    'sm:p-4',
+                    'sm:pr-8',
+                    'sm:pb-4',
+                    'sm:text-sm'
                 )}
-            />
-            <div className="mt-6 flex flex-row gap-3 sm:mt-3 sm:gap-2">
+            >
+                <p id={describedById}>
+                    {t(
+                        language,
+                        'cookies_prompt',
+                        <StyledLink href={privacyPolicy}>
+                            {t(language, 'cookies_prompt_privacy')}
+                        </StyledLink>
+                    )}
+                </p>
                 <Button
-                    variant="primary"
+                    iconOnly
+                    icon="close"
                     size="small"
-                    aria-label={tString(language, 'cookies_accept')}
-                    onClick={() => {
-                        onUpdateState(true);
-                    }}
-                    label={tString(language, 'cookies_accept')}
-                    className={tcls('flex-1', 'sm:flex-initial')}
+                    label={tString(language, 'close')}
+                    variant="blank"
+                    onClick={onDismiss}
+                    className={tcls(
+                        'absolute',
+                        'top-4',
+                        'right-4',
+                        'sm:top-2',
+                        'sm:right-2',
+                        'hover:bg-tint-hover'
+                    )}
                 />
-                <Button
-                    variant="secondary"
-                    size="small"
-                    aria-label={tString(language, 'cookies_reject')}
-                    onClick={() => {
-                        onUpdateState(false);
-                    }}
-                    label={tString(language, 'cookies_reject')}
-                    className={tcls('flex-1', 'sm:flex-initial')}
-                />
+                <div className="mt-6 flex flex-row gap-3 sm:mt-3 sm:gap-2">
+                    <Button
+                        variant="primary"
+                        size="small"
+                        aria-label={tString(language, 'cookies_accept')}
+                        onClick={() => {
+                            onUpdateState(true);
+                        }}
+                        label={tString(language, 'cookies_accept')}
+                        className={tcls('flex-1', 'sm:flex-initial')}
+                    />
+                    <Button
+                        variant="secondary"
+                        size="small"
+                        aria-label={tString(language, 'cookies_reject')}
+                        onClick={() => {
+                            onUpdateState(false);
+                        }}
+                        label={tString(language, 'cookies_reject')}
+                        className={tcls('flex-1', 'sm:flex-initial')}
+                    />
+                </div>
             </div>
         </div>
     );
