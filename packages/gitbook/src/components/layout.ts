@@ -21,13 +21,12 @@ export const CONTAINER_STYLE: ClassValue = [
  *
  * Layout modes:
  * - layout-default → max-w-3xl
- * - layout-wide → max-w-6xl
+ * - layout-wide → max-w-6xl, or the header's width without a sidebar
  */
 export const CONTENT_STYLE: ClassValue = [
     'max-w-3xl',
     'layout-wide:max-w-6xl',
-    // Grow to the header's width on very large screens, keeping 20rem per side for the fixed trademark and the outline.
-    'layout-wide:chat-closed:max-w-[max(72rem,calc(100vw-40rem))]',
+    'layout-wide:no-sidebar:max-w-none',
     'mx-auto',
     'w-full',
 ];
