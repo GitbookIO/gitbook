@@ -13,7 +13,6 @@ import { categorizeVariants } from '../SpaceLayout/categorizeVariants';
 import { TableOfContents } from '../TableOfContents';
 import { EmbeddableDocsPageControlButtons } from './EmbeddableDocsPageControlButtons';
 import {
-    EmbeddableFrame,
     EmbeddableFrameBody,
     EmbeddableFrameButtons,
     EmbeddableFrameHeader,
@@ -25,6 +24,7 @@ import {
 import {
     EmbeddableIframeButtons,
     EmbeddableIframeCloseButton,
+    EmbeddableIframeFrame,
     EmbeddableIframeTabs,
     EmbeddableNavigateEvent,
 } from './EmbeddableIframeAPI';
@@ -101,7 +101,7 @@ export async function EmbeddableDocsPage(
         ) : null;
 
     return (
-        <EmbeddableFrame className="site-background">
+        <EmbeddableIframeFrame className="site-background">
             <EmbeddableNavigateEvent {...getEmbeddableDocsNavigateEvent(pageInput)} />
             <EmbeddableFrameSidebar>
                 <EmbeddableIframeTabs
@@ -202,7 +202,7 @@ export async function EmbeddableDocsPage(
                     </ScrollContainer>
                 </EmbeddableFrameBody>
             </EmbeddableFrameMain>
-        </EmbeddableFrame>
+        </EmbeddableIframeFrame>
     );
 }
 

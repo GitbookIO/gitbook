@@ -373,6 +373,19 @@ Display GitBook branding in the embed. Defaults to true.
 trademark: true
 ```
 
+### `background`
+
+Available in: Standalone script, NPM package, React components
+
+The background of the embed. `plain` removes the radial gradient at the bottom of the frame, for example to match a dark host page. The docs tab keeps your site's theme background.
+
+- **Type**: `'default' | 'plain'`
+- **Default**: `'default'`
+
+```javascript
+background: 'plain'
+```
+
 ### `actions`
 
 Available in: Standalone script, NPM package, React components
