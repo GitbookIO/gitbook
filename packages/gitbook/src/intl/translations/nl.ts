@@ -37,6 +37,7 @@ export const nl: TranslationLanguage = {
     search_scope_variant_all: 'Alle inhoud',
     search_scope_variant_all_description: 'Elke beschikbare variant',
     search_filter_sections: 'Secties',
+    search_filter_variants: 'Varianten',
     ask: 'Vragen',
     reply: 'Beantwoorden',
     ai_chat_ask_query: 'Vraag ${1} "${2}"',

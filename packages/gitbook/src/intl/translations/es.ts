@@ -37,6 +37,7 @@ export const es: TranslationLanguage = {
     search_scope_variant_all: 'Todo el contenido',
     search_scope_variant_all_description: 'Cada variante disponible',
     search_filter_sections: 'Secciones',
+    search_filter_variants: 'Variantes',
     ask: 'Preguntar',
     reply: 'Responder',
     ai_chat_ask_query: 'Preguntar a ${1} "${2}"',

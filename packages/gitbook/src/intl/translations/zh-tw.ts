@@ -37,6 +37,7 @@ export const zh_tw: TranslationLanguage = {
     search_scope_variant_all: '所有內容',
     search_scope_variant_all_description: '所有可用版本',
     search_filter_sections: '章節',
+    search_filter_variants: '版本',
     ask: '詢問',
     reply: '回覆',
     search_ask: '詢問「${1}」',

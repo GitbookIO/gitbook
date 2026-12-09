@@ -37,6 +37,7 @@ export const lt: TranslationLanguage = {
     search_scope_variant_all: 'Visas turinys',
     search_scope_variant_all_description: 'Kiekvienas galimas variantas',
     search_filter_sections: 'Skyriai',
+    search_filter_variants: 'Variantai',
     ask: 'Klausti',
     reply: 'Atsakyti',
     search_ask: 'Klausti "${1}"',

@@ -21,7 +21,12 @@ import {
     type SearchBaseProps,
 } from './search-props';
 import type { SearchResultsRef } from './SearchResults';
-import { type SearchState, useSearchState, useSetSearchState } from './useSearch';
+import {
+    type SearchState,
+    useCloseSearchEntry,
+    useSearchState,
+    useSetSearchState,
+} from './useSearch';
 import { useSearchResults } from './useSearchResults';
 import { useSearchResultsCursor } from './useSearchResultsCursor';
 import { useCurrentContent } from '@/components/hooks';
@@ -171,6 +176,7 @@ function useSearchKeyboardNavigation(props: {
     flush: () => void;
     resultsRef: React.RefObject<SearchResultsRef | null>;
     askCount: number;
+    askFirst: boolean;
     onAskSelect: (index: number) => void;
 }) {
     const {
@@ -183,6 +189,7 @@ function useSearchKeyboardNavigation(props: {
         flush,
         resultsRef,
         askCount,
+        askFirst,
         onAskSelect,
     } = props;
     // Enter pressed before the answer arrived: open the top result of this exact query and scope,
@@ -197,6 +204,7 @@ function useSearchKeyboardNavigation(props: {
         fetching,
         resultCount: results.length,
         totalCount: results.length + askCount,
+        askFirst,
     });
 
     const onInputKeyDown = React.useCallback(
@@ -285,11 +293,13 @@ export function useSearchController(
         onNonDefaultVersion,
         siteSpaces,
         searchURL,
+        withFullScreen,
     } = props;
 
     const { assistants, config } = useAI();
     const state = useSearchState();
     const setSearchState = useSetSearchState();
+    const closeSearchEntry = useCloseSearchEntry();
     const router = useRouter();
     const trackEvent = useTrackEvent();
     const resultsRef = React.useRef<SearchResultsRef>(null);
@@ -337,6 +347,14 @@ export function useSearchController(
 
     const onClose = React.useCallback(
         async (to?: string) => {
+            const goingBack = to ? null : closeSearchEntry();
+            if (goingBack) {
+                if (goingBack.query !== null) {
+                    setLastSearchQuery(siteSpace.id, goingBack.query);
+                }
+                return goingBack.closed;
+            }
+
             await setSearchState((prev) => {
                 if (!prev) return null;
 
@@ -351,32 +369,45 @@ export function useSearchController(
                 router.push(to);
             }
         },
-        [setSearchState, router, siteSpace.id]
+        [setSearchState, router, siteSpace.id, closeSearchEntry]
     );
 
     const onOpen = React.useCallback(() => {
         if (state?.open) {
             return;
         }
-        setSearchState((prev) => {
-            const query =
-                prev?.query ??
-                getLastSearchQuery(siteSpace.id) ??
-                (askIsSearchQuery ? prev?.ask : null) ??
-                '';
+        setSearchState(
+            (prev) => {
+                const query =
+                    prev?.query ??
+                    getLastSearchQuery(siteSpace.id) ??
+                    (askIsSearchQuery ? prev?.ask : null) ??
+                    '';
 
-            return {
-                ask: withAI ? (prev?.ask ?? null) : null,
-                ...getOpeningScope(prev, siteId),
-                query,
-                open: true,
-            };
-        });
+                return {
+                    ask: withAI ? (prev?.ask ?? null) : null,
+                    ...getOpeningScope(prev, siteId),
+                    query,
+                    open: true,
+                };
+            },
+            // The full-screen search is a view of its own: Back closes it.
+            { history: withFullScreen ? 'push' : 'replace' }
+        );
 
         trackEvent({
             type: 'search_open',
         });
-    }, [state?.open, setSearchState, siteSpace.id, siteId, trackEvent, withAI, askIsSearchQuery]);
+    }, [
+        state?.open,
+        setSearchState,
+        siteSpace.id,
+        siteId,
+        trackEvent,
+        withAI,
+        askIsSearchQuery,
+        withFullScreen,
+    ]);
 
     const setQuery = React.useCallback(
         (value: string) => {
@@ -473,6 +504,8 @@ export function useSearchController(
         flush,
         resultsRef,
         askCount,
+        // The full-screen search shows the Ask rows above the results.
+        askFirst: withFullScreen,
         onAskSelect: askInAssistant,
     });
 

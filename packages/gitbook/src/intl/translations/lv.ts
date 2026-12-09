@@ -37,6 +37,7 @@ export const lv: TranslationLanguage = {
     search_scope_variant_all: 'Viss saturs',
     search_scope_variant_all_description: 'Katrs pieejamais variants',
     search_filter_sections: 'Sadaļas',
+    search_filter_variants: 'Varianti',
     ask: 'Jautāt',
     reply: 'Atbildēt',
     search_ask: 'Jautāt "${1}"',

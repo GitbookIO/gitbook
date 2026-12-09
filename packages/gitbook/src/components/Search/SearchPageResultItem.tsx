@@ -41,6 +41,8 @@ export const SearchPageResultItem = React.forwardRef(function SearchPageResultIt
     const preview = bestSection
         ? [bestSection.title, bestSection.body].filter(Boolean).join(' · ')
         : undefined;
+    // Spans several lines, where the page's own line breaks would leave gaps.
+    const excerpt = (preview || description)?.replace(/\s+/g, ' ');
 
     const insights = {
         type: 'search_open_result' as const,
@@ -72,34 +74,42 @@ export const SearchPageResultItem = React.forwardRef(function SearchPageResultIt
             <p className="line-clamp-1 font-heading text-base font-semibold leading-snug text-tint-strong">
                 <HighlightQuery query={query} text={item.title} />
             </p>
-            <div
-                className={tcls(
-                    'relative h-5 w-full transition-[height] duration-300',
-                    !preview && !description ? 'h-0' : ''
-                )}
-                style={{ transitionDelay: style?.animationDelay }}
-            >
-                {preview ? (
-                    <p
-                        className="animate-blur-in absolute inset-0 line-clamp-1 origin-left text-sm"
-                        style={{ animationDelay: style?.animationDelay }}
-                    >
-                        <HighlightQuery query={query} text={preview} />
+            {fullScreen ? (
+                excerpt ? (
+                    <p className="mt-0.5 line-clamp-3 text-sm">
+                        <HighlightQuery query={query} text={excerpt} />
                     </p>
-                ) : null}
+                ) : null
+            ) : (
+                <div
+                    className={tcls(
+                        'relative h-5 w-full transition-[height] duration-300',
+                        !preview && !description ? 'h-0' : ''
+                    )}
+                    style={{ transitionDelay: style?.animationDelay }}
+                >
+                    {preview ? (
+                        <p
+                            className="animate-blur-in absolute inset-0 line-clamp-1 origin-left text-sm"
+                            style={{ animationDelay: style?.animationDelay }}
+                        >
+                            <HighlightQuery query={query} text={preview} />
+                        </p>
+                    ) : null}
 
-                {description ? (
-                    <p
-                        className={tcls(
-                            'absolute inset-0 line-clamp-1 origin-left text-sm',
-                            preview ? 'hidden animate-blur-out' : ''
-                        )}
-                        style={{ animationDelay: style?.animationDelay }}
-                    >
-                        <HighlightQuery query={query} text={description} />
-                    </p>
-                ) : null}
-            </div>
+                    {description ? (
+                        <p
+                            className={tcls(
+                                'absolute inset-0 line-clamp-1 origin-left text-sm',
+                                preview ? 'hidden animate-blur-out' : ''
+                            )}
+                            style={{ animationDelay: style?.animationDelay }}
+                        >
+                            <HighlightQuery query={query} text={description} />
+                        </p>
+                    ) : null}
+                </div>
+            )}
             {fullScreen ? <Breadcrumbs breadcrumbs={item.breadcrumbs} className="mt-1" /> : null}
         </SearchResultItem>
     );

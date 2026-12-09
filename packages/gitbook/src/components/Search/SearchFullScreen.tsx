@@ -8,6 +8,7 @@ import { Button } from '../primitives';
 import { SearchAskAnswer } from './SearchAskAnswer';
 import { SearchAskBar } from './SearchAskBar';
 import { SearchAskProvider, useSearchAskState } from './SearchAskContext';
+import { SearchFullScreenSidebar } from './SearchFullScreenSidebar';
 import { SearchFullScreenTabs } from './SearchFullScreenTabs';
 import { SearchResults, type SearchResultsRef } from './SearchResults';
 import type { SearchScopeControlProps } from './SearchScopeControl';
@@ -17,10 +18,12 @@ import { tcls } from '@/lib/tailwind';
 
 /** The header and the results line up on the same width. */
 const CONTAINER_CLASSNAME = 'mx-auto flex w-full max-w-4xl px-4 sm:px-6';
+/** Room for the filters beside the results on large screens; smaller ones show them as tabs. */
+const WITH_SIDEBAR_CLASSNAME = 'lg:max-w-6xl';
 
 /**
- * Search that takes over the screen: the query and the sections to search on top, and the results
- * below, with the room of the page.
+ * Search that takes over the screen: the query on top, and the results below with the sections to
+ * search beside them, or above them on small screens.
  */
 export function SearchFullScreen(props: {
     open: boolean;
@@ -95,8 +98,9 @@ export function SearchFullScreen(props: {
                             <div
                                 className={tcls(
                                     CONTAINER_CLASSNAME,
+                                    scope ? WITH_SIDEBAR_CLASSNAME : null,
                                     'items-center gap-2',
-                                    withTabs ? 'pt-3' : 'py-3'
+                                    withTabs ? 'pt-3 lg:pb-3' : 'py-3'
                                 )}
                             >
                                 {input}
@@ -113,7 +117,10 @@ export function SearchFullScreen(props: {
                             {scope && withTabs ? (
                                 <SearchFullScreenTabs
                                     scope={scope}
-                                    className={tcls(CONTAINER_CLASSNAME, 'mt-2 animate-blur-in')}
+                                    className={tcls(
+                                        CONTAINER_CLASSNAME,
+                                        'mt-2 animate-blur-in lg:hidden'
+                                    )}
                                 />
                             ) : null}
                             <div
@@ -126,65 +133,78 @@ export function SearchFullScreen(props: {
                                 <div className="h-full w-full origin-left animate-crawl bg-primary-solid" />
                             </div>
                         </div>
-                        <div className="min-h-0 flex-1 overflow-y-auto">
-                            <div className={tcls(CONTAINER_CLASSNAME, 'flex-col py-4')}>
-                                {showAsk ? (
+                        {/* Sized as a container, so the sticky sidebar fits its height. */}
+                        <div className="min-h-0 flex-1 overflow-y-auto [container-type:size]">
+                            {showAsk ? (
+                                <div className={tcls(CONTAINER_CLASSNAME, 'flex-col py-4')}>
                                     <SearchAskAnswer query={askQuery} fullScreen />
-                                ) : (
-                                    <div
-                                        ref={listRef}
-                                        className={tcls(
-                                            // Results line up with the header's text; their padding hangs outside.
-                                            '-mx-3 flex flex-col',
-                                            // The highlight slides behind the active result instead.
-                                            'relative isolate grow transition-opacity duration-200 motion-reduce:transition-none [&_[role=option].is-active]:bg-transparent',
-                                            // Results of the previous query stay, dimmed, until the new ones replace them.
-                                            fetching && results.length > 0
-                                                ? 'opacity-50 delay-150'
-                                                : null
-                                        )}
-                                    >
+                                </div>
+                            ) : (
+                                <div
+                                    className={tcls(
+                                        CONTAINER_CLASSNAME,
+                                        scope ? WITH_SIDEBAR_CLASSNAME : null,
+                                        'py-4 lg:gap-10'
+                                    )}
+                                >
+                                    {scope ? (
+                                        <SearchFullScreenSidebar
+                                            scope={scope}
+                                            className="sticky top-4 hidden max-h-[calc(100cqh-2rem)] w-56 shrink-0 self-start overflow-y-auto lg:flex"
+                                        />
+                                    ) : null}
+                                    <div className="flex min-w-0 grow flex-col">
+                                        {query && assistants.length > 0 ? (
+                                            <div className="-mx-3 mb-2 flex flex-col border-b border-tint-subtle pb-2">
+                                                {assistants.map((assistant, index) => (
+                                                    <SearchAskBar
+                                                        key={assistant.id}
+                                                        query={query}
+                                                        assistant={assistant}
+                                                        active={cursor === results.length + index}
+                                                        onHover={() =>
+                                                            onResultHover(results.length + index)
+                                                        }
+                                                        onSelect={onResultSelect}
+                                                    />
+                                                ))}
+                                            </div>
+                                        ) : null}
                                         <div
-                                            ref={highlightRef}
-                                            aria-hidden
-                                            className="absolute inset-x-0 top-0 -z-10 bg-primary opacity-0 transition-[transform,height,opacity] duration-200 ease-out rounded-corners:rounded-md circular-corners:rounded-2xl motion-reduce:transition-none"
-                                        />
-                                        <SearchResults
-                                            ref={resultsRef}
-                                            id={resultsId}
-                                            query={resultsQuery}
-                                            results={results}
-                                            fetching={fetching}
-                                            cursor={cursor}
-                                            error={error}
-                                            onResultSelect={onResultSelect}
-                                            onResultHover={onResultHover}
-                                            layout="full-screen"
-                                        />
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                        {!showAsk && query && assistants.length > 0 ? (
-                            <div className="shrink-0 border-t border-tint-subtle">
-                                <div className={tcls(CONTAINER_CLASSNAME, 'flex-col py-2')}>
-                                    <div className="-mx-3 flex flex-col">
-                                        {assistants.map((assistant, index) => (
-                                            <SearchAskBar
-                                                key={assistant.id}
-                                                query={query}
-                                                assistant={assistant}
-                                                active={cursor === results.length + index}
-                                                onHover={() =>
-                                                    onResultHover(results.length + index)
-                                                }
-                                                onSelect={onResultSelect}
+                                            ref={listRef}
+                                            className={tcls(
+                                                // Results line up with the header's text; their padding hangs outside.
+                                                '-mx-3 flex flex-col',
+                                                // The highlight slides behind the active result instead.
+                                                'relative isolate grow transition-opacity duration-200 motion-reduce:transition-none [&_[role=option].is-active]:bg-transparent',
+                                                // Results of the previous query stay, dimmed, until the new ones replace them.
+                                                fetching && results.length > 0
+                                                    ? 'opacity-50 delay-150'
+                                                    : null
+                                            )}
+                                        >
+                                            <div
+                                                ref={highlightRef}
+                                                aria-hidden
+                                                className="absolute inset-x-0 top-0 -z-10 bg-primary opacity-0 transition-[transform,height,opacity] duration-200 ease-out rounded-corners:rounded-md circular-corners:rounded-2xl motion-reduce:transition-none"
                                             />
-                                        ))}
+                                            <SearchResults
+                                                ref={resultsRef}
+                                                id={resultsId}
+                                                query={resultsQuery}
+                                                results={results}
+                                                fetching={fetching}
+                                                cursor={cursor}
+                                                error={error}
+                                                onResultSelect={onResultSelect}
+                                                onResultHover={onResultHover}
+                                                layout="full-screen"
+                                            />
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
-                        ) : null}
+                            )}
+                        </div>
                     </Dialog.Popup>
                 </Dialog.Portal>
             </Dialog.Root>

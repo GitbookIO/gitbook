@@ -40,10 +40,18 @@ const keyMap = {
 };
 
 export type UpdateSearchState = (
-    update: React.SetStateAction<SearchState | null>
+    update: React.SetStateAction<SearchState | null>,
+    /** `push` adds a history entry, so Back undoes the update. */
+    options?: { history?: 'push' | 'replace' }
 ) => Promise<URLSearchParams>;
 
+/**
+ * Close the search by going back off the history entry its opening pushed. Null when it pushed none.
+ */
+export type CloseSearchEntry = () => { query: string | null; closed: Promise<void> } | null;
+
 const SetSearchStateContext = React.createContext<UpdateSearchState | undefined>(undefined);
+const CloseSearchEntryContext = React.createContext<CloseSearchEntry>(() => null);
 const SearchStateContext = React.createContext<SearchState | null | undefined>(undefined);
 const SearchPassContext = React.createContext<SearchPassStore | null>(null);
 
@@ -104,29 +112,76 @@ export function SearchContextProvider(
         stateRef.current = state;
     }, [state]);
 
-    const setState = React.useCallback<
-        (update: React.SetStateAction<SearchState | null>) => Promise<URLSearchParams>
-    >(
-        (update) => {
+    // The history entry an opening update pushed: Back off it closes the search, and closing the
+    // search in place goes back off it rather than leaving a copy of the page in the history.
+    const ownsEntryRef = React.useRef(false);
+    const closingRef = React.useRef<{ promise: Promise<void>; resolve: () => void } | null>(null);
+    React.useEffect(() => {
+        const onPopState = () => {
+            if (ownsEntryRef.current) {
+                ownsEntryRef.current = false;
+                setIsOpen(false);
+            }
+        };
+        window.addEventListener('popstate', onPopState);
+        return () => window.removeEventListener('popstate', onPopState);
+    }, []);
+    React.useEffect(() => {
+        if (!state?.open) {
+            // Closed another way, such as by following a result.
+            ownsEntryRef.current = false;
+            closingRef.current?.resolve();
+            closingRef.current = null;
+        }
+    }, [state?.open]);
+
+    const closeEntry = React.useCallback<CloseSearchEntry>(() => {
+        if (closingRef.current) {
+            return { query: null, closed: closingRef.current.promise };
+        }
+        if (!ownsEntryRef.current) {
+            return null;
+        }
+        let resolve = () => {};
+        const promise = new Promise<void>((done) => {
+            resolve = done;
+        });
+        closingRef.current = { promise, resolve };
+        const query = stateRef.current?.query ?? null;
+        window.history.back();
+        return { query, closed: promise };
+    }, []);
+
+    const setState = React.useCallback<UpdateSearchState>(
+        (update, options) => {
             if (typeof update === 'function') {
                 update = update(stateRef.current);
+            }
+            if (options?.history === 'push') {
+                ownsEntryRef.current = true;
             }
 
             if (update === null) {
                 setIsOpen(false);
-                return setRawState({ q: null, ask: null, scope: 'default', section: null });
+                return setRawState(
+                    { q: null, ask: null, scope: 'default', section: null },
+                    options
+                );
             }
 
             setIsOpen(update.open);
-            return setRawState({
-                q: update.query,
-                ask: update.ask,
-                scope: update.scope,
-                section:
-                    update.section === undefined
-                        ? (stateRef.current?.section ?? null)
-                        : update.section,
-            });
+            return setRawState(
+                {
+                    q: update.query,
+                    ask: update.ask,
+                    scope: update.scope,
+                    section:
+                        update.section === undefined
+                            ? (stateRef.current?.section ?? null)
+                            : update.section,
+                },
+                options
+            );
         },
         [setRawState]
     );
@@ -134,9 +189,11 @@ export function SearchContextProvider(
     return (
         <SearchStateContext.Provider value={state}>
             <SetSearchStateContext.Provider value={setState}>
-                <SearchPassContext.Provider value={searchPass}>
-                    {children}
-                </SearchPassContext.Provider>
+                <CloseSearchEntryContext.Provider value={closeEntry}>
+                    <SearchPassContext.Provider value={searchPass}>
+                        {children}
+                    </SearchPassContext.Provider>
+                </CloseSearchEntryContext.Provider>
             </SetSearchStateContext.Provider>
         </SearchStateContext.Provider>
     );
@@ -152,6 +209,10 @@ export function useSetSearchState() {
         throw new Error('useSetSearchState must be used within SearchContextProvider');
     }
     return setState;
+}
+
+export function useCloseSearchEntry() {
+    return React.useContext(CloseSearchEntryContext);
 }
 
 export function useSearchState() {

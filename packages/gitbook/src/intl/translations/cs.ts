@@ -37,6 +37,7 @@ export const cs: TranslationLanguage = {
     search_scope_variant_all: 'Veškerý obsah',
     search_scope_variant_all_description: 'Každá dostupná varianta',
     search_filter_sections: 'Oddíly',
+    search_filter_variants: 'Varianty',
     ask: 'Zeptat se',
     reply: 'Odpovědět',
     search_ask: 'Zeptat se "${1}"',

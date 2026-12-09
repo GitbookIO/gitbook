@@ -37,6 +37,7 @@ export const ms: TranslationLanguage = {
     search_scope_variant_all: 'Semua kandungan',
     search_scope_variant_all_description: 'Setiap varian yang tersedia',
     search_filter_sections: 'Bahagian',
+    search_filter_variants: 'Varian',
     ask: 'Tanya',
     reply: 'Balas',
     search_ask: 'Tanya "${1}"',

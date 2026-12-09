@@ -365,7 +365,7 @@ const searchTestCases: Test[] = [
         },
     },
     {
-        name: 'Search - Full screen - Leaving through a result and Back unlocks the page',
+        name: 'Search - Full screen - Back closes it and leaves the page free to scroll',
         url: `blocks/lists${FULL_SCREEN_SEARCH_URL}`,
         screenshot: false,
         run: async (page) => {
@@ -382,8 +382,9 @@ const searchTestCases: Test[] = [
                 firstSearch.request().postDataJSON().scope.siteSpaceId
             );
             await firstSearch.fulfill({ json: [] });
-            await page.keyboard.press('Escape');
+            await page.goBack();
             await expect(fullScreen).toBeHidden();
+            await expect(page).toHaveURL(/\/blocks\/lists/);
             await expect(page).not.toHaveURL(/[?&]q=/);
 
             await page
@@ -401,11 +402,14 @@ const searchTestCases: Test[] = [
             await expect(fullScreen).toBeHidden();
             await expectPageScrolls(page);
 
+            // Back returns to the results, then to the page they were searched from.
             await page.goBack();
-            await expect(page).toHaveURL(/\/blocks\/headings/);
+            await expect(page).toHaveURL(/\/blocks\/headings.*[?&]q=code/);
+            await expect(fullScreen).toBeVisible();
             await page.goBack();
-            await expect(page).toHaveURL(/\/blocks\/lists/);
             await expect(fullScreen).toBeHidden();
+            await expect(page).toHaveURL(/\/blocks\/headings/);
+            await expect(page).not.toHaveURL(/[?&]q=/);
             await expectPageScrolls(page);
         },
     },

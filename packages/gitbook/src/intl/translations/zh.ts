@@ -37,6 +37,7 @@ export const zh: TranslationLanguage = {
     search_scope_variant_all: '所有内容',
     search_scope_variant_all_description: '每个可用的变体',
     search_filter_sections: '章节',
+    search_filter_variants: '变体',
     ask: '询问',
     reply: '回复',
     ai_chat_ask_query: '向${1}询问"${2}"',

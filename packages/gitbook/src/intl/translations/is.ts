@@ -37,6 +37,7 @@ export const is: TranslationLanguage = {
     search_scope_variant_all: 'Allt efni',
     search_scope_variant_all_description: 'Allar tiltækar útgáfur',
     search_filter_sections: 'Kaflar',
+    search_filter_variants: 'Útgáfur',
     ask: 'Spyrja',
     reply: 'Svara',
     search_ask: 'Spyrja "${1}"',

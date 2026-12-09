@@ -37,6 +37,7 @@ export const ko: TranslationLanguage = {
     search_scope_variant_all: '전체 콘텐츠',
     search_scope_variant_all_description: '사용 가능한 모든 변형',
     search_filter_sections: '섹션',
+    search_filter_variants: '변형',
     ask: '질문',
     reply: '답장',
     ai_chat_ask_query: '${1}에게 "${2}" 질문하기',
