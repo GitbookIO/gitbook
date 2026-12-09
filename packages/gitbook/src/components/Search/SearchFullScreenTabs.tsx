@@ -9,6 +9,7 @@ import {
     DropdownMenuSeparator,
     ToggleChevron,
 } from '../primitives';
+import { ScrollContainer } from '../primitives/ScrollContainer';
 import { findSearchSectionItem, type SearchSectionGroup } from './search-props';
 import {
     type SearchScopeControlProps,
@@ -40,10 +41,13 @@ export function SearchFullScreenTabs(props: {
     return (
         <div className={tcls('flex items-center gap-4', className)}>
             {scope.withSections ? (
-                <div
+                <ScrollContainer
+                    orientation="horizontal"
                     role="group"
                     aria-label={tString(language, 'search_filter_sections')}
-                    className="-ml-3 flex min-w-0 grow overflow-x-auto no-scrollbar"
+                    className="-ml-3"
+                    active='[data-active="true"]'
+                    followActive
                 >
                     <SearchTab
                         label={tString(language, 'search_scope_section_all')}
@@ -72,7 +76,7 @@ export function SearchFullScreenTabs(props: {
                             />
                         )
                     )}
-                </div>
+                </ScrollContainer>
             ) : (
                 <div className="grow" />
             )}
