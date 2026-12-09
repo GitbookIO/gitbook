@@ -6,6 +6,7 @@ import type {
     DocumentBlockHeading,
     DocumentFragment,
     DocumentInline,
+    DocumentInlineAnnotation,
     DocumentText,
     JSONDocument,
 } from '@gitbook/api';
@@ -175,6 +176,20 @@ export function getNodeFragmentByName(
     }
     const fragment = node.fragments?.find((child: any) => child.fragment === name);
     return fragment ?? null;
+}
+
+/**
+ * What an annotation says about its text: what the text means, or more about it.
+ */
+export type AnnotationKind = 'definition' | 'note';
+
+/**
+ * Get the kind of an annotation. Without one, an annotation is a definition.
+ */
+export function getAnnotationKind(annotation: DocumentInlineAnnotation): AnnotationKind {
+    return annotation.data && 'kind' in annotation.data && annotation.data.kind === 'note'
+        ? 'note'
+        : 'definition';
 }
 
 /** Blocks that paint nothing of their own: only the nodes they hold. */

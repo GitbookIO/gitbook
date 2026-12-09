@@ -10,7 +10,7 @@ import {
     truncateHighlightTokens,
 } from './highlight-tokens';
 import { SHIKI_THEMES } from './shiki-themes';
-import { getNodeText } from '@/lib/document';
+import { getAnnotationKind, getNodeText } from '@/lib/document';
 
 /**
  * Parse a code block without highlighting it.
@@ -60,6 +60,7 @@ export function plainHighlight(
                 return {
                     type: 'annotation',
                     body: inline?.body ?? null,
+                    kind: inline?.kind ?? getAnnotationKind(node),
                     children: [
                         {
                             type: 'plain',
