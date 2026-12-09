@@ -1,6 +1,5 @@
 import { imageSize } from 'image-size';
 import { redirect } from 'next/navigation';
-import { ImageResponse } from 'takumi-js/response';
 
 import { CustomizationDefaultThemeMode, CustomizationHeaderPreset } from '@gitbook/api';
 import { getCacheTag } from '@gitbook/cache-tags';
@@ -11,6 +10,7 @@ import { type PageParams, fetchPageData } from '@/components/SitePage';
 import { getAssetURL } from '@/lib/assets';
 import type { GitBookSiteContext } from '@/lib/context';
 import { computeImageFonts } from '@/lib/imageFonts';
+import { renderImageResponse } from '@/lib/imageResponse';
 import {
     type ResizeImageOptions,
     SizableImageAction,
@@ -161,7 +161,7 @@ export async function serveOGImage(baseContext: GitBookSiteContext, params: Page
         fontLoader(),
     ]);
 
-    return new ImageResponse(
+    return renderImageResponse(
         <div
             tw={`justify-between p-20 relative w-full h-full flex flex-col bg-[${colors.background}] text-[${colors.body}]`}
             style={{

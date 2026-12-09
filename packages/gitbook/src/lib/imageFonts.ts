@@ -1,4 +1,3 @@
-import QuickLRU from 'quick-lru';
 import { googleFonts } from 'takumi-js/helpers';
 
 import { CustomizationDefaultFont } from '@gitbook/api';
@@ -12,12 +11,6 @@ type ComputeFontsInput = {
     regularText: string;
     boldText: string;
 };
-
-// Google fonts are more likely to be reused, so we keep a larger cache
-const googleFontsCache = new QuickLRU<string, unknown>({ maxSize: 50 });
-
-// Custom fonts are less likely to be reused, so we keep a smaller cache
-const customFontsCache = new QuickLRU<string, unknown>({ maxSize: 10 });
 
 export async function computeImageFonts(
     customization: GitBookSiteContext['customization'],
@@ -45,10 +38,7 @@ export async function computeImageFonts(
         await Promise.all(
             primaryFontWeights.map((face) => {
                 const { weight, sources } = face;
-                // Takumi's WebAssembly build, used on Cloudflare, can't read WOFF
-                const source = sources.find(
-                    (candidate) => candidate.format !== 'woff' && !candidate.url.endsWith('.woff')
-                );
+                const source = sources.find((candidate) => !isWoff(candidate));
                 if (!source) {
                     return null;
                 }
@@ -114,9 +104,20 @@ async function loadFallbackFonts(characters: string[]) {
             text: characters.join(''),
             // One deadline for the stylesheet and the font files, instead of the 30s default per request
             signal: AbortSignal.timeout(5_000),
+            // Takumi keeps downloads in a 32 MiB store per fetch function; a fetch of our own lets
+            // these text subsets, which rarely serve another image, go with the render
+            fetch: (input, init) => fetch(input, init),
         });
+        // Downloaded in this request too, see `fetchFont`
+        const loaded = await Promise.allSettled(
+            subsets.map(async (subset) => ({
+                ...subset,
+                data: await subset.data(),
+                optional: true,
+            }))
+        );
         // Google Fonts fails the file of a family that has none of the characters: render without it
-        return subsets.map((subset) => ({ ...subset, optional: true }));
+        return loaded.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
     } catch {
         // Missing glyphs are better than failing the whole image
         return undefined;
@@ -134,65 +135,52 @@ async function loadGoogleFont(input: {
         weight: input.weight,
     });
 
-    // If we found a font file, load it
-    if (lookup) {
-        return getWithCache(googleFontsCache, lookup.url, async () => {
-            const response = await fetch(lookup.url);
-            if (!response.ok) {
-                throw new Error(`Failed to load font from ${lookup.url}: ${response.statusText}`);
-            }
-            const data = await response.arrayBuffer();
-            return {
-                name: lookup.font,
-                data,
-                style: 'normal' as const,
-                weight: input.weight,
-            };
-        });
+    // If for some reason we can't load the font, we'll just use the default one
+    if (!lookup) {
+        return null;
     }
 
-    // If for some reason we can't load the font, we'll just use the default one
-    return null;
+    return {
+        name: lookup.font,
+        // Keyed by URL, the renderer decodes the file once and keeps it in its bounded cache
+        key: lookup.url,
+        style: 'normal' as const,
+        weight: input.weight,
+        data: await fetchFont(lookup.url),
+    };
 }
 
 async function loadCustomFont(input: { url: string; weight: 400 | 700 }) {
     const { url, weight } = input;
-    return getWithCache(customFontsCache, `${url}:${weight}`, async () => {
-        const response = await fetch(url);
-
-        if (!response.ok) {
-            throw new Error(`Failed to load custom font from ${url}: ${response.statusText}`);
-        }
-
-        const data = await response.arrayBuffer();
-
-        return {
-            name: 'CustomFont',
-            data,
-            style: 'normal' as const,
-            weight,
-        } as const;
-    });
+    return {
+        name: 'CustomFont',
+        key: url,
+        style: 'normal' as const,
+        weight,
+        // A font that can't be decoded, such as a WOFF file under another name, is left out
+        // instead of failing the image
+        optional: true,
+        data: await fetchFont(url),
+    };
 }
 
 /**
- * Simple in-memory cache to avoid loading the same font multiple times.
+ * Takumi's WebAssembly build, used on Cloudflare, can't read WOFF.
  */
-function getWithCache<T>(
-    cache: QuickLRU<string, unknown>,
-    key: string,
-    fn: () => Promise<T>
-): Promise<T> {
-    const cached = cache.get(key);
-    if (cached) {
-        return cached as Promise<T>;
-    }
+function isWoff(source: { url: string; format?: string }) {
+    const path = URL.parse(source.url)?.pathname ?? source.url;
+    return source.format === 'woff' || path.toLowerCase().endsWith('.woff');
+}
 
-    const promise = fn().catch((error) => {
-        // Remove the failed promise from cache so it can be retried
-        cache.delete(key);
-        throw error;
-    });
-    cache.set(key, promise);
-    return promise;
+/**
+ * Download a font in the request that renders it, rather than letting the renderer download it
+ * once for every request that needs it: Workers tie a download to the request that started it, so
+ * the other requests waiting on it would hang if that one were canceled.
+ */
+async function fetchFont(url: string) {
+    const response = await fetch(url);
+    if (!response.ok) {
+        throw new Error(`Failed to load font from ${url}: ${response.statusText}`);
+    }
+    return response.arrayBuffer();
 }
