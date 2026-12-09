@@ -56,7 +56,8 @@ export function SearchContainer({
     // The header and sidebar copies are shown and hidden by CSS at the `lg` breakpoint.
     const belowLg = useIsMobile();
     const visible = viewport === 'desktop' ? !belowLg : viewport === 'mobile' ? belowLg : true;
-    const withFullScreen = Boolean(searchProps.withFullScreen);
+    const { withFullScreen } = searchProps;
+    const withScope = searchProps.withVariants || searchProps.withSections;
     const {
         assistants,
         askQuery,
@@ -167,10 +168,7 @@ export function SearchContainer({
 
     useSearchPopupFocusTrap({ close, searchInputRef, searchPopup, usesSideSheet });
 
-    const scopeControlNode =
-        searchProps.withVariants || searchProps.withSections ? (
-            <SearchScopeControl {...scopeControl} />
-        ) : null;
+    const scopeControlNode = withScope ? <SearchScopeControl {...scopeControl} /> : null;
 
     const frameInput = (
         <SearchInput
@@ -210,7 +208,7 @@ export function SearchContainer({
                 error={error}
                 onResultSelect={onResultSelect}
                 onResultHover={onResultHover}
-                scope={searchProps.withVariants || searchProps.withSections ? scopeControl : null}
+                scope={withScope ? scopeControl : null}
             />
         ) : null;
 

@@ -2,31 +2,26 @@
 
 import React from 'react';
 
-import {
-    Button,
-    DropdownMenu,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    ToggleChevron,
-} from '../primitives';
+import { Button, DropdownMenu, ToggleChevron } from '../primitives';
 import { ScrollContainer } from '../primitives/ScrollContainer';
+import { SECTION_TAB_ACTIVE_CLASSNAME } from '../SiteSections/SiteSectionTabs';
 import { findSearchSectionItem, type SearchSectionGroup } from './search-props';
 import {
     type SearchScopeControlProps,
     SearchScopeVariantControl,
-    SearchSectionMenuItem,
+    SearchSectionGroupMenuItems,
     getSearchSectionScope,
     useSearchScopeSelection,
     useSetSearchScope,
 } from './SearchScopeControl';
-import { t, tString, useLanguage } from '@/intl/client';
+import { tString, useLanguage } from '@/intl/client';
 import { type ClassValue, tcls } from '@/lib/tailwind';
 
 /**
  * Tabs under the full-screen search's input: the sections it searches, like the site's own section
  * tabs, and the variants at their end.
  */
-export function SearchFullScreenTabs(props: {
+export const SearchFullScreenTabs = React.memo(function SearchFullScreenTabs(props: {
     scope: SearchScopeControlProps;
     className?: ClassValue;
 }) {
@@ -34,9 +29,7 @@ export function SearchFullScreenTabs(props: {
     const language = useLanguage();
     const selection = useSearchScopeSelection(scope);
     const setSearchScope = useSetSearchScope();
-    const selectedSectionId = selection.searchesAllSections
-        ? undefined
-        : selection.selectedSection?.id;
+    const { selectedSectionId } = selection;
 
     return (
         <div className={tcls('flex items-center gap-4', className)}>
@@ -87,7 +80,7 @@ export function SearchFullScreenTabs(props: {
             ) : null}
         </div>
     );
-}
+});
 
 /**
  * A section group, whose menu searches the whole group or one of its sections. While one is picked,
@@ -99,8 +92,6 @@ function SearchGroupTab(props: {
     selectedSectionId: string | undefined;
 }) {
     const { group, currentSectionId, selectedSectionId } = props;
-    const language = useLanguage();
-    const setSearchScope = useSetSearchScope();
     const selectedItem = selectedSectionId
         ? findSearchSectionItem([group], selectedSectionId)
         : undefined;
@@ -116,24 +107,11 @@ function SearchGroupTab(props: {
                 />
             }
         >
-            <DropdownMenuItem
-                leadingIcon={group.icon ?? 'layer-group'}
-                active={group.id === selectedSectionId}
-                onClick={() => setSearchScope(...getSearchSectionScope(group, currentSectionId))}
-            >
-                <span className="text-tint-strong">
-                    {t(language, 'search_scope_section_group_all', group.title)}
-                </span>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {group.children.map((child) => (
-                <SearchSectionMenuItem
-                    key={child.id}
-                    item={child}
-                    currentSectionId={currentSectionId}
-                    selectedSectionId={selectedSectionId}
-                />
-            ))}
+            <SearchSectionGroupMenuItems
+                group={group}
+                currentSectionId={currentSectionId}
+                selectedSectionId={selectedSectionId}
+            />
         </DropdownMenu>
     );
 }
@@ -153,9 +131,7 @@ const SearchTab = React.forwardRef(function SearchTab(
             {...rest}
             className={tcls(
                 'group/dropdown relative my-1.5 shrink-0 overflow-visible',
-                active
-                    ? 'after:contents-[] after:-bottom-1.5 bg-transparent text-primary-subtle after:absolute after:inset-x-3 after:h-0.5 after:bg-primary-9'
-                    : null,
+                active ? SECTION_TAB_ACTIVE_CLASSNAME : null,
                 className
             )}
         />

@@ -32,7 +32,7 @@ export interface SearchBaseProps {
     onNonDefaultVersion: boolean;
     searchURL: string;
     /** The search takes over the screen instead of opening in a popover, as set in the site's customization. */
-    withFullScreen?: boolean;
+    withFullScreen: boolean;
 }
 
 export function getSearchBaseProps(context: GitBookSiteContext): SearchBaseProps {

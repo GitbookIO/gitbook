@@ -9,7 +9,12 @@ import {
     ToggleChevron,
 } from '../primitives';
 import { setLastSearchScope } from './last-scope';
-import { findSearchSectionItem, type SearchSection, type SearchSectionItem } from './search-props';
+import {
+    findSearchSectionItem,
+    type SearchSection,
+    type SearchSectionGroup,
+    type SearchSectionItem,
+} from './search-props';
 import { type SearchScope, useSearchState, useSetSearchState } from './useSearch';
 import { useCurrentContent } from '@/components/hooks';
 import { t, tString, useLanguage } from '@/intl/client';
@@ -73,9 +78,13 @@ export function useSearchScopeSelection(props: SearchScopeControlProps) {
     const currentVariantScope: SearchScope =
         withSections && scope !== 'default' ? 'current' : 'default';
 
+    const selectedSection = independentlySelectedSection ?? section;
+
     return {
         searchesAllSections,
-        selectedSection: independentlySelectedSection ?? section,
+        selectedSection,
+        /** The section picked in the search, if any: none while it searches every section. */
+        selectedSectionId: searchesAllSections ? undefined : selectedSection?.id,
         variantScopeIsExtended,
         // Readers on an older version see it even across sections, and can widen the search.
         withVariantControl:
@@ -125,7 +134,7 @@ function SearchScopeSectionControl(
     props: SearchScopeControlProps & { selection: SearchScopeSelection }
 ) {
     const { selection, section, sections } = props;
-    const { searchesAllSections, selectedSection } = selection;
+    const { searchesAllSections, selectedSection, selectedSectionId } = selection;
 
     const language = useLanguage();
     const setSearchScope = useSetSearchScope();
@@ -170,7 +179,7 @@ function SearchScopeSectionControl(
                     key={item.id}
                     item={item}
                     currentSectionId={section?.id}
-                    selectedSectionId={searchesAllSections ? undefined : selectedSection?.id}
+                    selectedSectionId={selectedSectionId}
                 />
             ))}
         </DropdownMenu>
@@ -184,7 +193,6 @@ export function SearchSectionMenuItem(props: {
     selectedSectionId?: string;
 }) {
     const { item, currentSectionId, selectedSectionId } = props;
-    const language = useLanguage();
     const setSearchScope = useSetSearchScope();
 
     if (item.object === 'site-section-group') {
@@ -196,24 +204,11 @@ export function SearchSectionMenuItem(props: {
                     selectedSectionId && findSearchSectionItem([item], selectedSectionId)
                 )}
             >
-                <DropdownMenuItem
-                    leadingIcon={item.icon ?? 'layer-group'}
-                    active={item.id === selectedSectionId}
-                    onClick={() => setSearchScope(...getSearchSectionScope(item, currentSectionId))}
-                >
-                    <span className="text-tint-strong">
-                        {t(language, 'search_scope_section_group_all', item.title)}
-                    </span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                {item.children.map((child) => (
-                    <SearchSectionMenuItem
-                        key={child.id}
-                        item={child}
-                        currentSectionId={currentSectionId}
-                        selectedSectionId={selectedSectionId}
-                    />
-                ))}
+                <SearchSectionGroupMenuItems
+                    group={item}
+                    currentSectionId={currentSectionId}
+                    selectedSectionId={selectedSectionId}
+                />
             </DropdownSubMenu>
         );
     }
@@ -226,6 +221,40 @@ export function SearchSectionMenuItem(props: {
         >
             <span className="text-tint-strong">{item.title}</span>
         </DropdownMenuItem>
+    );
+}
+
+/** The items of a section group's menu: the whole group, then each of its sections. */
+export function SearchSectionGroupMenuItems(props: {
+    group: SearchSectionGroup;
+    currentSectionId?: string;
+    selectedSectionId?: string;
+}) {
+    const { group, currentSectionId, selectedSectionId } = props;
+    const language = useLanguage();
+    const setSearchScope = useSetSearchScope();
+
+    return (
+        <>
+            <DropdownMenuItem
+                leadingIcon={group.icon ?? 'layer-group'}
+                active={group.id === selectedSectionId}
+                onClick={() => setSearchScope(...getSearchSectionScope(group, currentSectionId))}
+            >
+                <span className="text-tint-strong">
+                    {t(language, 'search_scope_section_group_all', group.title)}
+                </span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {group.children.map((child) => (
+                <SearchSectionMenuItem
+                    key={child.id}
+                    item={child}
+                    currentSectionId={currentSectionId}
+                    selectedSectionId={selectedSectionId}
+                />
+            ))}
+        </>
     );
 }
 

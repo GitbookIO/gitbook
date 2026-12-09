@@ -89,53 +89,27 @@ export const SearchResults = React.forwardRef(function SearchResults(
     const { siteSpaceId } = useCurrentContent();
     const shouldAnimateResults = !query;
     const previousCursor = React.useRef<number | null>(cursor);
-    const seenResultKeys = React.useRef(new Set<string>());
-    // Results still entering: re-rendering before their animation ends must not drop it midway.
-    const enteringResultKeys = React.useRef(new Set<string>());
-    const entranceTimeouts = React.useRef(new Set<ReturnType<typeof setTimeout>>());
+    // When each result of the query was first shown: re-rendering while it enters must not drop its animation midway.
+    const resultShownAt = React.useRef(new Map<string, number>());
     const lastQuery = React.useRef(query);
 
     if (lastQuery.current !== query) {
         lastQuery.current = query;
-        seenResultKeys.current.clear();
-        enteringResultKeys.current.clear();
+        resultShownAt.current.clear();
     }
 
     const refs = React.useRef<(null | HTMLAnchorElement)[]>([]);
     const selectedByPointer = React.useRef(false);
 
     React.useEffect(() => {
-        const entering: string[] = [];
+        const now = Date.now();
         for (const item of results) {
             const key = getResultKey(item);
-            if (!seenResultKeys.current.has(key)) {
-                seenResultKeys.current.add(key);
-                enteringResultKeys.current.add(key);
-                entering.push(key);
+            if (!resultShownAt.current.has(key)) {
+                resultShownAt.current.set(key, now);
             }
         }
-        if (entering.length === 0) {
-            return;
-        }
-
-        // Not cleared when the results change again: each batch must leave the set once it has entered.
-        const timeout = setTimeout(() => {
-            entranceTimeouts.current.delete(timeout);
-            for (const key of entering) {
-                enteringResultKeys.current.delete(key);
-            }
-        }, RESULT_ENTRANCE_MS);
-        entranceTimeouts.current.add(timeout);
     }, [results]);
-
-    React.useEffect(() => {
-        const timeouts = entranceTimeouts.current;
-        return () => {
-            for (const timeout of timeouts) {
-                clearTimeout(timeout);
-            }
-        };
-    }, []);
 
     // Scroll to the active result, unless the mouse picked it: it is already under the pointer.
     React.useEffect(() => {
@@ -249,8 +223,7 @@ export const SearchResults = React.forwardRef(function SearchResults(
                             const itemKey = getResultKey(item);
                             const shouldAnimateItem =
                                 shouldAnimateResults ||
-                                !seenResultKeys.current.has(itemKey) ||
-                                enteringResultKeys.current.has(itemKey);
+                                isResultEntering(resultShownAt.current.get(itemKey));
                             const entrance = getResultEntrance(layout, index);
                             const handleResultSelect = (
                                 event: React.MouseEvent<HTMLAnchorElement>
@@ -421,6 +394,11 @@ export const SearchResults = React.forwardRef(function SearchResults(
         </output>
     );
 });
+
+/** Whether a result first shown at `shownAt`, or not shown yet, is still playing its entrance. */
+function isResultEntering(shownAt: number | undefined) {
+    return shownAt === undefined || Date.now() - shownAt < RESULT_ENTRANCE_MS;
+}
 
 /**
  * How a result enters. In the popover, results unfold one after the other; the full-screen search

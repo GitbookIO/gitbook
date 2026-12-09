@@ -479,6 +479,28 @@ export function useSearchController(
         onAskSelect: askInAssistant,
     });
 
+    // Stable across cursor moves, so the full-screen search's tabs don't re-render on each one.
+    const scopeControl = React.useMemo(
+        () => ({
+            section,
+            sections,
+            spaceTitle: getLocalizedTitle(siteSpace, siteSpace.space.language),
+            withVariants,
+            withSiteVariants,
+            withSections,
+            onNonDefaultVersion,
+        }),
+        [
+            section,
+            sections,
+            siteSpace,
+            withVariants,
+            withSiteVariants,
+            withSections,
+            onNonDefaultVersion,
+        ]
+    );
+
     return {
         assistants,
         askQuery: normalizedAsk,
@@ -505,14 +527,6 @@ export function useSearchController(
         showAsk,
         withAI,
         withSearchAI,
-        scopeControl: {
-            section,
-            sections,
-            spaceTitle: getLocalizedTitle(siteSpace, siteSpace.space.language),
-            withVariants,
-            withSiteVariants,
-            withSections,
-            onNonDefaultVersion,
-        },
+        scopeControl,
     };
 }
