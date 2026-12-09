@@ -11,7 +11,6 @@ import type { SearchResultsLayout } from './search-types';
 import { SearchPageResultItem } from './SearchPageResultItem';
 import { SearchQuestionResultItem } from './SearchQuestionResultItem';
 import { SearchRecordResultItem } from './SearchRecordResultItem';
-import { getEndpointMethodKey } from './site-index';
 import type { ResultType } from './useSearchResults';
 import { useAI } from '@/components/AI';
 import { useCurrentContent } from '@/components/hooks';
@@ -70,8 +69,6 @@ export const SearchResults = React.forwardRef(function SearchResults(
         onResultSelect?: () => void;
         onResultHover?: (index: number) => void;
         layout?: SearchResultsLayout;
-        /** HTTP methods of API endpoint pages, keyed by `getEndpointMethodKey`. */
-        endpointMethods?: Map<string, string> | null;
     },
     ref: React.Ref<SearchResultsRef>
 ) {
@@ -86,7 +83,6 @@ export const SearchResults = React.forwardRef(function SearchResults(
         onResultSelect,
         onResultHover,
         layout = 'popover',
-        endpointMethods,
     } = props;
 
     const language = useLanguage();
@@ -317,16 +313,6 @@ export const SearchResults = React.forwardRef(function SearchResults(
                                                         animationDelay: entrance.animationDelay,
                                                     }}
                                                     layout={layout}
-                                                    method={
-                                                        item.siteSpaceId
-                                                            ? endpointMethods?.get(
-                                                                  getEndpointMethodKey(
-                                                                      item.siteSpaceId,
-                                                                      item.pageId
-                                                                  )
-                                                              )
-                                                            : undefined
-                                                    }
                                                     {...resultItemProps}
                                                 />
                                             </div>
