@@ -17,15 +17,6 @@ export const CONTAINER_STYLE: ClassValue = [
 ];
 
 /**
- * Style for the header rows, which line up with the content on wide pages without a sidebar.
- */
-export const HEADER_CONTAINER_STYLE: ClassValue = [
-    CONTAINER_STYLE,
-    // `max-w-6xl` of content plus the 2rem side padding.
-    'layout-wide:no-sidebar:max-w-[76rem]',
-];
-
-/**
  * Style for the content container, sets the max width of the content area. Adapts between normal, wide and full width layouts.
  *
  * Layout modes:
@@ -35,6 +26,8 @@ export const HEADER_CONTAINER_STYLE: ClassValue = [
 export const CONTENT_STYLE: ClassValue = [
     'max-w-3xl',
     'layout-wide:max-w-6xl',
+    // Grow to the header's width on very large screens, keeping 20rem per side for the fixed trademark and the outline.
+    'layout-wide:chat-closed:max-w-[max(72rem,calc(100vw-40rem))]',
     'mx-auto',
     'w-full',
 ];

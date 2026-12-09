@@ -5,7 +5,7 @@ import React from 'react';
 
 import type { IconName } from '@gitbook/icons';
 
-import { HEADER_CONTAINER_STYLE } from '../layout';
+import { CONTAINER_STYLE } from '../layout';
 import { ScrollContainer } from '../primitives/ScrollContainer';
 import type {
     ClientSiteSection,
@@ -54,8 +54,9 @@ export function SiteSectionTabs(props: {
         <NavigationMenu.Root
             ref={containerRef}
             className={tcls(
-                HEADER_CONTAINER_STYLE,
+                CONTAINER_STYLE,
                 'relative z-10 flex w-full flex-nowrap items-end',
+                'page-default-width:2xl:px-[calc((100%-1536px+4rem)/2)]',
                 className
             )}
             style={

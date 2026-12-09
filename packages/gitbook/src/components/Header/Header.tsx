@@ -14,7 +14,7 @@ import { HeaderLinks } from './HeaderLinks';
 import { HeaderLogo } from './HeaderLogo';
 import { HeaderMobileMenu } from './HeaderMobileMenu';
 import { TranslationsDropdown } from './SpacesDropdown';
-import { HEADER_CONTAINER_STYLE, HEADER_HEIGHT_DESKTOP } from '@/components/layout';
+import { CONTAINER_STYLE, HEADER_HEIGHT_DESKTOP } from '@/components/layout';
 import { getSpaceLanguage, t } from '@/intl/server';
 import type { GitBookSiteContext } from '@/lib/context';
 import { tcls } from '@/lib/tailwind';
@@ -91,7 +91,7 @@ export async function Header(props: {
                             'py-3',
                             'min-h-16',
                             'sm:h-16',
-                            HEADER_CONTAINER_STYLE,
+                            CONTAINER_STYLE,
                             'transition-[max-width] duration-300 motion-reduce:transition-none',
                             '@container/header'
                         )}
