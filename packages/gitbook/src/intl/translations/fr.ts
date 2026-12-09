@@ -79,7 +79,9 @@ export const fr: TranslationLanguage = {
     edit_on_git: 'Modifier sur ${1}',
     edit: 'Modifier',
     notfound_title: 'Page introuvable',
-    notfound_link: "Ce lien pointe vers une page qui a été supprimée ou n'existe plus.",
+    notfound_link_title: 'Page indisponible',
+    notfound_link:
+        "Vous devez peut-être vous connecter pour afficher cette page, ou elle n'existe plus.",
     notfound: 'La page que vous cherchez n’existe pas.',
     notfound_adaptive_title: 'Connectez-vous pour afficher cette page',
     notfound_adaptive:

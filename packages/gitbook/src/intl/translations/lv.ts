@@ -79,7 +79,8 @@ export const lv: TranslationLanguage = {
     edit_on_git: 'Rediģēt vietnē ${1}',
     edit: 'Rediģēt',
     notfound_title: 'Lapa nav atrasta',
-    notfound_link: 'Šī saite norāda uz lapu, kas ir noņemta vai vairs nepastāv.',
+    notfound_link_title: 'Lapa nav pieejama',
+    notfound_link: 'Iespējams, jums jāpierakstās, lai skatītu šo lapu, vai arī tā vairs nepastāv.',
     notfound: 'Meklētā lapa nepastāv.',
     notfound_adaptive_title: 'Pierakstieties, lai skatītu šo lapu',
     notfound_adaptive:

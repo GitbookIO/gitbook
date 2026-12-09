@@ -79,7 +79,8 @@ export const cs: TranslationLanguage = {
     edit_on_git: 'Upravit na ${1}',
     edit: 'Upravit',
     notfound_title: 'Stránka nenalezena',
-    notfound_link: 'Tento odkaz vede na stránku, která byla odstraněna nebo již neexistuje.',
+    notfound_link_title: 'Stránka není dostupná',
+    notfound_link: 'Pro zobrazení této stránky se možná musíte přihlásit, nebo již neexistuje.',
     notfound: 'Stránka, kterou hledáte, neexistuje.',
     notfound_adaptive_title: 'Pro zobrazení této stránky se přihlaste',
     notfound_adaptive:

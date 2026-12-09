@@ -79,7 +79,9 @@ export const sv: TranslationLanguage = {
     edit_on_git: 'Redigera på ${1}',
     edit: 'Redigera',
     notfound_title: 'Sidan hittades inte',
-    notfound_link: 'Den här länken pekar på en sida som har tagits bort eller inte längre finns.',
+    notfound_link_title: 'Sidan är inte tillgänglig',
+    notfound_link:
+        'Du kan behöva logga in för att visa den här sidan, eller så finns den inte längre.',
     notfound: 'Sidan du letar efter finns inte.',
     notfound_adaptive_title: 'Logga in för att visa den här sidan',
     notfound_adaptive:

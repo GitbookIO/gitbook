@@ -77,7 +77,8 @@ export const en = {
     edit_on_git: 'Edit on ${1}',
     edit: 'Edit',
     notfound_title: 'Page not found',
-    notfound_link: 'This link points to a page that has been removed or no longer exists.',
+    notfound_link_title: 'Page unavailable',
+    notfound_link: 'You may need to log in to view this page, or it may no longer exist.',
     notfound: "The page you're looking for doesn't exist.",
     notfound_adaptive_title: 'Log in to view this page',
     notfound_adaptive:

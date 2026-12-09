@@ -80,7 +80,9 @@ export const it: TranslationLanguage = {
     edit_on_git: 'Modifica su ${1}',
     edit: 'Modifica',
     notfound_title: 'Pagina non trovata',
-    notfound_link: 'Questo link punta a una pagina che è stata rimossa o non esiste più.',
+    notfound_link_title: 'Pagina non disponibile',
+    notfound_link:
+        'Potrebbe essere necessario accedere per visualizzare questa pagina, oppure potrebbe non esistere più.',
     notfound: 'La pagina che cerchi non esiste.',
     notfound_adaptive_title: 'Accedi per visualizzare questa pagina',
     notfound_adaptive:

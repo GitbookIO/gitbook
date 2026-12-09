@@ -80,7 +80,8 @@ export const ja: TranslationLanguage = {
     edit_on_git: '${1}で編集',
     edit: '編集',
     notfound_title: 'ページが見つかりません',
-    notfound_link: 'このリンクは、削除されたか、もはや存在しないページを指しています。',
+    notfound_link_title: 'ページを表示できません',
+    notfound_link: 'このページの表示にはログインが必要か、ページが存在しない可能性があります。',
     notfound: 'お探しのページは存在しません。',
     notfound_adaptive_title: 'このページを表示するにはログインしてください',
     notfound_adaptive:
