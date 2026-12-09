@@ -5,7 +5,6 @@ import {
     findPageByGitPath,
     findPageForGitPageURLTarget,
     matchesGitPageURLTargetPath,
-    isKnownGitPageURL,
 } from './gitPageURL';
 
 const SPACES = [
@@ -376,34 +375,5 @@ describe('findPageForGitPageURLTarget', () => {
                 { space: 'b', path: 'api/auth.md' }
             )
         ).toBeNull();
-    });
-});
-
-describe('isKnownGitPageURL', () => {
-    const known = [
-        'https://github.com/acme/docs/tree/main',
-        'https://github.com/old/docs/commit/abc',
-        'https://gitlab.example.com/group/sub/docs/-/commit/abc',
-    ];
-    it.each([
-        'https://github.com/acme/docs/blob/preview/api/auth.md',
-        'https://www.github.com/old/docs/tree/release/v2/api/auth.md',
-        'https://gitlab.example.com/group/sub/docs/-/blob/main/api/auth.md',
-    ])('accepts a recorded repository: %s', (url) => {
-        expect(isKnownGitPageURL(url, known)).toBe(true);
-    });
-    it.each([
-        'https://github.com/vendor/docs/tree/main/api/auth.md',
-        'https://github.com/acme/docs-other/tree/main/api/auth.md',
-        'https://github.com.evil.test/acme/docs/tree/main/api/auth.md',
-        'https://gitlab.example.com/other/sub/docs/-/blob/main/api/auth.md',
-        'https://user:password@github.com/acme/docs/tree/main/api/auth.md',
-    ])('preserves an unverified repository: %s', (url) => {
-        expect(isKnownGitPageURL(url, known)).toBe(false);
-    });
-    it('does not infer history from the link itself', () => {
-        expect(isKnownGitPageURL('https://github.com/old/docs/tree/main/api/auth.md', [])).toBe(
-            false
-        );
     });
 });

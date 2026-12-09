@@ -144,7 +144,7 @@ Linting uses Oxlint and formatting uses Oxfmt. Always run `bun run format` befor
 
 ## Git Sync links
 
-Repository page links must match a repository recorded in current or historical Git Sync metadata before being rewritten. A matching project path alone is insufficient. Preserve unverified external URLs and links matching multiple pages across possible ref/path splits.
+An import stores a relative link it cannot resolve as a tree/blob URL of the repository at that time, and Git Sync keeps no history of earlier repositories. Resolve such a URL by the non-root space project directory its path falls in, whatever its host, repository and ref, so links survive repository and provider switches. Keep the URL when its possible ref/path splits identify more than one page.
 
 ## Comments
 

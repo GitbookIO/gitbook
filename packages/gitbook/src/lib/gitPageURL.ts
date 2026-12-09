@@ -20,7 +20,7 @@ export interface GitPageURLTarget {
     candidatePaths?: string[];
 }
 
-/** Locate a candidate space; verify repository history before resolving its pages. */
+/** Locate a unique owning space without fetching any revisions. */
 export function findGitPageURLTarget(
     href: string,
     spaces: readonly GitPageURLSpace[]
@@ -117,18 +117,6 @@ export function matchesGitPageURLTargetPath(target: GitPageURLTarget, filePath: 
     });
 }
 
-/** Whether a page URL belongs to a repository recorded by Git Sync, including commit URLs. */
-export function isKnownGitPageURL(
-    href: string,
-    knownURLs: readonly (string | undefined)[]
-): boolean {
-    const repository = getGitRepositoryIdentity(href);
-    return (
-        repository !== null &&
-        knownURLs.some((url) => url && getGitRepositoryIdentity(url) === repository)
-    );
-}
-
 /** Match an API revision's nested page tree, including directory README links. */
 export function findPageByGitPath<T extends { id: string; git?: { path: string }; pages?: T[] }>(
     pages: readonly T[],
@@ -174,17 +162,6 @@ function parseURL(href: string): URL | null {
     } catch {
         return null;
     }
-}
-
-function getGitRepositoryIdentity(href: string): string | null {
-    const url = parseURL(href);
-    if (!url) {
-        return null;
-    }
-    const repository =
-        url.pathname.match(/^(.+?)\/-\/(?:tree|blob|commit)\/.+$/)?.[1] ??
-        url.pathname.match(/^(\/[^/]+\/[^/]+)\/(?:tree|blob|commit)\/.+$/)?.[1];
-    return repository ? `${url.host.replace(/^www\./, '')}${repository}` : null;
 }
 
 function decodeGitPath(encoded: string): string | null {
