@@ -74,6 +74,16 @@ describe('findGitPageURLTarget', () => {
         expect(target && matchesGitPageURLTargetPath(target, 'api/auth.md')).toBe(true);
     });
 
+    it('only matches paths in the project directory of the space', () => {
+        const target = findGitPageURLTarget(
+            'https://github.com/old/docs/tree/main/api/README.md',
+            SPACES
+        );
+        expect(target?.space).toBe('b');
+        expect(target && matchesGitPageURLTargetPath(target, 'api/README.md')).toBe(true);
+        expect(target && matchesGitPageURLTargetPath(target, 'README.md')).toBe(false);
+    });
+
     it('matches a project directory link to its README page', () => {
         const target = findGitPageURLTarget('https://github.com/old/docs/tree/main/api/', SPACES);
         expect(target && matchesGitPageURLTargetPath(target, 'api/README.md')).toBe(true);

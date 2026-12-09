@@ -11,8 +11,13 @@ export interface GitPageURLTarget {
     space: string;
     path: string;
     anchor?: string;
-    /** Previous project URLs, and URLs matched by project directory, do not distinguish a slash-containing ref from the file path. */
+    /** Previous project URLs do not distinguish a slash-containing ref from the file path. */
     pathIncludesRef?: boolean;
+    /**
+     * Paths in the project directory of the space a URL matched by that directory can stand for,
+     * as its ref can contain slashes. A page at one of them is the target.
+     */
+    candidatePaths?: string[];
 }
 
 /** Locate a unique owning space without fetching any revisions. */
@@ -104,10 +109,12 @@ export function findGitPageURLTarget(
 
 /** Match stored page paths after verifying the owning repository URL; callers must reject multiple pages. */
 export function matchesGitPageURLTargetPath(target: GitPageURLTarget, filePath: string): boolean {
-    const paths = [target.path, `${target.path.replace(/\/$/, '')}/README.md`];
-    return paths.some((path) =>
-        target.pathIncludesRef ? path.endsWith(`/${filePath}`) : path === filePath
-    );
+    return (target.candidatePaths ?? [target.path]).some((candidate) => {
+        const paths = [candidate, `${candidate.replace(/\/$/, '')}/README.md`];
+        return paths.some((path) =>
+            target.pathIncludesRef ? path.endsWith(`/${filePath}`) : path === filePath
+        );
+    });
 }
 
 /** Match an API revision's nested page tree, including directory README links. */
@@ -224,10 +231,12 @@ function findGitPageURLTargetByDirectory(
         return directory ? [{ space: space.id, directory }] : [];
     });
 
-    // A ref can contain slashes, so the path may start after any of its segments: keep them all
-    // and let the page lookup pick the one a page has, as long as they agree on the space.
+    // A ref can contain slashes, so the path may start after any of its segments: keep each one
+    // in a project directory and let the page lookup pick the one a page has, as long as they
+    // agree on the space.
     const segments = refAndPath.split('/');
     const owners = new Set<string>();
+    const candidatePaths: string[] = [];
     for (let index = 1; index < segments.length; index++) {
         const filePath = decodeGitPath(segments.slice(index).join('/'))?.replace(/\/$/, '');
         const matches = filePath
@@ -241,10 +250,12 @@ function findGitPageURLTargetByDirectory(
                 owners.add(space);
             }
         }
+        if (filePath && matches.length > 0) {
+            candidatePaths.push(filePath);
+        }
     }
-    const fullPath = decodeGitPath(refAndPath)?.replace(/\/$/, '');
-    if (owners.size === 1 && fullPath) {
-        return { space: [...owners][0]!, path: fullPath, anchor, pathIncludesRef: true };
+    if (owners.size !== 1) {
+        return null;
     }
-    return null;
+    return { space: [...owners][0]!, path: candidatePaths[0]!, anchor, candidatePaths };
 }

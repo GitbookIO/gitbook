@@ -960,15 +960,34 @@ describe('repository page links', () => {
         }
     );
 
-    it('does not fetch revisions for a different repository or branch', async () => {
-        const { context, getRevision } = fixture();
+    it('resolves a URL of another repository, branch or provider by its project directory', async () => {
+        const { context } = fixture();
         for (const url of [
             ref.url.replace('/main/', '/preview/'),
             ref.url.replace('/acme/', '/other/'),
+            'https://gitlab.com/acme/docs/-/blob/release/v2/api/auth.md#tokens',
+        ]) {
+            expect((await resolveContentRef({ kind: 'url', url }, context))?.href).toBe(
+                '/api/authentication#tokens'
+            );
+        }
+    });
+
+    it('does not fetch revisions for a URL outside the project directories', async () => {
+        const { context, getRevision } = fixture();
+        for (const url of [
+            'https://github.com/other/docs/tree/main/guides/auth.md',
+            'https://gitlab.com/acme/docs/-/blob/main/guides/auth.md',
         ]) {
             expect((await resolveContentRef({ kind: 'url', url }, context))?.href).toBe(url);
         }
         expect(getRevision).not.toHaveBeenCalled();
+    });
+
+    it('does not resolve a page of the space outside its project directory', async () => {
+        const { context } = fixture({ pageGitPath: 'README.md' });
+        const url = 'https://github.com/old/docs/tree/main/api/README.md';
+        expect((await resolveContentRef({ kind: 'url', url }, context))?.href).toBe(url);
     });
 
     it('resolves the unchanged stored URL when the target becomes available', async () => {
