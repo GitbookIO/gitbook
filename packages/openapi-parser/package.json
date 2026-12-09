@@ -13,7 +13,8 @@
     "dependencies": {
         "@scalar/json-magic": "^0.17.0",
         "@scalar/openapi-parser": "^0.29.19",
-        "@scalar/openapi-types": "^0.5.3"
+        "@scalar/openapi-types": "^0.5.3",
+        "yaml": "^2.9.1"
     },
     "devDependencies": {
         "@tsconfig/strictest": "catalog:",

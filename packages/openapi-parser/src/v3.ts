@@ -1,8 +1,10 @@
-import { validate } from '@scalar/openapi-parser';
+import { normalize, validate } from '@scalar/openapi-parser';
+import { parseDocument } from 'yaml';
 
 import { OpenAPIParseError } from './error';
 import { createFileSystem } from './filesystem';
 import type { ParseOpenAPIInput, ParseOpenAPIResult } from './parse';
+import type { AnyObject } from './types';
 
 /**
  * Parse a raw string into an OpenAPI document.
@@ -12,7 +14,7 @@ import type { ParseOpenAPIInput, ParseOpenAPIResult } from './parse';
 export async function parseOpenAPIV3(input: ParseOpenAPIInput): Promise<ParseOpenAPIResult> {
     const { value, rootURL, options = {} } = input;
 
-    const result = await validate(value).catch((error) => {
+    const { result, infoVersion } = await validateWithInfoVersion(value).catch((error) => {
         throw new OpenAPIParseError('Invalid OpenAPI document', {
             code: 'invalid',
             rootURL,
@@ -60,5 +62,36 @@ export async function parseOpenAPIV3(input: ParseOpenAPIInput): Promise<ParseOpe
         options,
     });
 
-    return { filesystem, errors: result.errors ?? [] };
+    return { filesystem, errors: result.errors ?? [], infoVersion };
+}
+
+/**
+ * Read `info.version` as the source writes it, before `validate` replaces a missing or non-string one with `0.1.0`.
+ */
+export function readInfoVersion({
+    document,
+    value,
+}: {
+    document: AnyObject | undefined;
+    value: ParseOpenAPIInput['value'];
+}): string | null {
+    const version: unknown = document?.info?.version;
+    if (typeof version === 'string' || version === undefined || version === null) {
+        return version ?? null;
+    }
+    // YAML `1.0` and JSON `1.10` parse as numbers: read the text again with every scalar kept as a string.
+    const written =
+        typeof value === 'string'
+            ? parseDocument(value, { schema: 'failsafe', uniqueKeys: false }).getIn([
+                  'info',
+                  'version',
+              ])
+            : undefined;
+    return typeof written === 'string' ? written : null;
+}
+
+async function validateWithInfoVersion(value: ParseOpenAPIInput['value']) {
+    const document = normalize(value);
+    const infoVersion = readInfoVersion({ document, value });
+    return { result: await validate(document), infoVersion };
 }

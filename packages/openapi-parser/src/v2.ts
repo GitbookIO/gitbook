@@ -2,7 +2,7 @@ import { upgrade } from '@scalar/openapi-parser';
 
 import { OpenAPIParseError } from './error';
 import type { ParseOpenAPIInput, ParseOpenAPIResult } from './parse';
-import { parseOpenAPIV3 } from './v3';
+import { parseOpenAPIV3, readInfoVersion } from './v3';
 
 /**
  * Convert a Swagger 2.0 schema to an OpenAPI 3.0 schema.
@@ -10,8 +10,14 @@ import { parseOpenAPIV3 } from './v3';
 export async function convertOpenAPIV2ToOpenAPIV3(
     input: ParseOpenAPIInput
 ): Promise<ParseOpenAPIResult> {
-    const result = upgradeFromInput(input);
-    return parseOpenAPIV3({ ...input, rootURL: input.rootURL, value: result.specification! });
+    const { specification } = upgradeFromInput(input);
+    // Read from the source text: the upgraded document holds YAML `1.0` as the number 1.
+    const infoVersion = readInfoVersion({
+        document: specification ?? undefined,
+        value: input.value,
+    });
+    const result = await parseOpenAPIV3({ ...input, value: specification! });
+    return { ...result, infoVersion };
 }
 
 /**

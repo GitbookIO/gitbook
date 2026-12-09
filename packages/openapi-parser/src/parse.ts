@@ -37,6 +37,11 @@ export interface ParseOpenAPIResult {
      * The parsed OpenAPI document.
      */
     filesystem: Filesystem<OpenAPIV3xDocument>;
+
+    /**
+     * The document's `info.version` as the source writes it (YAML `1.0` stays `"1.0"`), or `null` when missing.
+     */
+    infoVersion: string | null;
 }
 
 /**
