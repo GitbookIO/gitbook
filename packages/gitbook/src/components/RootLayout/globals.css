@@ -137,10 +137,11 @@
   }
 }
 
-/* Grows by the same amount, so a list cut off above the footer can still scroll its end into view. */
+/* Shrinks a scroll container by the same amount, so its scrollbar and scroll range end at the clip.
+   This runs on the main thread, but what is on screen is still placed by the transform and the clip. */
 @keyframes footer-counter-space {
   to {
-    height: 100vh;
+    margin-bottom: 100vh;
   }
 }
 
@@ -155,7 +156,6 @@
 
 @utility animate-footer-counter-space {
   @supports (timeline-scope: none) {
-    flex-shrink: 0;
     animation: footer-counter-space linear both;
     animation-timeline: --site-footer;
     animation-range: entry 0px entry 100vh;
