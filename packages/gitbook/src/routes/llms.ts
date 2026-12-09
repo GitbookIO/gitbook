@@ -56,18 +56,29 @@ export async function serveLLMsTxt(context: GitBookSiteContext, pagePath?: strin
  * whole-site index and the MCP server.
  */
 function getSummary(context: GitBookSiteContext, rootURL: string | undefined): PhrasingContent[][] {
+    const paragraphs: PhrasingContent[][] = [];
+    const description = rootURL
+        ? undefined
+        : getLocalizedDescription(
+              // @ts-expect-error -- `description` isn't in the pinned @gitbook/api yet; remove when bumping it.
+              context.customization,
+              context.locale
+          );
     // Parsers read only the first line as the summary, so the description gets its own paragraph.
-    const description = rootURL ? undefined : getSiteDescription(context);
-    const summary: PhrasingContent[] = [];
+    if (description) {
+        paragraphs.push([{ type: 'text', value: description }]);
+    }
+
+    const pointers: PhrasingContent[] = [];
     if (rootURL) {
-        summary.push({
+        pointers.push({
             type: 'text',
             value: `This index lists part of the site. The index for the whole site is at ${rootURL}.`,
         });
     }
     const mcpEndpoint = getAdvertisedMcpEndpoint(context);
     if (mcpEndpoint) {
-        summary.push(
+        pointers.push(
             {
                 type: 'text',
                 value: `${rootURL ? ' ' : ''}Agents can also search and read this documentation through its `,
@@ -76,20 +87,10 @@ function getSummary(context: GitBookSiteContext, rootURL: string | undefined): P
             { type: 'text', value: '.' }
         );
     }
-    return [description ? [{ type: 'text', value: description }] : [], summary];
-}
-
-function getSiteDescription(context: GitBookSiteContext): string | undefined {
-    const { customization, locale } = context;
-    return getLocalizedDescription(
-        {
-            // @ts-expect-error -- `description` isn't in the pinned @gitbook/api yet; remove when bumping it.
-            description: customization.description,
-            // @ts-expect-error -- `localizedDescription` isn't in the pinned @gitbook/api yet; remove when bumping it.
-            localizedDescription: customization.localizedDescription,
-        },
-        locale
-    );
+    if (pointers.length > 0) {
+        paragraphs.push(pointers);
+    }
+    return paragraphs;
 }
 
 async function getLLMsIndex(
