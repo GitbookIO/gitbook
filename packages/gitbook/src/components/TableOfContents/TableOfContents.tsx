@@ -59,7 +59,8 @@ export async function TableOfContents(props: {
                     'lg:z-0',
 
                     'layout-wide:no-sidebar:lg:fixed',
-                    'layout-wide:no-sidebar:lg:max-3xl:w-12',
+                    // Wide content spans the header, so the full trademark only fits beside it from 132rem.
+                    'layout-wide:no-sidebar:lg:max-[132rem]:w-12',
                     'layout-wide:no-sidebar:lg:left-5',
                     'layout-wide:no-sidebar:lg:z-29',
 
@@ -166,7 +167,7 @@ export async function TableOfContents(props: {
                                 context={context}
                                 placement={SiteInsightsTrademarkPlacement.Sidebar}
                                 className={tcls(
-                                    'm-2 mt-auto px-4 py-3.5 layout-wide:no-sidebar:lg:max-3xl:hidden layout-default:no-sidebar:lg:max-xl:hidden'
+                                    'm-2 mt-auto px-4 py-3.5 layout-wide:no-sidebar:lg:max-[132rem]:hidden layout-default:no-sidebar:lg:max-xl:hidden'
                                 )}
                                 truncate={false}
                             />
@@ -176,7 +177,7 @@ export async function TableOfContents(props: {
                                 context={context}
                                 placement={SiteInsightsTrademarkPlacement.Sidebar}
                                 className={tcls(
-                                    'mb-2 3xl:hidden layout-default:hidden self-start bg-tint-base depth-flat:bg-tint-base has-sidebar:hidden layout-default:no-sidebar:lg:max-xl:flex'
+                                    'mb-2 min-[132rem]:hidden layout-default:hidden self-start bg-tint-base depth-flat:bg-tint-base has-sidebar:hidden layout-default:no-sidebar:lg:max-xl:flex'
                                 )}
                                 iconOnly={true}
                             />
