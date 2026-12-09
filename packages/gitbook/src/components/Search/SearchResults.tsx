@@ -92,6 +92,7 @@ export const SearchResults = React.forwardRef(function SearchResults(
     const seenResultKeys = React.useRef(new Set<string>());
     // Results still entering: re-rendering before their animation ends must not drop it midway.
     const enteringResultKeys = React.useRef(new Set<string>());
+    const entranceTimeouts = React.useRef(new Set<ReturnType<typeof setTimeout>>());
     const lastQuery = React.useRef(query);
 
     if (lastQuery.current !== query) {
@@ -117,13 +118,24 @@ export const SearchResults = React.forwardRef(function SearchResults(
             return;
         }
 
+        // Not cleared when the results change again: each batch must leave the set once it has entered.
         const timeout = setTimeout(() => {
+            entranceTimeouts.current.delete(timeout);
             for (const key of entering) {
                 enteringResultKeys.current.delete(key);
             }
         }, RESULT_ENTRANCE_MS);
-        return () => clearTimeout(timeout);
+        entranceTimeouts.current.add(timeout);
     }, [results]);
+
+    React.useEffect(() => {
+        const timeouts = entranceTimeouts.current;
+        return () => {
+            for (const timeout of timeouts) {
+                clearTimeout(timeout);
+            }
+        };
+    }, []);
 
     // Scroll to the active result, unless the mouse picked it: it is already under the pointer.
     React.useEffect(() => {
