@@ -7,6 +7,9 @@ import type { AnyObject, Filesystem, OpenAPIV3xDocument } from './types';
 import { convertOpenAPIV2ToOpenAPIV3 } from './v2';
 import { parseOpenAPIV3 } from './v3';
 
+/** What Scalar's `validate` writes in place of a missing or non-string `info.version`. */
+const VALIDATION_DEFAULT_INFO_VERSION = '0.1.0';
+
 export interface ParseOpenAPIInput {
     /**
      * The API definition to parse.
@@ -57,17 +60,23 @@ export async function parseOpenAPI(input: ParseOpenAPIInput): Promise<ParseOpenA
         }
         throw error;
     });
-    return { filesystem, errors, infoVersion: getInfoVersion(filesystem, input.value) };
+    return { filesystem, errors, infoVersion: getInfoVersion({ filesystem, value: input.value }) };
 }
 
-function getInfoVersion(
-    filesystem: Filesystem<OpenAPIV3xDocument>,
-    value: ParseOpenAPIInput['value']
-): string | null {
-    const version = filesystem[0]?.specification.info?.version;
-    // Validation turns a missing or non-string version, such as YAML `1.0`, into `0.1.0`: check the text.
-    if (version !== '0.1.0' || typeof value !== 'string') {
-        return version ?? null;
+function getInfoVersion({
+    filesystem,
+    value,
+}: {
+    filesystem: Filesystem<OpenAPIV3xDocument>;
+    value: ParseOpenAPIInput['value'];
+}): string | null {
+    const version = filesystem[0]?.specification.info?.version ?? null;
+    if (version !== VALIDATION_DEFAULT_INFO_VERSION) {
+        return version;
+    }
+    // `0.1.0` comes from the file or from validation: only the source text can tell.
+    if (typeof value !== 'string') {
+        return version;
     }
     const written = parseDocument(value, { schema: 'failsafe', uniqueKeys: false }).getIn([
         'info',
