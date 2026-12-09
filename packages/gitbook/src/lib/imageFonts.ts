@@ -1,4 +1,5 @@
 import QuickLRU from 'quick-lru';
+import { googleFonts } from 'takumi-js/helpers';
 
 import { CustomizationDefaultFont } from '@gitbook/api';
 import { type FontWeight, getDefaultFont } from '@gitbook/fonts';
@@ -44,11 +45,11 @@ export async function computeImageFonts(
         await Promise.all(
             primaryFontWeights.map((face) => {
                 const { weight, sources } = face;
-                const source = sources[0];
-
-                // Satori doesn't support WOFF2, so we skip it
-                // https://github.com/vercel/satori?tab=readme-ov-file#fonts
-                if (!source || source.format === 'woff2' || source.url.endsWith('.woff2')) {
+                // Takumi's WebAssembly build, used on Cloudflare, can't read WOFF
+                const source = sources.find(
+                    (source) => source.format !== 'woff' && !source.url.endsWith('.woff')
+                );
+                if (!source) {
                     return null;
                 }
 
@@ -58,6 +59,88 @@ export async function computeImageFonts(
     ).filter(filterOutNullable);
 
     return { fontFamily: 'CustomFont', fonts } as const;
+}
+
+const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const HAN = /\p{Script=Han}/u;
+
+/**
+ * Noto family for each script the site fonts may not cover, matching what next/og loaded.
+ */
+const FALLBACK_FAMILIES: [script: RegExp, family: string][] = [
+    [KANA, 'Noto Sans JP'],
+    [/\p{Script=Hangul}/u, 'Noto Sans KR'],
+    [/\p{Script=Arabic}/u, 'Noto Sans Arabic'],
+    [/\p{Script=Hebrew}/u, 'Noto Sans Hebrew'],
+    [/\p{Script=Thai}/u, 'Noto Sans Thai'],
+    [/\p{Script=Devanagari}/u, 'Noto Sans Devanagari'],
+    [/\p{Script=Bengali}/u, 'Noto Sans Bengali'],
+    [/\p{Script=Tamil}/u, 'Noto Sans Tamil'],
+    [/\p{Script=Telugu}/u, 'Noto Sans Telugu'],
+    [/\p{Script=Kannada}/u, 'Noto Sans Kannada'],
+    [/\p{Script=Malayalam}/u, 'Noto Sans Malayalam'],
+];
+
+const OTHER_FALLBACK_FAMILIES = [
+    'Noto Sans',
+    'Noto Sans Symbols',
+    'Noto Sans Symbols 2',
+    'Noto Sans Math',
+];
+
+/**
+ * Load Noto fonts from Google Fonts for the characters that no loaded font draws.
+ */
+export async function loadFallbackFonts(characters: string[]) {
+    // Each family is requested for its own characters only: Google Fonts fails a font request
+    // when the family has none of them.
+    const textByFamily = new Map<string, string>();
+    const add = (family: string, character: string) => {
+        textByFamily.set(family, (textByFamily.get(family) ?? '') + character);
+    };
+
+    // Next to kana, Han characters take their Japanese forms, so the Japanese font goes first.
+    // Simplified Chinese still covers the characters it lacks.
+    const hasKana = characters.some((character) => KANA.test(character));
+    if (hasKana) {
+        textByFamily.set('Noto Sans JP', '');
+    }
+
+    for (const character of characters) {
+        if (HAN.test(character)) {
+            if (hasKana) {
+                add('Noto Sans JP', character);
+            }
+            add('Noto Sans SC', character);
+            continue;
+        }
+
+        const match = FALLBACK_FAMILIES.find(([script]) => script.test(character));
+        for (const family of match ? [match[1]] : OTHER_FALLBACK_FAMILIES) {
+            add(family, character);
+        }
+    }
+
+    const fonts = await Promise.all(
+        Array.from(textByFamily, async ([name, text]) => {
+            try {
+                const subsets = await googleFonts({
+                    families: [{ name, weight: [400, 700] }],
+                    text,
+                    // Without it, a stalled request holds the image for the 30s default
+                    timeout: 5_000,
+                });
+                // Download now: a failed font is dropped here, instead of failing the whole image
+                return await Promise.all(
+                    subsets.map(async (subset) => ({ ...subset, data: await subset.data() }))
+                );
+            } catch {
+                return [];
+            }
+        })
+    );
+
+    return fonts.flat();
 }
 
 async function loadGoogleFont(input: {

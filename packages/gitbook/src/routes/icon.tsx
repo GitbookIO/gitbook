@@ -1,12 +1,12 @@
 import { notFound, redirect } from 'next/navigation';
-import { ImageResponse } from 'next/og';
+import { ImageResponse } from 'takumi-js/response';
 
 import { getCacheTag } from '@gitbook/cache-tags';
 import { colorScale } from '@gitbook/colors';
 
 import type { GitBookSiteContext } from '@/lib/context';
 import { getEmojiForCode } from '@/lib/emojis';
-import { computeImageFonts } from '@/lib/imageFonts';
+import { computeImageFonts, loadFallbackFonts } from '@/lib/imageFonts';
 import { getResizedImageURL } from '@/lib/images';
 import { tcls } from '@/lib/tailwind';
 
@@ -89,6 +89,7 @@ export async function serveIcon(context: GitBookSiteContext, req: Request) {
             width: size.width,
             height: size.height,
             fonts: fonts.length ? fonts : undefined,
+            loadFallbackFonts,
             headers: {
                 'cache-tag': [
                     getCacheTag({
@@ -132,6 +133,7 @@ export function SiteDefaultIcon(props: {
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderWidth: options.border ? size.borderWidth : 0,
+                borderStyle: 'solid',
                 borderColor: primaryScale[7],
                 borderRadius: options.border
                     ? customization.styling.corners === 'rounded'
