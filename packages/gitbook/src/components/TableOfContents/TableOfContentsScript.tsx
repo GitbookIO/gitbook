@@ -42,8 +42,8 @@ export function TableOfContentsScript() {
                 }
             }
 
-            // A sticky TOC stops at the footer by itself, and `animate-footer-counter-scroll` keeps its
-            // content in place. Shrink it only when it's fixed, or without scroll-driven animations.
+            // A sticky TOC stops at the footer by itself, and its list sticks in place.
+            // Shrink it only when it's fixed, or without scroll-driven animations.
             const toc = document.querySelector<HTMLElement>('[data-gb-table-of-contents]');
             const isFixed = toc ? window.getComputedStyle(toc).position === 'fixed' : false;
             if (footer && (isFixed || !supportsScrollTimeline)) {
@@ -56,6 +56,16 @@ export function TableOfContentsScript() {
             // Update height
             setRootProperty('--toc-height', `${Math.max(height, 0)}px`);
             setRootProperty('--toc-top-offset', `${Math.max(offset, 0)}px`);
+
+            // The list sticks where it rests, so the footer pushes the TOC up without moving it.
+            const listClip = document.querySelector<HTMLElement>('[data-gb-toc-list-clip]');
+            if (toc && listClip) {
+                const listOffset =
+                    listClip.getBoundingClientRect().top +
+                    Number.parseFloat(window.getComputedStyle(listClip).paddingTop) -
+                    toc.getBoundingClientRect().top;
+                setRootProperty('--toc-list-top', `${Math.max(offset, 0) + listOffset}px`);
+            }
 
             // Subtract visible pageCover (if any)
             if (
