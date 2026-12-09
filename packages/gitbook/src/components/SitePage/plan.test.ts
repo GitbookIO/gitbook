@@ -177,6 +177,28 @@ describe('runSitePagePlan', () => {
         });
     });
 
+    it('plans only the updates entries of the first page, like the render', async () => {
+        const entries = Array.from({ length: 51 }, (_, i) => ({
+            object: 'block',
+            type: 'update',
+            data: {},
+            nodes: [{ object: 'block', type: 'embed', data: { url: `u${i}` }, nodes: [] }],
+        }));
+        const s = setup({
+            document: doc([{ object: 'block', type: 'updates', data: {}, nodes: entries }]),
+        });
+        await runSitePagePlan(s.context, page, s);
+        const urls = s.dataFetcher.getEmbedByUrl.mock.calls.map(
+            (call) => (call as unknown as [{ url: string }])[0].url
+        );
+        expect(urls).toEqual(Array.from({ length: 20 }, (_, i) => `u${i}`));
+        const [, iconDocument] = s.loadIcons.mock.calls[0] as unknown as [
+            unknown,
+            { nodes: { nodes: unknown[] }[] },
+        ];
+        expect(iconDocument.nodes[0]?.nodes).toHaveLength(20);
+    });
+
     it('resolves network refs of nested blocks and inlines, with anchor text for mentions', async () => {
         const link = { kind: 'page', space: 'space-2', page: 'p2' };
         const mention = { kind: 'anchor', page: 'p3', anchor: 'a' };

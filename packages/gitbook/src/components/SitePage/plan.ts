@@ -25,6 +25,7 @@ import {
     resolveContentRefInDocument,
 } from '@/lib/references';
 import { findSiteSpaceBy } from '@/lib/sites';
+import { paginateUpdatesDocument } from '@/lib/updates';
 
 type Deps = {
     /** `document` is null for refs that don't come from the page document (meta links). */
@@ -133,10 +134,12 @@ export function runSitePagePlan(
     });
 
     start(async () => {
-        const document = await getPageDocument(context, page);
-        if (!document) {
+        const fullDocument = await getPageDocument(context, page);
+        if (!fullDocument) {
             return;
         }
+        // The plan only starts from the first updates page route, so plan that page like the render.
+        const { document } = paginateUpdatesDocument(fullDocument, context.revision, { page: 1 });
         start(() => deps.loadIcons(context, document));
         visit(document.nodes, (node) => {
             const data = node.data ?? {};
