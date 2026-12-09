@@ -7,9 +7,10 @@ import type { GitBookSiteContext } from '@/lib/context';
  * customizations that predate the setting.
  */
 export function isSiteMcpEnabled(context: Pick<GitBookSiteContext, 'customization'>): boolean {
+    // @ts-expect-error -- `mcp` isn't in the pinned @gitbook/api yet; remove when bumping it.
+    const enabled: boolean | undefined = context.customization.mcp?.enabled;
     return (
-        context.customization.mcp?.enabled ??
-        context.customization.pageActions.items.includes(CustomizationPageActionType.Mcp)
+        enabled ?? context.customization.pageActions.items.includes(CustomizationPageActionType.Mcp)
     );
 }
 

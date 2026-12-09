@@ -208,9 +208,7 @@ export type GitBookSiteContext = GitBookSpaceContext & {
     visibleSections: null | SiteSections;
 
     /** Customizations of the site. */
-    customization: SiteCustomizationSettings & {
-        mcp?: { enabled: boolean };
-    };
+    customization: SiteCustomizationSettings;
 
     /** Structure of the site. */
     structure: SiteStructure;
