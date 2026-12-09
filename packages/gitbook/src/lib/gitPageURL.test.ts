@@ -59,11 +59,19 @@ describe('findGitPageURLTarget', () => {
         'https://github.com.evil.test/acme/docs/tree/main/api/auth.md',
         'https://gitlab.com/group/sub/docs/-/blob/release/v2/api/auth.md',
     ])('matches a project directory in any repository, ref or host: %s', (url) => {
-        expect(findGitPageURLTarget(url, SPACES)).toEqual({
-            space: 'b',
-            path: 'api/auth.md',
-            anchor: undefined,
-        });
+        const target = findGitPageURLTarget(url, SPACES);
+        expect(target?.space).toBe('b');
+        expect(target && matchesGitPageURLTargetPath(target, 'api/auth.md')).toBe(true);
+        expect(target && matchesGitPageURLTargetPath(target, 'api/other.md')).toBe(false);
+    });
+
+    it('lets the page lookup find the path after a ref that ends like the project directory', () => {
+        const target = findGitPageURLTarget(
+            'https://github.com/old/docs/tree/feature/api/api/auth.md',
+            SPACES
+        );
+        expect(target?.space).toBe('b');
+        expect(target && matchesGitPageURLTargetPath(target, 'api/auth.md')).toBe(true);
     });
 
     it('matches a project directory link to its README page', () => {

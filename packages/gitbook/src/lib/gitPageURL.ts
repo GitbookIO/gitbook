@@ -11,7 +11,7 @@ export interface GitPageURLTarget {
     space: string;
     path: string;
     anchor?: string;
-    /** Previous project URLs do not distinguish a slash-containing ref from the file path. */
+    /** Previous project URLs, and URLs matched by project directory, do not distinguish a slash-containing ref from the file path. */
     pathIncludesRef?: boolean;
 }
 
@@ -224,24 +224,27 @@ function findGitPageURLTargetByDirectory(
         return directory ? [{ space: space.id, directory }] : [];
     });
 
-    // A ref can contain slashes: take the shortest one followed by a project directory.
+    // A ref can contain slashes, so the path may start after any of its segments: keep them all
+    // and let the page lookup pick the one a page has, as long as they agree on the space.
     const segments = refAndPath.split('/');
+    const owners = new Set<string>();
     for (let index = 1; index < segments.length; index++) {
         const filePath = decodeGitPath(segments.slice(index).join('/'))?.replace(/\/$/, '');
-        if (!filePath) {
-            continue;
+        const matches = filePath
+            ? directories.filter(
+                  ({ directory }) => filePath === directory || filePath.startsWith(`${directory}/`)
+              )
+            : [];
+        const longest = Math.max(...matches.map(({ directory }) => directory.length));
+        for (const { space, directory } of matches) {
+            if (directory.length === longest) {
+                owners.add(space);
+            }
         }
-        const owners = directories.filter(
-            ({ directory }) => filePath === directory || filePath.startsWith(`${directory}/`)
-        );
-        if (owners.length === 0) {
-            continue;
-        }
-        const longest = Math.max(...owners.map(({ directory }) => directory.length));
-        const owner = new Set(
-            owners.filter(({ directory }) => directory.length === longest).map(({ space }) => space)
-        );
-        return owner.size === 1 ? { space: [...owner][0]!, path: filePath, anchor } : null;
+    }
+    const fullPath = decodeGitPath(refAndPath)?.replace(/\/$/, '');
+    if (owners.size === 1 && fullPath) {
+        return { space: [...owners][0]!, path: fullPath, anchor, pathIncludesRef: true };
     }
     return null;
 }
