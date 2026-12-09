@@ -6,7 +6,7 @@ import { colorScale } from '@gitbook/colors';
 
 import type { GitBookSiteContext } from '@/lib/context';
 import { getEmojiForCode } from '@/lib/emojis';
-import { computeImageFonts, loadFallbackFonts } from '@/lib/imageFonts';
+import { computeImageFonts } from '@/lib/imageFonts';
 import { getResizedImageURL } from '@/lib/images';
 import { tcls } from '@/lib/tailwind';
 
@@ -76,7 +76,7 @@ export async function serveIcon(context: GitBookSiteContext, req: Request) {
     const regularText = '';
     const boldText =
         'emoji' in customization.favicon ? '' : context.site.title.slice(0, 1).toUpperCase();
-    const { fontFamily, fonts } = await computeImageFonts(customization, {
+    const { fontFamily, ...fontOptions } = await computeImageFonts(customization, {
         regularText,
         boldText,
     });
@@ -88,8 +88,7 @@ export async function serveIcon(context: GitBookSiteContext, req: Request) {
         {
             width: size.width,
             height: size.height,
-            fonts: fonts.length ? fonts : undefined,
-            loadFallbackFonts,
+            ...fontOptions,
             headers: {
                 'cache-tag': [
                     getCacheTag({
@@ -120,8 +119,6 @@ export function SiteDefaultIcon(props: {
     const primaryScale = colorScale(customization.styling.primaryColor[options.theme], {
         darkMode: options.theme === 'dark',
     });
-
-    console.log('options', options);
 
     return (
         <div

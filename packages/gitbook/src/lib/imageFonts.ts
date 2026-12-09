@@ -34,7 +34,7 @@ export async function computeImageFonts(
             ])
         ).filter(filterOutNullable);
 
-        return { fontFamily, fonts } as const;
+        return { fontFamily, fonts, loadFallbackFonts } as const;
     }
 
     // Custom fonts
@@ -47,7 +47,7 @@ export async function computeImageFonts(
                 const { weight, sources } = face;
                 // Takumi's WebAssembly build, used on Cloudflare, can't read WOFF
                 const source = sources.find(
-                    (source) => source.format !== 'woff' && !source.url.endsWith('.woff')
+                    (candidate) => candidate.format !== 'woff' && !candidate.url.endsWith('.woff')
                 );
                 if (!source) {
                     return null;
@@ -58,16 +58,18 @@ export async function computeImageFonts(
         )
     ).filter(filterOutNullable);
 
-    return { fontFamily: 'CustomFont', fonts } as const;
+    return { fontFamily: 'CustomFont', fonts, loadFallbackFonts } as const;
 }
 
 const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const HAN = /\p{Script=Han}/u;
+const MATH_SYMBOL = /\p{Sm}/u;
+const OTHER_SYMBOL = /\p{So}/u;
 
 /**
  * Noto family for each script the site fonts may not cover, matching what next/og loaded.
  */
-const FALLBACK_FAMILIES: [script: RegExp, family: string][] = [
+const SCRIPT_FAMILIES: [script: RegExp, family: string][] = [
     [KANA, 'Noto Sans JP'],
     [/\p{Script=Hangul}/u, 'Noto Sans KR'],
     [/\p{Script=Arabic}/u, 'Noto Sans Arabic'],
@@ -81,66 +83,44 @@ const FALLBACK_FAMILIES: [script: RegExp, family: string][] = [
     [/\p{Script=Malayalam}/u, 'Noto Sans Malayalam'],
 ];
 
-const OTHER_FALLBACK_FAMILIES = [
-    'Noto Sans',
-    'Noto Sans Symbols',
-    'Noto Sans Symbols 2',
-    'Noto Sans Math',
-];
+function getFallbackFamilies(character: string, hasKana: boolean): string[] {
+    // Next to kana, Han characters take their Japanese forms; Simplified Chinese covers the rest
+    if (HAN.test(character)) {
+        return hasKana ? ['Noto Sans JP', 'Noto Sans SC'] : ['Noto Sans SC'];
+    }
+    if (MATH_SYMBOL.test(character)) {
+        return ['Noto Sans Math'];
+    }
+    if (OTHER_SYMBOL.test(character)) {
+        return ['Noto Sans Symbols', 'Noto Sans Symbols 2'];
+    }
+
+    const match = SCRIPT_FAMILIES.find(([script]) => script.test(character));
+    return [match ? match[1] : 'Noto Sans'];
+}
 
 /**
  * Load Noto fonts from Google Fonts for the characters that no loaded font draws.
  */
-export async function loadFallbackFonts(characters: string[]) {
-    // Each family is requested for its own characters only: Google Fonts fails a font request
-    // when the family has none of them.
-    const textByFamily = new Map<string, string>();
-    const add = (family: string, character: string) => {
-        textByFamily.set(family, (textByFamily.get(family) ?? '') + character);
-    };
-
-    // Next to kana, Han characters take their Japanese forms, so the Japanese font goes first.
-    // Simplified Chinese still covers the characters it lacks.
+async function loadFallbackFonts(characters: string[]) {
     const hasKana = characters.some((character) => KANA.test(character));
-    if (hasKana) {
-        textByFamily.set('Noto Sans JP', '');
-    }
-
-    for (const character of characters) {
-        if (HAN.test(character)) {
-            if (hasKana) {
-                add('Noto Sans JP', character);
-            }
-            add('Noto Sans SC', character);
-            continue;
-        }
-
-        const match = FALLBACK_FAMILIES.find(([script]) => script.test(character));
-        for (const family of match ? [match[1]] : OTHER_FALLBACK_FAMILIES) {
-            add(family, character);
-        }
-    }
-
-    const fonts = await Promise.all(
-        Array.from(textByFamily, async ([name, text]) => {
-            try {
-                const subsets = await googleFonts({
-                    families: [{ name, weight: [400, 700] }],
-                    text,
-                    // Without it, a stalled request holds the image for the 30s default
-                    timeout: 5_000,
-                });
-                // Download now: a failed font is dropped here, instead of failing the whole image
-                return await Promise.all(
-                    subsets.map(async (subset) => ({ ...subset, data: await subset.data() }))
-                );
-            } catch {
-                return [];
-            }
-        })
+    const families = new Set(
+        characters.flatMap((character) => getFallbackFamilies(character, hasKana))
     );
 
-    return fonts.flat();
+    try {
+        const subsets = await googleFonts({
+            families: Array.from(families, (name) => ({ name, weight: [400, 700] })),
+            text: characters.join(''),
+            // One deadline for the stylesheet and the font files, instead of the 30s default per request
+            signal: AbortSignal.timeout(5_000),
+        });
+        // Google Fonts fails the file of a family that has none of the characters: render without it
+        return subsets.map((subset) => ({ ...subset, optional: true }));
+    } catch {
+        // Missing glyphs are better than failing the whole image
+        return undefined;
+    }
 }
 
 async function loadGoogleFont(input: {

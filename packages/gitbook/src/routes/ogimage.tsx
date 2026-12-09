@@ -10,7 +10,7 @@ import { SiteDefaultIcon } from './icon';
 import { type PageParams, fetchPageData } from '@/components/SitePage';
 import { getAssetURL } from '@/lib/assets';
 import type { GitBookSiteContext } from '@/lib/context';
-import { computeImageFonts, loadFallbackFonts } from '@/lib/imageFonts';
+import { computeImageFonts } from '@/lib/imageFonts';
 import {
     type ResizeImageOptions,
     SizableImageAction,
@@ -155,7 +155,7 @@ export async function serveOGImage(baseContext: GitBookSiteContext, params: Page
         );
     };
 
-    const [favicon, logo, { fontFamily, fonts }] = await Promise.all([
+    const [favicon, logo, { fontFamily, ...fontOptions }] = await Promise.all([
         faviconLoader(),
         logoLoader(),
         fontLoader(),
@@ -211,8 +211,7 @@ export async function serveOGImage(baseContext: GitBookSiteContext, params: Page
         {
             width: 1200,
             height: 630,
-            fonts: fonts.length ? fonts : undefined,
-            loadFallbackFonts,
+            ...fontOptions,
             headers: {
                 // We don't want to cache the image for too long in the browser
                 'cache-control': 'public, max-age=300, s-maxage=31536000',
