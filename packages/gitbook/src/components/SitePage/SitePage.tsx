@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { notFound, redirect } from 'next/navigation';
+import { Suspense } from 'react';
 
 import {
     CustomizationDefaultThemeMode,
@@ -18,6 +19,7 @@ import {
     getPathnameParam,
 } from './fetch';
 import { PageClientLayout } from './PageClientLayout';
+import { SitePageSkeleton } from './SitePageSkeleton';
 import { getPageFullTitle } from './title';
 import { PaginatedUpdatesProvider } from '@/components/DocumentView/PaginatedUpdates';
 import { UpdatesFilterProvider } from '@/components/DocumentView/UpdatesFilter';
@@ -84,6 +86,33 @@ export type PageMetaLinks = {
  * Fetch and render a page.
  */
 export async function SitePage(props: SitePageProps & { staticRoute: boolean }) {
+    const resolved = await resolveSitePageTarget(props);
+    if (!props.staticRoute && !props.updatesPage) {
+        return (
+            <Suspense fallback={<SitePageSkeleton />}>
+                <SitePageContent
+                    resolved={resolved}
+                    staticRoute={props.staticRoute}
+                    updatesPage={props.updatesPage}
+                />
+            </Suspense>
+        );
+    }
+
+    return (
+        <SitePageContent
+            resolved={resolved}
+            staticRoute={props.staticRoute}
+            updatesPage={props.updatesPage}
+        />
+    );
+}
+
+async function SitePageContent(props: {
+    resolved: ResolvedSitePageTarget;
+    staticRoute: boolean;
+    updatesPage?: number;
+}) {
     const {
         context,
         page,
@@ -98,7 +127,7 @@ export async function SitePage(props: SitePageProps & { staticRoute: boolean }) 
         filterableTags,
         pagination,
         updatesBaseHref,
-    } = await getSitePageData(props);
+    } = await loadSitePageContent(props.resolved, props.updatesPage);
     const headerOffset = { sectionsHeader: withSections, topHeader: withTopHeader };
     const filterableTagSlugs = filterableTags.map((tag) => tag.slug);
     let content = (
@@ -351,10 +380,17 @@ export async function generateSitePageNotFoundMetadata(
  * Fetches all the data required to render the site page.
  */
 export async function getSitePageData(props: SitePageProps) {
-    const { context, pageTarget, pageMetaLinks } = await getPageDataWithFallback({
-        context: props.context,
-        pagePathParams: props.pageParams,
-    });
+    const resolved = await resolveSitePageTarget(props);
+    return loadSitePageContent(resolved, props.updatesPage);
+}
+
+type ResolvedSitePageTarget = Awaited<ReturnType<typeof resolveSitePageTarget>>;
+
+/**
+ * Resolve the target page and handle missing-page 404s and canonical redirects before streaming.
+ */
+async function resolveSitePageTarget(props: SitePageProps) {
+    const { context, pageTarget } = await fetchPageData(props.context, props.pageParams);
 
     const rawPathname = getPathnameParam(props.pageParams);
     if (!pageTarget) {
@@ -370,27 +406,39 @@ export async function getSitePageData(props: SitePageProps) {
             }
             notFound();
         }
-    } else {
-        const customHomePage = resolveSiteSpaceCustomHomePage(
-            context.siteSpace,
-            context.revision.pages
-        );
-        // Without a custom home page, a page has a single canonical path. With one, the custom
-        // home page also gains the site space's root as a valid alias.
-        const expectedPagePaths = customHomePage
-            ? getSiteSpacePagePaths(context.siteSpace, context.revision.pages, pageTarget.page)
-            : [getPagePath(context.revision.pages, pageTarget.page)];
-
-        if (!expectedPagePaths.includes(rawPathname)) {
-            redirect(
-                context.linker.toPathForPage({
-                    pages: context.revision.pages,
-                    page: pageTarget.page,
-                })
-            );
-        }
     }
 
+    const customHomePage = resolveSiteSpaceCustomHomePage(
+        context.siteSpace,
+        context.revision.pages
+    );
+    // Without a custom home page, a page has a single canonical path. With one, the custom
+    // home page also gains the site space's root as a valid alias.
+    const expectedPagePaths = customHomePage
+        ? getSiteSpacePagePaths(context.siteSpace, context.revision.pages, pageTarget.page)
+        : [getPagePath(context.revision.pages, pageTarget.page)];
+
+    if (!expectedPagePaths.includes(rawPathname)) {
+        redirect(
+            context.linker.toPathForPage({
+                pages: context.revision.pages,
+                page: pageTarget.page,
+            })
+        );
+    }
+
+    return {
+        context,
+        pageTarget,
+        rawPathname,
+    };
+}
+
+async function loadSitePageContent(
+    resolved: ResolvedSitePageTarget,
+    updatesPage: number | undefined
+) {
+    const { context, pageTarget, rawPathname } = resolved;
     const { customization, visibleSections } = context;
     const { page, ancestors } = pageTarget;
 
@@ -404,7 +452,10 @@ export async function getSitePageData(props: SitePageProps) {
 
     const withSections = Boolean(visibleSections && visibleSections.list.length > 0);
 
-    const fullDocument = await getPageDocument(context, page);
+    const [pageMetaLinks, fullDocument] = await Promise.all([
+        resolvePageMetaLinks(context, page.id),
+        getPageDocument(context, page),
+    ]);
     const pageHref = context.linker.toPathForPagePath({ path: rawPathname });
     let filterableTags: RevisionTag[] = [];
     let document = fullDocument;
@@ -416,12 +467,12 @@ export async function getSitePageData(props: SitePageProps) {
             fullDocument,
             context.revision,
             {
-                page: props.updatesPage ?? 1,
+                page: updatesPage ?? 1,
             }
         ));
     }
 
-    if (eligibility?.status === 'skipped' || pagination || props.updatesPage) {
+    if (eligibility?.status === 'skipped' || pagination || updatesPage) {
         const logger = getLogger().subLogger('updatesPagination', {
             labels: { siteId: context.site.id, pageId: page.id },
         });
@@ -432,10 +483,10 @@ export async function getSitePageData(props: SitePageProps) {
                 updatesBlocks: eligibility.updatesBlocks,
             });
         }
-        if (props.updatesPage && (!pagination || pagination.isClamped)) {
+        if (updatesPage && (!pagination || pagination.isClamped)) {
             const targetPage = pagination?.page ?? 1;
             logger.info('Redirected out-of-range updates page', {
-                requestedPage: props.updatesPage,
+                requestedPage: updatesPage,
                 targetPage,
             });
             if (targetPage > 1) {
