@@ -21,8 +21,8 @@ export type LLMsIndexNode = {
 
 export type LLMsIndexFile = {
     title: string;
-    /** Rendered as the summary blockquote below the title. */
-    summary?: PhrasingContent[];
+    /** Paragraphs of the summary blockquote below the title; empty ones are left out. */
+    summary?: PhrasingContent[][];
     /** URL this file is served at, so nodes sharing it are never collapsed into a link to itself. */
     url: string;
     nodes: LLMsIndexNode[];
@@ -211,15 +211,19 @@ class MaxHeap<T> {
 }
 
 function renderFile(file: LLMsIndexFile, collapsed: Set<LLMsIndexNode>): string {
+    const summary = file.summary?.filter((paragraph) => paragraph.length > 0) ?? [];
     const head: Root = {
         type: 'root',
         children: [
             { type: 'heading', depth: 1, children: [{ type: 'text', value: file.title }] },
-            ...(file.summary && file.summary.length > 0
+            ...(summary.length > 0
                 ? [
                       {
                           type: 'blockquote' as const,
-                          children: [{ type: 'paragraph' as const, children: file.summary }],
+                          children: summary.map((children) => ({
+                              type: 'paragraph' as const,
+                              children,
+                          })),
                       },
                   ]
                 : []),

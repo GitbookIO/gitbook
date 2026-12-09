@@ -52,9 +52,12 @@ export async function serveLLMsTxt(context: GitBookSiteContext, pagePath?: strin
 }
 
 /**
- * Agents read the summary first, so it points them to the whole-site index and the MCP server.
+ * Agents read the summary first, so it says what the site covers, then points them to the
+ * whole-site index and the MCP server.
  */
-function getSummary(context: GitBookSiteContext, rootURL: string | undefined): PhrasingContent[] {
+function getSummary(context: GitBookSiteContext, rootURL: string | undefined): PhrasingContent[][] {
+    // Parsers read only the first line as the summary, so the description gets its own paragraph.
+    const description = rootURL ? undefined : getSiteDescription(context);
     const summary: PhrasingContent[] = [];
     if (rootURL) {
         summary.push({
@@ -73,7 +76,20 @@ function getSummary(context: GitBookSiteContext, rootURL: string | undefined): P
             { type: 'text', value: '.' }
         );
     }
-    return summary;
+    return [description ? [{ type: 'text', value: description }] : [], summary];
+}
+
+function getSiteDescription(context: GitBookSiteContext): string | undefined {
+    const { customization, locale } = context;
+    return getLocalizedDescription(
+        {
+            // @ts-expect-error -- `description` isn't in the pinned @gitbook/api yet; remove when bumping it.
+            description: customization.description,
+            // @ts-expect-error -- `localizedDescription` isn't in the pinned @gitbook/api yet; remove when bumping it.
+            localizedDescription: customization.localizedDescription,
+        },
+        locale
+    );
 }
 
 async function getLLMsIndex(
