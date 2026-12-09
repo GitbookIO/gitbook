@@ -9,7 +9,7 @@ import { parseOpenAPIV3 } from './v3';
  */
 export async function convertOpenAPIV2ToOpenAPIV3(
     input: ParseOpenAPIInput
-): Promise<ParseOpenAPIResult> {
+): Promise<Omit<ParseOpenAPIResult, 'infoVersion'>> {
     const result = upgradeFromInput(input);
     return parseOpenAPIV3({ ...input, rootURL: input.rootURL, value: result.specification! });
 }
