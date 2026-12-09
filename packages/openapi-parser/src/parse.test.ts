@@ -114,6 +114,38 @@ describe('#parseOpenAPI', () => {
         ]);
     });
 
+    it('resolves relative references against the folder of the referencing document', async () => {
+        const urls: string[] = [];
+        await parseOpenAPI({
+            value: {
+                openapi: '3.0.3',
+                info: { title: 'Test', version: '1.0.0' },
+                paths: {},
+                components: {
+                    schemas: {
+                        Pet: { $ref: './schemas/pet.json' },
+                    },
+                },
+            },
+            rootURL: 'https://example.com/api/openapi.json',
+            options: {
+                fetch: async (url) => {
+                    urls.push(url);
+                    return new Response(
+                        url.endsWith('/pet.json')
+                            ? '{"type":"object","properties":{"tag":{"$ref":"./tag.json"}}}'
+                            : '{"type":"object"}'
+                    );
+                },
+            },
+        });
+
+        expect(urls).toEqual([
+            'https://example.com/api/schemas/pet.json',
+            'https://example.com/api/schemas/tag.json',
+        ]);
+    });
+
     it('preserves absolute reference URLs and fetches trailing-newline refs', async () => {
         const urls: string[] = [];
         const { filesystem } = await parseOpenAPI({
