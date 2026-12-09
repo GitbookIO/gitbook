@@ -155,7 +155,7 @@ export function CookiesToast(props: { privacyPolicy?: string }) {
                         'hover:bg-tint-hover'
                     )}
                 />
-                <div className="mt-6 flex flex-row gap-3 sm:mt-3 sm:gap-2">
+                <div className="mt-3 flex flex-row gap-2">
                     <Button
                         variant="primary"
                         size="small"
@@ -164,7 +164,6 @@ export function CookiesToast(props: { privacyPolicy?: string }) {
                             onUpdateState(true);
                         }}
                         label={tString(language, 'cookies_accept')}
-                        className={tcls('flex-1', 'sm:flex-initial')}
                     />
                     <Button
                         variant="secondary"
@@ -174,7 +173,6 @@ export function CookiesToast(props: { privacyPolicy?: string }) {
                             onUpdateState(false);
                         }}
                         label={tString(language, 'cookies_reject')}
-                        className={tcls('flex-1', 'sm:flex-initial')}
                     />
                 </div>
             </div>
