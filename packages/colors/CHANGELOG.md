@@ -1,5 +1,11 @@
 # @gitbook/colors
 
+## 0.4.6
+
+### Patch Changes
+
+- 5f16a35: Improve WCAG contrast across published documentation navigation, disabled buttons, and empty task-list checkboxes.
+
 ## 0.4.5
 
 ### Patch Changes
