@@ -84,10 +84,7 @@ export function SearchContainer({
         withAI,
         withSearchAI,
         scopeControl,
-    } = useSearchController(searchProps, {
-        requestsEnabled: visible,
-        withAskEntries: !withFullScreen,
-    });
+    } = useSearchController(searchProps, { requestsEnabled: visible });
     const uiAssistants = assistants.filter((assistant) => assistant.ui === true);
     // The full-screen search has no AI yet: an AI search answer opens in the popover.
     const fullScreen = withFullScreen && !showAsk;
@@ -110,18 +107,22 @@ export function SearchContainer({
         'mod+i',
         (e) => {
             e.preventDefault();
-            // The full-screen search lists no "Ask" entries, but its query goes to the assistant too.
-            if (state?.open && query && (fullScreen ? assistants.length > 0 : askCount > 0)) {
+            if (state?.open && query && askCount > 0) {
                 askInAssistant();
                 return;
             }
-            if (fullScreen && state?.open) {
-                // The assistant opens beside the page, which the full-screen search covers. It
-                // updates the search state too, so only once the close has been applied.
-                void close().then(() => assistants[0]?.open());
+            const assistant = assistants[0];
+            if (!assistant) {
                 return;
             }
-            assistants[0]?.open();
+            if (fullScreen && state?.open) {
+                // The assistant opens beside the page, under the full-screen search. Wait for the
+                // close to render: `setSearchState` builds on the rendered state, which some
+                // assistants update too.
+                void close().then(() => assistant.open());
+                return;
+            }
+            assistant.open();
         },
         {
             enableOnFormTags: true,
@@ -196,6 +197,7 @@ export function SearchContainer({
         fullScreen && (isSearchOpen || wasSearchOpened) ? (
             <SearchFullScreen
                 open={isSearchOpen}
+                query={query}
                 // `close` navigates to its argument: keep the Close button's click event out of it.
                 onClose={() => close()}
                 input={frameInput}

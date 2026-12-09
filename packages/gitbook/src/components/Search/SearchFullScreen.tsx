@@ -3,7 +3,9 @@
 import { Dialog } from '@base-ui/react/dialog';
 import React from 'react';
 
+import { useAI } from '../AI';
 import { Button } from '../primitives';
+import { SearchAskBar } from './SearchAskBar';
 import { SearchFullScreenTabs } from './SearchFullScreenTabs';
 import { SearchResults, type SearchResultsRef } from './SearchResults';
 import type { SearchScopeControlProps } from './SearchScopeControl';
@@ -20,6 +22,7 @@ const CONTAINER_CLASSNAME = 'mx-auto flex w-full max-w-4xl px-4 sm:px-6';
  */
 export function SearchFullScreen(props: {
     open: boolean;
+    query: string;
     /** Resolves once the search state has been updated. */
     onClose: () => Promise<unknown>;
     /** The search input, wired to the search like the popover's. */
@@ -38,6 +41,7 @@ export function SearchFullScreen(props: {
 }) {
     const {
         open,
+        query,
         onClose,
         input,
         results,
@@ -52,6 +56,7 @@ export function SearchFullScreen(props: {
         scope,
     } = props;
     const language = useLanguage();
+    const { assistants } = useAI();
 
     const listRef = React.useRef<HTMLDivElement>(null);
     const highlightRef = React.useRef<HTMLDivElement>(null);
@@ -141,6 +146,24 @@ export function SearchFullScreen(props: {
                             </div>
                         </div>
                     </div>
+                    {query && assistants.length > 0 ? (
+                        <div className="shrink-0 border-t border-tint-subtle">
+                            <div className={tcls(CONTAINER_CLASSNAME, 'flex-col py-2')}>
+                                <div className="-mx-3 flex flex-col">
+                                    {assistants.map((assistant, index) => (
+                                        <SearchAskBar
+                                            key={assistant.id}
+                                            query={query}
+                                            assistant={assistant}
+                                            active={cursor === results.length + index}
+                                            onHover={() => onResultHover(results.length + index)}
+                                            onSelect={onResultSelect}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    ) : null}
                 </Dialog.Popup>
             </Dialog.Portal>
         </Dialog.Root>
