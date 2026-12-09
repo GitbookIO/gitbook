@@ -85,7 +85,8 @@ export function CookiesToast(props: { privacyPolicy?: string }) {
                 // Mobile: a full-width bottom sheet over a half-transparent gray scrim.
                 'fixed',
                 'inset-0',
-                'z-[2147483000]',
+                // Max 32-bit z-index so the banner stays above Intercom's injected launcher.
+                'z-[2147483647]',
                 'flex',
                 'flex-col',
                 'justify-end',
