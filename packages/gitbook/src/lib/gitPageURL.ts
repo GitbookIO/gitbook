@@ -206,10 +206,11 @@ function findPreviousGitPath(url: URL, previous: URL): string | null {
 }
 
 /**
- * Match a tree or blob URL of any host, repository and ref by the project directory its path is
- * in. An import stores a link it cannot resolve as a URL of the space's repository, which must
- * keep resolving once the site syncs with another repository or provider. A space at the
- * repository root is left out, as it would claim the files of every repository.
+ * Match a tree URL of any host, repository and ref by the project directory its path is in. An
+ * import stores a link it cannot resolve as a tree URL of the space's repository, which must keep
+ * resolving once the site syncs with another repository or provider. Blob URLs are what authors
+ * copy from a provider, so they are left alone. A space at the repository root is left out, as it
+ * would claim the files of every repository.
  */
 function findGitPageURLTargetByDirectory(
     url: URL,
@@ -218,8 +219,8 @@ function findGitPageURLTargetByDirectory(
 ): GitPageURLTarget | null {
     // GitLab: /group/subgroup/repo/-/tree/<ref>/<path>, GitHub: /owner/repo/tree/<ref>/<path>
     const refAndPath =
-        url.pathname.match(/^\/.+?\/-\/(?:tree|blob)\/(.+)$/)?.[1] ??
-        url.pathname.match(/^\/[^/]+\/[^/]+\/(?:tree|blob)\/(.+)$/)?.[1];
+        url.pathname.match(/^\/.+?\/-\/tree\/(.+)$/)?.[1] ??
+        url.pathname.match(/^\/[^/]+\/[^/]+\/tree\/(.+)$/)?.[1];
     if (!refAndPath) {
         return null;
     }

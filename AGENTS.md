@@ -144,7 +144,7 @@ Linting uses Oxlint and formatting uses Oxfmt. Always run `bun run format` befor
 
 ## Git Sync links
 
-An import stores a relative link it cannot resolve as a tree/blob URL of the repository at that time, and Git Sync keeps no history of earlier repositories. Resolve such a URL by the non-root space project directory its path falls in, whatever its host, repository and ref, so links survive repository and provider switches. Keep the URL when its possible ref/path splits identify more than one page.
+An import stores a relative link it cannot resolve as a tree/blob URL of the repository at that time, and Git Sync keeps no history of earlier repositories. Resolve such a URL by the non-root space project directory its path falls in, whatever its host, repository and ref, so links survive repository and provider switches. Only tree URLs qualify: imports never write blob URLs, which are what authors copy from a provider. Keep the URL when its possible ref/path splits identify more than one page.
 
 ## Comments
 

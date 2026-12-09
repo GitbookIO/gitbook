@@ -52,7 +52,7 @@ import { type GitBookLinker, createLinker, linkerWithAbsoluteURLs } from '@/lib/
 
 // The spaces of each site that can own a repository URL, and the hosts of their repositories.
 // The path of a GitHub or GitLab tree or blob URL.
-const GIT_TREE_URL_PATH = /^https?:\/\/[^/]+\/[^?#]+\/(?:tree|blob)\//;
+const GIT_TREE_URL_PATH = /^https?:\/\/[^/]+\/[^?#]+\/tree\//;
 
 const siteGitSpaces = new WeakMap<
     SiteStructure,

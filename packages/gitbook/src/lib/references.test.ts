@@ -978,12 +978,19 @@ describe('repository page links', () => {
         for (const url of [
             ref.url.replace('/main/', '/preview/'),
             ref.url.replace('/acme/', '/other/'),
-            'https://gitlab.com/acme/docs/-/blob/release/v2/api/auth.md#tokens',
+            'https://gitlab.com/acme/docs/-/tree/release/v2/api/auth.md#tokens',
         ]) {
             expect((await resolveContentRef({ kind: 'url', url }, context))?.href).toBe(
                 '/api/authentication#tokens'
             );
         }
+    });
+
+    it('keeps a blob URL of another repository', async () => {
+        const { context, getRevision } = fixture();
+        const url = 'https://github.com/other/docs/blob/main/api/auth.md#tokens';
+        expect((await resolveContentRef({ kind: 'url', url }, context))?.href).toBe(url);
+        expect(getRevision).not.toHaveBeenCalled();
     });
 
     it('keeps an ambiguous old-ref link when two pages match', async () => {

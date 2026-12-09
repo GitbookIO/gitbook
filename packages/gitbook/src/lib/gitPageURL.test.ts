@@ -54,10 +54,17 @@ describe('findGitPageURLTarget', () => {
     });
 
     it.each([
+        'https://github.com/other/docs/blob/main/api/auth.md',
+        'https://gitlab.com/group/sub/docs/-/blob/release/v2/api/auth.md',
+    ])('leaves a blob URL of another repository alone: %s', (url) => {
+        expect(findGitPageURLTarget(url, SPACES)).toBeNull();
+    });
+
+    it.each([
         'https://github.com/other/docs/tree/main/api/auth.md',
         'https://github.com/acme/docs/tree/preview/api/auth.md',
         'https://github.com.evil.test/acme/docs/tree/main/api/auth.md',
-        'https://gitlab.com/group/sub/docs/-/blob/release/v2/api/auth.md',
+        'https://gitlab.com/group/sub/docs/-/tree/release/v2/api/auth.md',
     ])('matches a project directory in any repository, ref or host: %s', (url) => {
         const target = findGitPageURLTarget(url, SPACES);
         expect(target?.space).toBe('b');
