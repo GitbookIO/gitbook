@@ -1,42 +1,20 @@
-import { imageSize } from 'image-size';
-import { redirect } from 'next/navigation';
-
-import { CustomizationDefaultThemeMode, CustomizationHeaderPreset } from '@gitbook/api';
-import { getCacheTag } from '@gitbook/cache-tags';
+import { CustomizationHeaderPreset, type RevisionPageDocument } from '@gitbook/api';
 import { colorContrast } from '@gitbook/colors';
 
-import { SiteDefaultIcon } from './icon';
-import { type PageParams, fetchPageData } from '@/components/SitePage';
+import { SiteDefaultIcon } from '../icon';
+import { fetchImage, getTheme } from './shared';
 import { getAssetURL } from '@/lib/assets';
 import type { GitBookSiteContext } from '@/lib/context';
 import { computeImageFonts } from '@/lib/imageFonts';
-import { renderImageResponse } from '@/lib/imageResponse';
-import {
-    type ResizeImageOptions,
-    SizableImageAction,
-    checkIsSizableImageURL,
-    getResizedImageURL,
-    resizeImage,
-} from '@/lib/images';
-import { getExtension } from '@/lib/paths';
 
 /**
- * Render the OpenGraph image for a site content.
+ * Render the default style of the social preview image.
  */
-export async function serveOGImage(baseContext: GitBookSiteContext, params: PageParams) {
-    const { context, pageTarget } = await fetchPageData(baseContext, params);
-    const { customization, site, imageResizer } = context;
-    const page = pageTarget?.page;
-
-    // If user configured a custom social preview, we redirect to it.
-    if (customization.socialPreview.url) {
-        redirect(
-            await getResizedImageURL(imageResizer, customization.socialPreview.url, {
-                width: 1200,
-                height: 630,
-            })
-        );
-    }
+export async function renderDefaultOGImage(
+    context: GitBookSiteContext,
+    page: RevisionPageDocument | undefined
+) {
+    const { customization, site } = context;
 
     // Compute all text to load only the necessary fonts
     const pageTitle = page
@@ -161,7 +139,7 @@ export async function serveOGImage(baseContext: GitBookSiteContext, params: Page
         fontLoader(),
     ]);
 
-    return renderImageResponse(
+    const element = (
         <div
             tw={`justify-between p-20 relative w-full h-full flex flex-col bg-[${colors.background}] text-[${colors.body}]`}
             style={{
@@ -207,27 +185,10 @@ export async function serveOGImage(baseContext: GitBookSiteContext, params: Page
                     <h2 tw="text-4xl mb-0 mt-8 w-[75%] font-normal">{pageDescription}</h2>
                 ) : null}
             </div>
-        </div>,
-        {
-            width: 1200,
-            height: 630,
-            ...fontOptions,
-            headers: {
-                // We don't want to cache the image for too long in the browser
-                'cache-control': 'public, max-age=300, s-maxage=31536000',
-                'cache-tag': [
-                    getCacheTag({
-                        tag: 'site',
-                        site: baseContext.site.id,
-                    }),
-                    getCacheTag({
-                        tag: 'space',
-                        space: baseContext.space.id,
-                    }),
-                ].join(','),
-            },
-        }
+        </div>
     );
+
+    return { element, fontOptions };
 }
 
 // oxlint-disable-next-line typescript/no-explicit-any
@@ -259,79 +220,4 @@ async function fetchStaticImage(url: string) {
 
         return image;
     });
-}
-
-// Takumi can't decode AVIF, so those images go through the image resizer to become PNG
-const UNSUPPORTED_IMAGE_EXTENSIONS = new Set(['.avif']);
-const SUPPORTED_IMAGE_TYPES = [
-    'image/png',
-    'image/apng',
-    'image/jpeg',
-    'image/gif',
-    'image/webp',
-    'image/svg+xml',
-];
-
-/**
- * Fetch an image from a URL and inline it as a data URL, with the dimensions to lay it out.
- */
-async function fetchImage(url: string, options?: ResizeImageOptions) {
-    // Skip early some images to avoid fetching them
-    const parsedURL = new URL(url);
-
-    let response: Response;
-    if (
-        UNSUPPORTED_IMAGE_EXTENSIONS.has(getExtension(parsedURL.pathname).toLowerCase()) ||
-        checkIsSizableImageURL(url) === SizableImageAction.Resize
-    ) {
-        response = await resizeImage(url, {
-            ...options,
-            format: 'png',
-            bypassSkipCheck: true, // Bypass the check to see if the image can be resized
-        });
-    } else {
-        response = await fetch(url);
-    }
-
-    // Filter out unsupported image types
-    const contentType = response.headers.get('content-type');
-    if (!contentType || !SUPPORTED_IMAGE_TYPES.some((type) => contentType.includes(type))) {
-        return null;
-    }
-
-    const arrayBuffer = await response.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-    const base64 = buffer.toString('base64');
-    const src = `data:${contentType};base64,${base64}`;
-
-    try {
-        const { width, height } = imageSize(buffer);
-        // If we provide a width and height in the options, we always want to use them
-        // The resize in cloudflare can fail and will fallback to the original size, which could stretch the image
-        // If the image is smaller than the requested size, it will also return the original image
-        if (
-            (options?.width && options.width !== width) ||
-            (options?.height && options.height !== height)
-        ) {
-            return {
-                src,
-                width: options.width,
-                height: options.height,
-            };
-        }
-        return { src, width: width, height: height };
-    } catch {
-        return null;
-    }
-}
-
-type Theme = CustomizationDefaultThemeMode.Dark | CustomizationDefaultThemeMode.Light;
-
-function getTheme(customization: GitBookSiteContext['customization']): Theme {
-    // If the theme is system, we use the light theme
-    if (customization.themes.default === CustomizationDefaultThemeMode.System) {
-        return CustomizationDefaultThemeMode.Light;
-    }
-
-    return customization.themes.default;
 }
