@@ -10,8 +10,26 @@ import type {
     OpenAPIWebhookData,
 } from './types';
 
+const HTTP_METHODS = new Set<string>([
+    'get',
+    'post',
+    'put',
+    'delete',
+    'patch',
+    'head',
+    'options',
+    'trace',
+]);
+
 export function checkIsReference(input: unknown): input is OpenAPIV3.ReferenceObject {
     return typeof input === 'object' && !!input && '$ref' in input;
+}
+
+/**
+ * Check if a string is an HTTP method that can hold an operation in an OpenAPI path item.
+ */
+export function isHttpMethod(method: string): method is OpenAPIV3.HttpMethods {
+    return HTTP_METHODS.has(method);
 }
 
 export function createStateKey(key: string, scope?: string) {

@@ -118,6 +118,53 @@ describe('#resolveOpenAPIOperation', () => {
         expect(resolved).toBe(null);
     });
 
+    it('should resolve to null for path item keys that are not HTTP methods or non-object operations', async () => {
+        const filesystem = await loadFixture({
+            openapi: '3.1.0',
+            info: { title: 'Records API', version: '1.0.0' },
+            paths: {
+                '/records': {
+                    summary: 'Records resource',
+                    description: 'Retrieves, updates, or deletes records.',
+                    get: { summary: 'List records', responses: { '200': { description: 'OK' } } },
+                },
+                '/records/{id}': {
+                    summary: 'Record resource',
+                    description: 'Retrieves, updates, or deletes records.',
+                    parameters: [
+                        { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+                    ],
+                    servers: [{ url: 'https://api.example.com' }],
+                    get: { summary: 'Get record', responses: { '200': { description: 'OK' } } },
+                },
+                '/malformed': {
+                    get: 'not an operation object',
+                },
+            },
+        });
+
+        const withoutCommonParams = await Promise.all(
+            ['description', 'summary', 'constructor', '__proto__'].map((method) =>
+                resolveOpenAPIOperation(filesystem, { path: '/records', method })
+            )
+        );
+        expect(withoutCommonParams).toEqual([null, null, null, null]);
+
+        const withCommonParams = await Promise.all(
+            ['description', 'summary', 'parameters', 'servers', 'constructor'].map((method) =>
+                resolveOpenAPIOperation(filesystem, { path: '/records/{id}', method })
+            )
+        );
+        expect(withCommonParams).toEqual([null, null, null, null, null]);
+
+        expect(
+            await resolveOpenAPIOperation(filesystem, { path: '/malformed', method: 'get' })
+        ).toBe(null);
+        expect(
+            await resolveOpenAPIOperation(filesystem, { path: '/records/{id}', method: 'GET' })
+        ).toMatchObject({ operation: { summary: 'Get record' } });
+    });
+
     it('should parse Swagger 2.0', async () => {
         const filesystem = await fetchFilesystem('https://petstore.swagger.io/v2/swagger.json');
         const resolved = await resolveOpenAPIOperation(filesystem, {
