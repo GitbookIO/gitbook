@@ -109,6 +109,12 @@ export type GitBookEmbeddableConfiguration = {
      * Display a close button inside the assistant.
      */
     closeButton?: boolean;
+
+    /**
+     * Background of the embed. `plain` removes the radial gradient at the bottom of the frame.
+     * Defaults to `default`.
+     */
+    background?: 'default' | 'plain';
 };
 
 /**

@@ -15,6 +15,7 @@ import type {
 import { integrationsAssistantTools } from '../Integrations';
 import { Button, LinkContext, type LinkContextType } from '../primitives';
 import { getChannel } from './channel';
+import { EmbeddableFrame, type EmbeddableFrameProps } from './EmbeddableFrame';
 import { DEFAULT_EMBEDDABLE_TABS, getEmbeddableLandingTab } from './getEmbeddableLandingTab';
 import { resolveEmbedPageLink } from './server-actions';
 import { useAI, useAIChatController } from '@/components/AI';
@@ -231,6 +232,15 @@ export function useEmbeddableLinkContext() {
     );
 
     return { hasDocsTab, linkContext };
+}
+
+/**
+ * Embeddable frame with the background configured by the parent window.
+ */
+export function EmbeddableIframeFrame(props: Omit<EmbeddableFrameProps, 'background'>) {
+    const background = useEmbeddableConfiguration((state) => state.background);
+
+    return <EmbeddableFrame {...props} background={background} />;
 }
 
 /**
