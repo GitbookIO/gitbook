@@ -10,11 +10,11 @@ export function getGitPageRef(contentRef: ContentRef): { path: string; anchor?: 
 }
 
 /**
- * Parse a Git page ref in the format of stable Markdown refs: `/git/<path>#<anchor>`, each path
+ * Parse a Git page ref in the format of stable Markdown refs: `/git-page/<path>#<anchor>`, each path
  * segment and the anchor percent-encoded.
  */
 export function parseGitPageRef(src: string): ContentRef | null {
-    const match = src.match(/^\/git\/([^#]+)(?:#(.+))?$/);
+    const match = src.match(/^\/git-page\/([^#]+)(?:#(.+))?$/);
     if (!match?.[1]) {
         return null;
     }

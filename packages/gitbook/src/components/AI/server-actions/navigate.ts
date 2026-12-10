@@ -1,6 +1,7 @@
 'use server';
 
 import { toInSiteHref } from '../navigation';
+import { getGitPageRef } from '@/lib/gitPage';
 import { resolveContentRef, resolveStringContentRef, toContentRefPath } from '@/lib/references';
 import { fetchServerActionSiteContext, getServerActionBaseContext } from '@/lib/server-actions';
 import { traceErrorOnly } from '@/lib/tracing';
@@ -24,10 +25,13 @@ export async function resolveAINavigationLink(
         const contentRef = resolveStringContentRef(toContentRefPath(url));
         if (contentRef) {
             const resolved = await resolveContentRef(contentRef, context);
-            if (!resolved) {
+            if (resolved) {
+                return { href: resolved.href };
+            }
+            // A Git page ref has the form of a site path, which a page of the site can have too.
+            if (!getGitPageRef(contentRef)) {
                 return { error: `Could not resolve page for ${url}` };
             }
-            return { href: resolved.href };
         }
 
         // Not a content reference: only navigate to it if it points within the current site.

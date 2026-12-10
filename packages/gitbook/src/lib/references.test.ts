@@ -114,7 +114,7 @@ describe('resolveStringContentRef', () => {
         },
         {
             label: 'a Git page ref',
-            input: '/git/docs/api/my%20page%231.md#step%201',
+            input: '/git-page/docs/api/my%20page%231.md#step%201',
             expected: {
                 kind: 'git-page',
                 path: 'docs/api/my page#1.md',
@@ -146,6 +146,10 @@ describe('resolveStringContentRef', () => {
         {
             label: 'an OpenAPI path with nested segments',
             input: '/openapi/spec/v1',
+        },
+        {
+            label: 'a site path under git/',
+            input: '/git/branching',
         },
     ])('returns null for $label', ({ input }) => {
         expect(resolveStringContentRef(input)).toBeNull();
@@ -986,7 +990,7 @@ describe('repository page links', () => {
             gitSync: null,
             previousGitSync: { projectDirectory: 'api' },
         });
-        const markdown = '[Tokens](/git/api/auth.md#tokens)\n';
+        const markdown = '[Tokens](/git-page/api/auth.md#tokens)\n';
         expect(toPageMarkdown(await fromPageMarkdown(context, { markdown, pagePath: '' }))).toBe(
             `[Tokens](${context.linker.toAbsoluteURL('/api/authentication#tokens')})\n`
         );
