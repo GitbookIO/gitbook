@@ -17,7 +17,7 @@ import type { Filesystem } from '@gitbook/openapi-parser';
 
 import { getGitBookAppHref } from './app';
 import { getBlockById, getBlockTitle } from './document';
-import { findGitPageSpace, getGitPageRef, getGitSyncDirectory } from './gitPage';
+import { findGitPageSpace, getGitPageRef, getGitSyncDirectory, parseGitPageRef } from './gitPage';
 import {
     type GitPageURLSpace,
     type GitPageURLTarget,
@@ -712,8 +712,13 @@ async function resolveSiteGitPage(
     options: ResolveContentRefOptions
 ): Promise<ResolvedContentRef | null> {
     try {
+        // Without the current page, which a page of the target space can share its id with
+        // (e.g. a duplicated space).
+        const { page: _page, ...contextWithoutPage } = context as GitBookSiteContext & {
+            page?: unknown;
+        };
         // Site CRs must select the target member's revision here instead of main.
-        const targetContext = await createContextForSpace(spaceId, context, true);
+        const targetContext = await createContextForSpace(spaceId, contextWithoutPage, true);
         const page = targetContext && findPage(targetContext.spaceContext.revision.pages);
         if (page?.type !== 'document' || !targetContext) {
             return null;
@@ -853,6 +858,11 @@ async function createContextForSpace(
  * When the API outputs markdown with `format.markdown.refs: stable`, the content refs are formatted this way.
  */
 export function resolveStringContentRef(src: string): ContentRef | null {
+    const gitPageRef = parseGitPageRef(src);
+    if (gitPageRef) {
+        return gitPageRef;
+    }
+
     for (const resolver of Object.values(RESOLVERS)) {
         const ref = resolver.resolve(src);
         if (ref) {

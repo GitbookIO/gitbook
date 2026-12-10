@@ -10,6 +10,25 @@ export function getGitPageRef(contentRef: ContentRef): { path: string; anchor?: 
 }
 
 /**
+ * Parse a Git page ref in the format of stable Markdown refs: `/git/<path>#<anchor>`, each path
+ * segment and the anchor percent-encoded.
+ */
+export function parseGitPageRef(src: string): ContentRef | null {
+    const match = src.match(/^\/git\/([^#]+)(?:#(.+))?$/);
+    if (!match?.[1]) {
+        return null;
+    }
+    try {
+        const path = match[1].split('/').map(decodeURIComponent).join('/');
+        const anchor = match[2] ? decodeURIComponent(match[2]) : undefined;
+        // @ts-expect-error -- `git-page` refs aren't in the pinned @gitbook/api yet; remove when bumping it.
+        return { kind: 'git-page', path, ...(anchor ? { anchor } : {}) };
+    } catch {
+        return null;
+    }
+}
+
+/**
  * The repository directory a space of the site synchronizes through the site's Git Sync, or last
  * did before it was disconnected: an empty string for the repository root. Null for a space
  * synchronized on its own, or whose directory isn't known.

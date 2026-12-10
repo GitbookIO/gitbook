@@ -2,6 +2,7 @@ import { describe, expect, it, mock } from 'bun:test';
 
 import type { Revision, RevisionPageDocument, SiteSpace, Space } from '@gitbook/api';
 
+import { fromPageMarkdown, toPageMarkdown } from './markdownPage';
 import { resolveContentRef, resolveStringContentRef } from './references';
 import type { GitBookAnyContext } from '@/lib/context';
 import type { GitBookDataFetcher } from '@/lib/data';
@@ -109,6 +110,15 @@ describe('resolveStringContentRef', () => {
             expected: {
                 kind: 'openapi',
                 spec: 'spec-v1',
+            },
+        },
+        {
+            label: 'a Git page ref',
+            input: '/git/docs/api/my%20page%231.md#step%201',
+            expected: {
+                kind: 'git-page',
+                path: 'docs/api/my page#1.md',
+                anchor: 'step 1',
             },
         },
     ])('parses $label', ({ input, expected }) => {
@@ -969,6 +979,32 @@ describe('repository page links', () => {
             expect((await resolveContentRef({ kind: 'url', url }, context))?.href).toBe(url);
         }
         expect(getRevision).not.toHaveBeenCalled();
+    });
+
+    it('resolves a Git page ref in published Markdown', async () => {
+        const { context } = fixture({
+            gitSync: null,
+            previousGitSync: { projectDirectory: 'api' },
+        });
+        const markdown = '[Tokens](/git/api/auth.md#tokens)\n';
+        expect(toPageMarkdown(await fromPageMarkdown(context, { markdown, pagePath: '' }))).toBe(
+            `[Tokens](${context.linker.toAbsoluteURL('/api/authentication#tokens')})\n`
+        );
+    });
+
+    it('does not take the current page for a target page with the same id', async () => {
+        const { context } = fixture({
+            gitSync: null,
+            previousGitSync: { projectDirectory: 'api' },
+        });
+        const source = { ...context, page: { id: 'target-page', title: 'Source', path: 'source' } };
+        const result = await resolveContentRef(
+            // @ts-expect-error -- `git-page` refs aren't in the pinned @gitbook/api yet.
+            { kind: 'git-page', path: 'api/auth.md' },
+            source as GitBookAnyContext
+        );
+        expect(result?.href).toBe('/api/authentication');
+        expect(result?.text).toBe('Authentication');
     });
 
     it('resolves the unchanged stored URL when the target becomes available', async () => {
