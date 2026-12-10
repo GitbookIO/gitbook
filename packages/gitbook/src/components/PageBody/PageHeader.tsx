@@ -150,7 +150,7 @@ export async function PageHeader(props: {
     // available. RSS is contextual (only on update/blog index pages) and is not part of the
     // configured `items` list, so it is checked separately.
     const withPageActionsMenu =
-        pageActionsEnabled && (hasConfiguredPageActions(context.customization) || withRSSFeed);
+        pageActionsEnabled && (hasConfiguredPageActions(context) || withRSSFeed);
 
     if (!hasHeaderContent && !withPageActionsMenu && !withOutlineToggle) {
         return null;
