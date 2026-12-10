@@ -28,6 +28,8 @@ export async function POST(request: NextRequest) {
                 query,
                 scope,
                 searchId,
+                // The search bar shows one section per page, as it does with a search pass.
+                expandSections: false,
             })
         ),
         throwIfDataError(

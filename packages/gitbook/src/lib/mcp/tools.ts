@@ -101,6 +101,8 @@ export function createSiteMcpTools(
                         siteId: site.id,
                         query,
                         scope: getLanguageSearchScope(context.structure, searchLanguage),
+                        // Agents read results in full: ask for every matching section and the first section of the top pages.
+                        expandSections: true,
                     })
                 );
 

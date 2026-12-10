@@ -187,6 +187,8 @@ export interface GitBookDataFetcher {
         siteId: string;
         query: string;
         searchId?: string;
+        /** List every section of a page that matches the query and the first section of the top pages. */
+        expandSections?: boolean;
         scope:
             | { mode: 'all' }
             | {
