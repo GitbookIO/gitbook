@@ -1,3 +1,4 @@
+import { jwtDecode } from 'jwt-decode';
 import type { headers as nextHeaders } from 'next/headers';
 
 import type * as api from '@gitbook/api';
@@ -121,6 +122,9 @@ const ANALYTICS_ID = /^[a-zA-Z0-9_-]+$/;
 // Browsers cap `keepalive` fetch bodies at 64 KiB, so real event batches always fit.
 const MAX_ANALYTICS_BODY_BYTES = 64 * 1024;
 
+// Registered JWT claims say nothing about the visitor; the API drops them from tokens too.
+const JWT_REGISTERED_CLAIMS = new Set(['iat', 'exp', 'nbf', 'iss', 'aud', 'jti', 'ver']);
+
 function textResponse(body: string, status: number) {
     return new Response(body, { status, headers: { 'content-type': 'text/plain' } });
 }
@@ -179,10 +183,28 @@ function parseEventsBody(text: string): api.SiteInsightsEvent[] | null {
 }
 
 /**
+ * Claims of the visitor's token, or null when there are none to add.
+ */
+function getVisitorTokenClaims(token: string | undefined): Record<string, unknown> | null {
+    if (!token) {
+        return null;
+    }
+    try {
+        const claims = Object.entries(jwtDecode<Record<string, unknown>>(token)).filter(
+            ([key]) => !JWT_REGISTERED_CLAIMS.has(key)
+        );
+        return claims.length > 0 ? Object.fromEntries(claims) : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
  * Serve as a proxy to the analytics endpoint, forwarding the request body and required parameters.
  */
-export async function serveProxyAnalyticsEvent(req: Request) {
-    const requestURL = new URL(req.url);
+export async function serveProxyAnalyticsEvent(args: { request: Request; visitorToken?: string }) {
+    const { request, visitorToken } = args;
+    const requestURL = new URL(request.url);
 
     const org = requestURL.searchParams.get('o');
     const site = requestURL.searchParams.get('s');
@@ -193,7 +215,7 @@ export async function serveProxyAnalyticsEvent(req: Request) {
         return textResponse('Invalid query parameters: o (org) and s (site)', 400);
     }
 
-    const text = await readBodyWithLimit(req, MAX_ANALYTICS_BODY_BYTES);
+    const text = await readBodyWithLimit(request, MAX_ANALYTICS_BODY_BYTES);
     if (text === null) {
         return textResponse('Request body too large', 413);
     }
@@ -214,13 +236,27 @@ export async function serveProxyAnalyticsEvent(req: Request) {
         return textResponse('No valid events to process', 400);
     }
 
+    const tokenClaims = getVisitorTokenClaims(visitorToken);
+
     // Never reflect the upstream response: it would serve API headers and errors on the site origin.
     try {
         const upstream = await trackServerInsightsEvents({
             organizationId: org,
             siteId: site,
-            events: filteredEvents,
-            request: req,
+            events: tokenClaims
+                ? filteredEvents.map((event) => ({
+                      ...event,
+                      session: {
+                          ...event.session,
+                          // The page only carries the claims its adaptive conditions read.
+                          visitorAuthClaims: {
+                              ...event.session?.visitorAuthClaims,
+                              ...tokenClaims,
+                          },
+                      },
+                  }))
+                : filteredEvents,
+            request,
         });
         await upstream?.body?.cancel();
     } catch (error) {

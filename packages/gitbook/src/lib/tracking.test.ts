@@ -1,8 +1,31 @@
-import { describe, expect, it } from 'bun:test';
+import { afterAll, describe, expect, it, mock } from 'bun:test';
 
-import { serveProxyAnalyticsEvent } from './tracking';
+import type * as api from '@gitbook/api';
+
+afterAll(() => mock.restore());
 
 const MAX_BODY_BYTES = 64 * 1024;
+
+const trackedEvents: api.SiteInsightsEvent[] = [];
+
+const realGlobals = await import('@/lib/env/globals');
+mock.module('@/lib/env/globals', () => ({ ...realGlobals, GITBOOK_DISABLE_TRACKING: false }));
+mock.module('@/lib/data/api', () => ({
+    apiClient: () => ({
+        orgs: {
+            trackEventsInSiteById: async (
+                _organizationId: string,
+                _siteId: string,
+                body: { events: api.SiteInsightsEvent[] }
+            ) => {
+                trackedEvents.push(...body.events);
+                return new Response(null, { status: 204 });
+            },
+        },
+    }),
+}));
+
+const { serveProxyAnalyticsEvent } = await import('./tracking');
 
 function eventRequest(
     params: Record<string, string>,
@@ -18,6 +41,11 @@ function eventRequest(
         headers: { 'content-type': 'application/json', ...headers },
         body,
     });
+}
+
+function unsignedJWT(payload: Record<string, unknown>) {
+    const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+    return `${encode({ alg: 'HS256' })}.${encode(payload)}.signature`;
 }
 
 function freshEvents(count = 1) {
@@ -38,30 +66,34 @@ describe('serveProxyAnalyticsEvent', () => {
         ['org/sub', 'site'],
         ['org%2F..', 'site'],
     ])('rejects o=%p s=%p', async (o, s) => {
-        const response = await serveProxyAnalyticsEvent(eventRequest({ o, s }, freshEvents()));
+        const response = await serveProxyAnalyticsEvent({
+            request: eventRequest({ o, s }, freshEvents()),
+        });
         expect(response?.status).toBe(400);
     });
 
     it('rejects missing parameters', async () => {
-        const response = await serveProxyAnalyticsEvent(eventRequest({ o: 'org' }, freshEvents()));
+        const response = await serveProxyAnalyticsEvent({
+            request: eventRequest({ o: 'org' }, freshEvents()),
+        });
         expect(response?.status).toBe(400);
     });
 
     it('accepts a valid batch', async () => {
-        const response = await serveProxyAnalyticsEvent(
-            eventRequest({ o: 'org_A-1', s: 'site_B-2' }, freshEvents(20))
-        );
+        const response = await serveProxyAnalyticsEvent({
+            request: eventRequest({ o: 'org_A-1', s: 'site_B-2' }, freshEvents(20)),
+        });
         expect(response.status).toBe(204);
         expect(await response.text()).toBe('');
     });
 
     it('rejects a body whose declared length is over the cap', async () => {
         const body = 'x'.repeat(MAX_BODY_BYTES + 1);
-        const response = await serveProxyAnalyticsEvent(
-            eventRequest({ o: 'org', s: 'site' }, body, {
+        const response = await serveProxyAnalyticsEvent({
+            request: eventRequest({ o: 'org', s: 'site' }, body, {
                 'content-length': String(body.length),
-            })
-        );
+            }),
+        });
         expect(response?.status).toBe(413);
     });
 
@@ -78,9 +110,9 @@ describe('serveProxyAnalyticsEvent', () => {
                 controller.enqueue(chunk);
             },
         });
-        const response = await serveProxyAnalyticsEvent(
-            eventRequest({ o: 'org', s: 'site' }, stream)
-        );
+        const response = await serveProxyAnalyticsEvent({
+            request: eventRequest({ o: 'org', s: 'site' }, stream),
+        });
         expect(response?.status).toBe(413);
         // The read stops shortly after the cap instead of draining the whole stream.
         expect(sent).toBeLessThanOrEqual(MAX_BODY_BYTES + 2 * chunk.byteLength);
@@ -89,19 +121,44 @@ describe('serveProxyAnalyticsEvent', () => {
     it('accepts a body just under the cap', async () => {
         const base = freshEvents();
         const padding = ' '.repeat(MAX_BODY_BYTES - base.length);
-        const response = await serveProxyAnalyticsEvent(
-            eventRequest({ o: 'org', s: 'site' }, base + padding)
-        );
+        const response = await serveProxyAnalyticsEvent({
+            request: eventRequest({ o: 'org', s: 'site' }, base + padding),
+        });
         expect(response.status).toBe(204);
     });
 
     it.each([['not json'], ['{}'], ['{"events":"nope"}'], ['null'], ['{"events":[null]}']])(
         'rejects malformed body %p',
         async (body) => {
-            const response = await serveProxyAnalyticsEvent(
-                eventRequest({ o: 'org', s: 'site' }, body)
-            );
+            const response = await serveProxyAnalyticsEvent({
+                request: eventRequest({ o: 'org', s: 'site' }, body),
+            });
             expect(response?.status).toBe(400);
         }
     );
+});
+
+describe('serveProxyAnalyticsEvent with a visitor token', () => {
+    it("adds the token's claims to the page's claims, without the registered ones", async () => {
+        trackedEvents.length = 0;
+        const body = JSON.stringify({
+            events: [
+                {
+                    type: 'page_view',
+                    timestamp: new Date().toISOString(),
+                    session: { visitorAuthClaims: { unsigned: { language: 'fr' } } },
+                },
+            ],
+        });
+
+        const response = await serveProxyAnalyticsEvent({
+            request: eventRequest({ o: 'org', s: 'site' }, body),
+            visitorToken: unsignedJWT({ organization: 'Adyen', iat: 1, exp: 2 }),
+        });
+
+        expect(response.status).toBe(204);
+        expect(trackedEvents.map((event) => event.session.visitorAuthClaims)).toEqual([
+            { unsigned: { language: 'fr' }, organization: 'Adyen' },
+        ]);
+    });
 });

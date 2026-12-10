@@ -96,6 +96,7 @@ import {
     getVisitorCountryData,
     getVisitorCountryResponseCookie,
     getVisitorData,
+    getVisitorToken,
     getVisitorType,
     isRevalidationRequest,
     normalizeVisitorURL,
@@ -392,7 +393,13 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         if (GITBOOK_DISABLE_INSIGHTS) {
             return new Response(null, { status: 204 });
         }
-        return await serveProxyAnalyticsEvent(request);
+        // The token cookie is httpOnly: only this same-origin request can read it for the events.
+        const visitorToken = getVisitorToken({
+            cookies: request.cookies.getAll(),
+            headers: request.headers,
+            url: siteRequestURL,
+        });
+        return await serveProxyAnalyticsEvent({ request, visitorToken: visitorToken?.token });
     }
 
     // We want to filter hostnames that contains a port here as this is likely a malicious request.
