@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, mock } from 'bun:test';
+import { afterAll, afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 
 import type * as api from '@gitbook/api';
 
@@ -7,25 +7,24 @@ afterAll(() => mock.restore());
 const MAX_BODY_BYTES = 64 * 1024;
 
 const trackedEvents: api.SiteInsightsEvent[] = [];
+const originalFetch = globalThis.fetch;
 
 const realGlobals = await import('@/lib/env/globals');
 mock.module('@/lib/env/globals', () => ({ ...realGlobals, GITBOOK_DISABLE_TRACKING: false }));
-mock.module('@/lib/data/api', () => ({
-    apiClient: () => ({
-        orgs: {
-            trackEventsInSiteById: async (
-                _organizationId: string,
-                _siteId: string,
-                body: { events: api.SiteInsightsEvent[] }
-            ) => {
-                trackedEvents.push(...body.events);
-                return new Response(null, { status: 204 });
-            },
-        },
-    }),
-}));
 
 const { serveProxyAnalyticsEvent } = await import('./tracking');
+
+beforeEach(() => {
+    globalThis.fetch = (async (_input: unknown, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body)) as { events: api.SiteInsightsEvent[] };
+        trackedEvents.push(...body.events);
+        return new Response(null, { status: 204 });
+    }) as typeof fetch;
+});
+
+afterEach(() => {
+    globalThis.fetch = originalFetch;
+});
 
 function eventRequest(
     params: Record<string, string>,
