@@ -43,7 +43,7 @@ function eventRequest(
     });
 }
 
-function unsignedJWT(payload: Record<string, unknown>) {
+function unsignedJWT(payload: unknown) {
     const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
     return `${encode({ alg: 'HS256' })}.${encode(payload)}.signature`;
 }
@@ -139,26 +139,61 @@ describe('serveProxyAnalyticsEvent', () => {
 });
 
 describe('serveProxyAnalyticsEvent with a visitor token', () => {
-    it("adds the token's claims to the page's claims, without the registered ones", async () => {
+    const PAGE_CLAIMS = { unsigned: { language: 'fr' } };
+    const IN_AN_HOUR = Math.floor(Date.now() / 1000) + 3600;
+
+    async function trackedClaims(args: { token: string; headers?: Record<string, string> }) {
         trackedEvents.length = 0;
         const body = JSON.stringify({
             events: [
                 {
                     type: 'page_view',
                     timestamp: new Date().toISOString(),
-                    session: { visitorAuthClaims: { unsigned: { language: 'fr' } } },
+                    session: { visitorAuthClaims: PAGE_CLAIMS },
                 },
             ],
         });
-
         const response = await serveProxyAnalyticsEvent({
-            request: eventRequest({ o: 'org', s: 'site' }, body),
-            visitorToken: unsignedJWT({ organization: 'Adyen', iat: 1, exp: 2 }),
+            request: eventRequest({ o: 'org', s: 'site' }, body, {
+                'sec-fetch-site': 'same-origin',
+                ...args.headers,
+            }),
+            visitorToken: args.token,
+        });
+        expect(response.status).toBe(204);
+        return trackedEvents.map((event) => event.session.visitorAuthClaims);
+    }
+
+    it("adds the token's claims to the page's claims, without those that identify a person", async () => {
+        const token = unsignedJWT({
+            organization: 'Adyen',
+            team: { name: 'Payments', contact: 'ops@adyen.com' },
+            groups: ['admins'],
+            sub: 'user_1',
+            email: 'jane@adyen.com',
+            name: 'Jane Doe',
+            unsigned: { language: 'en' },
+            iat: 1,
+            exp: IN_AN_HOUR,
         });
 
-        expect(response.status).toBe(204);
-        expect(trackedEvents.map((event) => event.session.visitorAuthClaims)).toEqual([
-            { unsigned: { language: 'fr' }, organization: 'Adyen' },
+        expect(await trackedClaims({ token })).toEqual([
+            { ...PAGE_CLAIMS, organization: 'Adyen', team: { name: 'Payments' } },
         ]);
+    });
+
+    it.each([{ 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': '' }])(
+        'leaves the claims out of a request that is not same-origin (%p)',
+        async (headers) => {
+            const token = unsignedJWT({ organization: 'Adyen', exp: IN_AN_HOUR });
+            expect(await trackedClaims({ token, headers })).toEqual([PAGE_CLAIMS]);
+        }
+    );
+
+    it.each([
+        ['an expired token', unsignedJWT({ organization: 'Adyen', exp: 2 })],
+        ['a payload that is not an object', unsignedJWT('Adyen')],
+    ])('leaves the claims out of %s', async (_, token) => {
+        expect(await trackedClaims({ token })).toEqual([PAGE_CLAIMS]);
     });
 });

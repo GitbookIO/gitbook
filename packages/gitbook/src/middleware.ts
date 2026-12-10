@@ -96,7 +96,7 @@ import {
     getVisitorCountryData,
     getVisitorCountryResponseCookie,
     getVisitorData,
-    getVisitorToken,
+    getVisitorTokenFromCookies,
     getVisitorType,
     isRevalidationRequest,
     normalizeVisitorURL,
@@ -393,10 +393,9 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         if (GITBOOK_DISABLE_INSIGHTS) {
             return new Response(null, { status: 204 });
         }
-        // The token cookie is httpOnly: only this same-origin request can read it for the events.
-        const visitorToken = getVisitorToken({
+        // The token cookie is httpOnly: only this request can read it for the events.
+        const visitorToken = getVisitorTokenFromCookies({
             cookies: request.cookies.getAll(),
-            headers: request.headers,
             url: siteRequestURL,
         });
         return await serveProxyAnalyticsEvent({ request, visitorToken: visitorToken?.token });
