@@ -147,6 +147,7 @@ export async function PageBody(props: {
                         context={context}
                         page={page}
                         ancestors={ancestors}
+                        withBreadcrumbs={!wideLayout || pageHasToc}
                         withRSSFeed={contentHasUpdates}
                         hasAPIBlocks={hasAPIBlocks}
                         asEmbeddable={insightsDisplayContext === SiteInsightsDisplayContext.Embed}

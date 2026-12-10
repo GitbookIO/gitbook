@@ -15,7 +15,7 @@ export function PageAsideToggleButton() {
 
     // Close the navigation when navigating to a page
     useEffect(() => {
-        document.body.classList.remove(globalClassName);
+        return () => document.body.classList.remove(globalClassName);
     }, [pathname]);
 
     return (
