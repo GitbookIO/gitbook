@@ -105,6 +105,10 @@ const nextConfig = {
         GITBOOK_V2: 'true',
     },
 
+    // takumi-js loads a native addon on Node.js. Left external, it is resolved again by OpenNext
+    // with the `workerd` condition, which picks its WebAssembly build for Cloudflare.
+    serverExternalPackages: ['takumi-js'],
+
     assetPrefix: process.env.GITBOOK_ASSETS_PREFIX,
     poweredByHeader: false,
 
