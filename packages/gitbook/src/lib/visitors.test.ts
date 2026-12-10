@@ -19,6 +19,7 @@ import {
     getVisitorUnsignedClaims,
     isRevalidationRequest,
     normalizeVisitorURL,
+    serveVisitorClaimsDataRequest,
     serveVisitorCountryRequest,
 } from './visitors';
 
@@ -980,6 +981,39 @@ describe('serveVisitorCountryRequest', () => {
     });
 });
 
+describe('serveVisitorClaimsDataRequest', () => {
+    const siteRequestURL = new URL('https://example.com/preview/site_foo/~gitbook/visitor');
+    const request = new NextRequest(siteRequestURL);
+
+    it('returns the claims of the visitor a preview is rendered for, free strings included', async () => {
+        const response = serveVisitorClaimsDataRequest(
+            request,
+            siteRequestURL,
+            unsignedAPIToken({
+                kind: 'site',
+                claims: { isBeta: true },
+                visitorClaims: { isBeta: true, apiUrl: 'https://api.example.com' },
+            })
+        );
+
+        expect(JSON.parse(await response.text())).toEqual({
+            visitor: { claims: { unsigned: {}, isBeta: true, apiUrl: 'https://api.example.com' } },
+        });
+    });
+
+    it('falls back to the claims of a preview token issued before it carried visitor claims', async () => {
+        const response = serveVisitorClaimsDataRequest(
+            request,
+            siteRequestURL,
+            unsignedAPIToken({ kind: 'site', claims: { isBeta: true, unsigned: { lang: 'fr' } } })
+        );
+
+        expect(JSON.parse(await response.text())).toEqual({
+            visitor: { claims: { unsigned: { lang: 'fr' }, isBeta: true } },
+        });
+    });
+});
+
 describe('getVisitorLogoutRejectionReason', () => {
     it.each(['no-cors', 'cors', 'same-origin', ''])('refuses the %p fetch mode', (mode) => {
         expect(getVisitorLogoutRejectionReason(fetchMetadata('same-origin', mode, 'empty'))).toBe(
@@ -1034,4 +1068,11 @@ function fetchMetadata(site: string | null, mode: string | null, dest: string | 
         headers.set('sec-fetch-dest', dest);
     }
     return headers;
+}
+
+function unsignedAPIToken(payload: object) {
+    const [header, body] = [{ alg: 'none' }, payload].map((part) =>
+        Buffer.from(JSON.stringify(part)).toString('base64url')
+    );
+    return `${header}.${body}.sig`;
 }
