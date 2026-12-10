@@ -132,7 +132,8 @@ export async function PageHeader(props: {
             },
         });
     }
-    const showBreadcrumbs = props.withBreadcrumbs && (hasAncestors || contextCrumbs.length > 0);
+    const hasBreadcrumbTrail = hasAncestors || contextCrumbs.length > 0;
+    const showBreadcrumbs = props.withBreadcrumbs && hasBreadcrumbTrail;
     const tags = page.layout.tags
         ? resolveBlockTags(
               page.tags?.map(({ tag }) => tag),
@@ -162,7 +163,8 @@ export async function PageHeader(props: {
                 'flex gap-2',
                 // Without text to wrap, keep the controls in flow and space only visible buttons.
                 hasHeaderContent
-                    ? ['float-right ml-4', showBreadcrumbs ? '-mb-1 -mt-1.5' : '-mt-3 xs:mt-2']
+                    ? // Margins follow the trail, not its visibility, so hiding crumbs doesn't shift the controls.
+                      ['float-right ml-4', hasBreadcrumbTrail ? '-mb-1 -mt-1.5' : '-mt-3 xs:mt-2']
                     : 'ml-auto w-fit *:mb-6',
                 // Pin controls below the site header on API pages, clear of an open outline drawer.
                 hasAPIBlocks && [
