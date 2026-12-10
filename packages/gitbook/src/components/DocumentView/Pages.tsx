@@ -10,11 +10,14 @@ import { OpenAPIMethodBadge } from '@gitbook/react-openapi';
 import { PageIcon } from '../PageIcon';
 import type { BlockProps } from './Block';
 import { getCommentAnchorProps } from './utils';
-import { Card, Link, type LinkInsightsProps } from '@/components/primitives';
+import { Card, Link, LinkBox, type LinkInsightsProps, LinkOverlay } from '@/components/primitives';
+import { CardStyles } from '@/components/primitives/styles';
 import type { GitBookAnyContext } from '@/lib/context';
 import { getOpenAPIOperationPageProps } from '@/lib/openapi/computedSourceProps';
+import { getVisibleSubPages, resolveFirstDocument } from '@/lib/pages';
 import { resolveContentRef } from '@/lib/references';
 import { type ClassValue, tcls } from '@/lib/tailwind';
+import { filterOutNullable } from '@/lib/typescript';
 
 type SubPagesDisplay = 'list' | 'cards';
 
@@ -26,28 +29,6 @@ interface ResolvedSubPage {
     children: ResolvedSubPage[];
 }
 
-const CARD_STYLE: ClassValue = [
-    'ring-1',
-    'ring-tint-subtle',
-    'rounded-sm',
-    'straight-corners:rounded-none',
-    'circular-corners:rounded-2xl',
-    'p-5',
-];
-
-/**
- * The sub-pages of a page that the navigation shows: hidden ones are left out.
- */
-export function getVisibleSubPages(page: RevisionPage): RevisionPage[] {
-    if (page.type !== RevisionPageType.Document && page.type !== RevisionPageType.Group) {
-        return [];
-    }
-
-    return page.pages.filter((child) =>
-        child.type === RevisionPageType.Document ? !child.hidden : true
-    );
-}
-
 export async function Pages(props: BlockProps<DocumentBlockPages>) {
     const { block, context, style } = props;
     const { contentContext } = context;
@@ -56,15 +37,10 @@ export async function Pages(props: BlockProps<DocumentBlockPages>) {
         return null;
     }
 
-    const pages = getVisibleSubPages(contentContext.page);
-    if (pages.length === 0) {
-        return null;
-    }
-
     return (
         <SubPagesList
             {...getCommentAnchorProps(context, block.key)}
-            pages={pages}
+            pages={getVisibleSubPages(contentContext.page)}
             context={contentContext}
             display={block.data?.display === 'cards' ? 'cards' : 'list'}
             nested={block.data?.nested === true}
@@ -74,7 +50,7 @@ export async function Pages(props: BlockProps<DocumentBlockPages>) {
 }
 
 /**
- * Links to sub-pages, shown by the pages block and in place of an empty page.
+ * Links to sub-pages, as a list or as cards.
  */
 export async function SubPagesList(props: {
     pages: RevisionPage[];
@@ -87,6 +63,10 @@ export async function SubPagesList(props: {
 }) {
     const { pages, context, display, nested, style, ...rest } = props;
     const entries = await resolveSubPages(pages, context, nested);
+
+    if (entries.length === 0) {
+        return null;
+    }
 
     return (
         <div
@@ -103,11 +83,6 @@ export async function SubPagesList(props: {
             {entries.map((entry) =>
                 display === 'cards' ? (
                     <SubPageCard key={entry.page.id} entry={entry} />
-                ) : entry.children.length > 0 ? (
-                    <div key={entry.page.id} className="flex flex-col gap-3">
-                        <SubPageTile entry={entry} />
-                        <NestedSubPages entries={entry.children} style="ml-5" />
-                    </div>
                 ) : (
                     <SubPageTile key={entry.page.id} entry={entry} />
                 )
@@ -117,18 +92,29 @@ export async function SubPagesList(props: {
 }
 
 /**
- * A compact link to a sub-page, as an empty page has always shown them.
+ * A compact link to a sub-page.
  */
 function SubPageTile(props: { entry: ResolvedSubPage }) {
-    const { page, href, insights } = props.entry;
+    const { page, href, insights, children } = props.entry;
 
-    return (
+    const tile = (
         <Card
             title={page.linkTitle || page.title}
             leadingIcon={<SubPageIcon page={page} />}
             href={href}
             insights={insights}
         />
+    );
+
+    if (children.length === 0) {
+        return tile;
+    }
+
+    return (
+        <div className="flex flex-col gap-3">
+            {tile}
+            <NestedSubPages entries={children} style="ml-5" />
+        </div>
     );
 }
 
@@ -139,8 +125,19 @@ function SubPageCard(props: { entry: ResolvedSubPage }) {
     const { page, href, insights, children } = props.entry;
     const description = page.type === RevisionPageType.Document ? page.description : undefined;
 
-    const header = (
-        <>
+    // An overlay rather than a wrapping link, so the nested sub-pages can link too.
+    return (
+        <LinkBox
+            className={tcls(
+                CardStyles,
+                'flex-col',
+                'items-stretch',
+                'justify-start',
+                'gap-3',
+                'p-5'
+            )}
+        >
+            <LinkOverlay href={href} insights={insights} />
             <SubPageIcon page={page} />
             <span className="flex flex-col gap-1">
                 <span className="font-semibold transition-colors group-hover:text-primary">
@@ -150,37 +147,8 @@ function SubPageCard(props: { entry: ResolvedSubPage }) {
                     <span className="line-clamp-2 text-sm text-tint">{description}</span>
                 ) : null}
             </span>
-        </>
-    );
-
-    // Links can't nest, so a card listing sub-pages links from its header instead.
-    if (children.length > 0) {
-        return (
-            <div className={tcls(CARD_STYLE, 'flex', 'flex-col', 'gap-3')}>
-                <Link href={href} insights={insights} className="group flex flex-col gap-3">
-                    {header}
-                </Link>
-                <NestedSubPages entries={children} />
-            </div>
-        );
-    }
-
-    return (
-        <Link
-            href={href}
-            insights={insights}
-            className={tcls(
-                CARD_STYLE,
-                'group',
-                'flex',
-                'flex-col',
-                'gap-3',
-                'transition-shadow',
-                'hover:ring-primary-hover'
-            )}
-        >
-            {header}
-        </Link>
+            {children.length > 0 ? <NestedSubPages entries={children} /> : null}
+        </LinkBox>
     );
 }
 
@@ -208,6 +176,8 @@ function NestedSubPages(props: { entries: ResolvedSubPage[]; style?: ClassValue 
                     <Link
                         href={entry.href}
                         insights={entry.insights}
+                        // A whole subtree can be listed: prefetching every page of it is too much.
+                        prefetch={false}
                         className="text-tint transition-colors hover:text-primary"
                     >
                         {entry.page.linkTitle || entry.page.title}
@@ -239,7 +209,7 @@ async function resolveSubPages(
     nested: boolean
 ): Promise<ResolvedSubPage[]> {
     const entries = await Promise.all(pages.map((page) => resolveSubPage(page, context, nested)));
-    return entries.filter((entry): entry is ResolvedSubPage => entry !== null);
+    return entries.filter(filterOutNullable);
 }
 
 async function resolveSubPage(
@@ -270,7 +240,14 @@ async function resolveSubPage(
 
     return {
         page,
-        href: context.linker.toPathForPage({ pages: context.revision.pages, page }),
+        href: context.linker.toPathForPage({
+            pages: context.revision.pages,
+            // A group's own URL redirects to its first document, so link straight to it.
+            page:
+                page.type === RevisionPageType.Group
+                    ? (resolveFirstDocument([page], [])?.page ?? page)
+                    : page,
+        }),
         children: nested ? await resolveSubPages(getVisibleSubPages(page), context, nested) : [],
     };
 }
