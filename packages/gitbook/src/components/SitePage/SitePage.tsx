@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from 'next';
 import { notFound, redirect } from 'next/navigation';
-import { Suspense } from 'react';
+import { type ReactNode, Suspense } from 'react';
 
 import {
     CustomizationDefaultThemeMode,
     CustomizationHeaderPreset,
     SiteInsightsDisplayContext,
+    type RevisionPageDocument,
     type TranslationLanguage,
     type RevisionTag,
 } from '@gitbook/api';
@@ -36,7 +37,7 @@ import {
 } from '@/lib/icons/inline';
 import { getResizedImageURL } from '@/lib/images';
 import { getLogger } from '@/lib/logger';
-import { getPagePath } from '@/lib/pages';
+import { type AncestorRevisionPage, getPagePath } from '@/lib/pages';
 import { resolveContentRef } from '@/lib/references';
 import { isPageIndexable, isSiteIndexable } from '@/lib/seo';
 import {
@@ -44,6 +45,7 @@ import {
     getSiteSpacePagePaths,
     resolveSiteSpaceCustomHomePage,
 } from '@/lib/sites';
+import { getPageStructuredData, serializeJSONLD } from '@/lib/structured-data';
 import { getRevisionTags, resolveTag } from '@/lib/tags';
 import { tcls } from '@/lib/tailwind';
 import {
@@ -132,10 +134,27 @@ async function SitePageContent(props: {
         pagination,
         updatesBaseHref,
     } = await loadSitePageContent(props.resolved, props.updatesPage);
+    const structuredData = await getSitePageStructuredData({
+        context,
+        page,
+        ancestors,
+        pageMetaLinks,
+        updatesPage: props.updatesPage,
+    });
+    let structuredDataScript: ReactNode = null;
+    if (structuredData) {
+        structuredDataScript = (
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: structuredData }}
+            />
+        );
+    }
     const headerOffset = { sectionsHeader: withSections, topHeader: withTopHeader };
     const filterableTagSlugs = filterableTags.map((tag) => tag.slug);
     let content = (
         <>
+            {structuredDataScript}
             {/* Using `contents` makes the children of this div according to its parent — which keeps them in a single flex row with the TOC by default.
             If there's a page cover, we use `flex flex-col` to lay out the PageCover above the PageBody + PageAside instead. */}
             <div
@@ -265,21 +284,10 @@ export async function generateSitePageMetadata(props: SitePageProps): Promise<Me
     }
 
     const { page, ancestors } = pageTarget;
-    const { customization, revision, linker, imageResizer } = context;
-
-    let canonical = (
-        pageMetaLinks?.canonical
-            ? new URL(
-                  // If the canonical link is an absolute URL, use it as is.
-                  URL.canParse(pageMetaLinks.canonical)
-                      ? pageMetaLinks.canonical
-                      : linker.toAbsoluteURL(pageMetaLinks.canonical)
-              ).toString()
-            : // If no canonical is set, use the current page URL (default case)
-              linker.toAbsoluteURL(linker.toPathForPage({ pages: revision.pages, page }))
-    ).replace(/\/+$/, ''); // Trim trailing slashes in canonical URL to match the redirect behavior
+    const { revision, linker } = context;
 
     let title = getPageFullTitle(context, page);
+    let updatesPage: number | undefined;
     if (props.updatesPage) {
         const document = await getPageDocument(context, page);
         if (document) {
@@ -290,14 +298,11 @@ export async function generateSitePageMetadata(props: SitePageProps): Promise<Me
                     eligibility.updates.length
                 );
                 title = `${title} (Page ${pageNumber})`;
-                if (!pageMetaLinks?.canonical) {
-                    const url = new URL(canonical);
-                    url.searchParams.set(UPDATES_PAGE_SEARCH_PARAM, String(pageNumber));
-                    canonical = url.toString();
-                }
+                updatesPage = pageNumber;
             }
         }
     }
+    const canonical = getPageCanonicalURL({ context, page, pageMetaLinks, updatesPage });
 
     const alternates = pageMetaLinks?.alternates.reduce<{
         languages: Record<string, string>;
@@ -330,7 +335,7 @@ export async function generateSitePageMetadata(props: SitePageProps): Promise<Me
 
     return {
         title,
-        description: page.description || getSiteDescription(context) || '',
+        description: getPageDescription(context, page),
         keywords: page.keywords?.length ? page.keywords : undefined,
         other: {
             'gitbook:page-tag': pageTagSlugs,
@@ -350,14 +355,7 @@ export async function generateSitePageMetadata(props: SitePageProps): Promise<Me
         openGraph: {
             type: 'website',
             url: canonical,
-            images: [
-                customization.socialPreview.url
-                    ? await getResizedImageURL(imageResizer, customization.socialPreview.url, {
-                          width: 1200,
-                          height: 630,
-                      })
-                    : linker.toAbsoluteURL(linker.toPathInSpace(`~gitbook/ogimage/${page.id}`)),
-            ],
+            images: [await getPageSocialImageURL(context, page)],
         },
         robots:
             isSiteIndexable(context) && isPageIndexable(ancestors, page)
@@ -606,4 +604,82 @@ async function resolvePageMetaLinks(
         canonical: null,
         alternates: [],
     };
+}
+
+/**
+ * Serialized JSON-LD for an indexable page, or null when search engines shouldn't index it.
+ */
+async function getSitePageStructuredData(args: {
+    context: GitBookSiteContext;
+    page: RevisionPageDocument;
+    ancestors: AncestorRevisionPage[];
+    pageMetaLinks: PageMetaLinks;
+    updatesPage: number | undefined;
+}): Promise<string | null> {
+    const { context, page, ancestors, pageMetaLinks, updatesPage } = args;
+    if (!isSiteIndexable(context) || !isPageIndexable(ancestors, page)) {
+        return null;
+    }
+
+    return serializeJSONLD(
+        getPageStructuredData({
+            page,
+            url: getPageCanonicalURL({ context, page, pageMetaLinks, updatesPage }),
+            description: getPageDescription(context, page),
+            image: await getPageSocialImageURL(context, page),
+            siteTitle: context.site.title,
+        })
+    );
+}
+
+/**
+ * Absolute canonical URL of a page, including the page number of paginated updates.
+ */
+function getPageCanonicalURL(args: {
+    context: GitBookSiteContext;
+    page: RevisionPageDocument;
+    pageMetaLinks: PageMetaLinks | null;
+    updatesPage: number | undefined;
+}): string {
+    const { context, page, pageMetaLinks, updatesPage } = args;
+    const { linker, revision } = context;
+
+    let rawCanonical: string;
+    if (pageMetaLinks?.canonical) {
+        let canonicalTarget = linker.toAbsoluteURL(pageMetaLinks.canonical);
+        if (URL.canParse(pageMetaLinks.canonical)) {
+            canonicalTarget = pageMetaLinks.canonical;
+        }
+        rawCanonical = new URL(canonicalTarget).toString();
+    } else {
+        rawCanonical = linker.toAbsoluteURL(linker.toPathForPage({ pages: revision.pages, page }));
+    }
+    // Trim trailing slashes in canonical URL to match the redirect behavior
+    const canonical = rawCanonical.replace(/\/+$/, '');
+
+    if (!updatesPage || pageMetaLinks?.canonical) {
+        return canonical;
+    }
+
+    const url = new URL(canonical);
+    url.searchParams.set(UPDATES_PAGE_SEARCH_PARAM, String(updatesPage));
+    return url.toString();
+}
+
+function getPageDescription(context: GitBookSiteContext, page: RevisionPageDocument): string {
+    return page.description || getSiteDescription(context) || '';
+}
+
+async function getPageSocialImageURL(
+    context: GitBookSiteContext,
+    page: RevisionPageDocument
+): Promise<string> {
+    const { customization, imageResizer, linker } = context;
+    if (customization.socialPreview.url) {
+        return getResizedImageURL(imageResizer, customization.socialPreview.url, {
+            width: 1200,
+            height: 630,
+        });
+    }
+    return linker.toAbsoluteURL(linker.toPathInSpace(`~gitbook/ogimage/${page.id}`));
 }
