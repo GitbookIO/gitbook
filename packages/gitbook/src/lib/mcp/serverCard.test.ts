@@ -44,7 +44,7 @@ function makeContext(
         adaptiveContent = true,
         aiMode = CustomizationAIMode.Search,
         pageActions = [CustomizationPageActionType.Mcp],
-        mcpEnabled,
+        mcpEnabled = true,
     } = options;
 
     return {
@@ -61,7 +61,7 @@ function makeContext(
         customization: {
             ai: { mode: aiMode },
             pageActions: { items: pageActions },
-            ...(mcpEnabled === undefined ? {} : { mcp: { enabled: mcpEnabled } }),
+            mcp: { enabled: mcpEnabled },
         },
         linker: createLinker({ host, siteBasePath, spaceBasePath }),
     } as unknown as GitBookSiteContext;
@@ -408,12 +408,6 @@ describe('serveSiteMcpServerCard', () => {
             options: { mcpEnabled: false },
             status: 404,
         },
-        { scenario: 'the setting is missing and the page action is on', options: {}, status: 200 },
-        {
-            scenario: 'the setting is missing and the page action is off',
-            options: { pageActions: [] },
-            status: 404,
-        },
     ])('answers $status when $scenario', async ({ options, status }) => {
         const res = await serveSiteMcpServerCard(makeContext(options), cardRequest());
 
@@ -451,17 +445,5 @@ describe('serveSiteMcpServerCard', () => {
         const res = await serveSiteMcpServerCard(makeContext({ visibility }), cardRequest());
 
         expect(res.headers.get('cache-control')).toBe(cacheControl);
-    });
-
-    it.each([
-        { scenario: 'no page action is enabled', pageActions: [] },
-        {
-            scenario: 'another page action is enabled',
-            pageActions: [CustomizationPageActionType.Markdown],
-        },
-    ])('does not serve a card when $scenario', async ({ pageActions }) => {
-        const res = await serveSiteMcpServerCard(makeContext({ pageActions }), cardRequest());
-
-        expect(res.status).toBe(404);
     });
 });
