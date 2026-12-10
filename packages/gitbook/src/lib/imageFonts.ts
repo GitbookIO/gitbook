@@ -6,6 +6,7 @@ import { type FontWeight, getDefaultFont } from '@gitbook/fonts';
 import { getFontSourcesToPreload } from '@/fonts/custom';
 import type { GitBookSiteContext } from '@/lib/context';
 import { filterOutNullable } from '@/lib/typescript';
+import { isWoff, woffToSfnt } from '@/lib/woff';
 
 type ComputeFontsInput = {
     regularText: string;
@@ -38,7 +39,7 @@ export async function computeImageFonts(
         await Promise.all(
             primaryFontWeights.map((face) => {
                 const { weight, sources } = face;
-                const source = sources.find((candidate) => !isWoff(candidate));
+                const source = sources[0];
                 if (!source) {
                     return null;
                 }
@@ -152,24 +153,21 @@ async function loadGoogleFont(input: {
 
 async function loadCustomFont(input: { url: string; weight: 400 | 700 }) {
     const { url, weight } = input;
-    return {
-        name: 'CustomFont',
-        key: url,
-        style: 'normal' as const,
-        weight,
-        // A font that can't be decoded, such as a WOFF file under another name, is left out
-        // instead of failing the image
-        optional: true,
-        data: await fetchFont(url),
-    };
-}
-
-/**
- * Takumi's WebAssembly build, used on Cloudflare, can't read WOFF.
- */
-function isWoff(source: { url: string; format?: string }) {
-    const path = URL.parse(source.url)?.pathname ?? source.url;
-    return source.format === 'woff' || path.toLowerCase().endsWith('.woff');
+    // A font that can't be downloaded, unpacked or decoded is left out instead of failing the image
+    try {
+        const data = await fetchFont(url);
+        return {
+            name: 'CustomFont',
+            key: url,
+            style: 'normal' as const,
+            weight,
+            optional: true,
+            // Takumi's WebAssembly build, used on Cloudflare, can't read WOFF
+            data: isWoff(data) ? await woffToSfnt(data) : data,
+        };
+    } catch {
+        return null;
+    }
 }
 
 /**
