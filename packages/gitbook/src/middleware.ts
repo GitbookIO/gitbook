@@ -48,8 +48,10 @@ import {
 import {
     GITBOOK_URL_HEADER,
     GITBOOK_URL_SIGNATURE_HEADER,
+    type GitBookURLSignatureStatus,
     getGitBookURLSignatureStatus,
     getGitBookURLSigningSecret,
+    isUnsignedGitBookURLAllowed,
     logGitBookURLSignatureStatus,
 } from '@/lib/gitbook-url-signature';
 import { getImageResizingContextId } from '@/lib/images';
@@ -122,7 +124,12 @@ const DIRECT_SEARCH_TIMEOUT_MS = 5_000;
 export async function middleware(request: NextRequest) {
     try {
         const requestURL = new URL(request.url);
-        await reportGitBookURLSignature(request.headers);
+        if (!(await isGitBookURLHeaderTrusted(request.headers))) {
+            return new Response('Invalid x-gitbook-url signature', {
+                status: 403,
+                headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' },
+            });
+        }
         const siteURL = getSiteURLFromRequest(request);
         const directSearch = siteURL?.url.pathname.match(DIRECT_SEARCH_PATH);
         if (directSearch) {
@@ -1015,28 +1022,31 @@ async function serveWithQueryAPIToken(input: {
 }
 
 /**
- * Log whether the `x-gitbook-url` header is signed. Report-only: the header is still honored.
+ * Whether the request's `x-gitbook-url` header, if any, is signed by the GitBook proxy.
  */
-async function reportGitBookURLSignature(headers: Headers) {
+async function isGitBookURLHeaderTrusted(headers: Headers): Promise<boolean> {
     const url = headers.get(GITBOOK_URL_HEADER);
     if (!url) {
-        return;
+        return true;
     }
+    let status: GitBookURLSignatureStatus;
     try {
-        const status = await getGitBookURLSignatureStatus({
+        status = await getGitBookURLSignatureStatus({
             url,
             signature: headers.get(GITBOOK_URL_SIGNATURE_HEADER),
             secret: getGitBookURLSigningSecret(),
         });
-        logGitBookURLSignatureStatus(url, status);
     } catch (error) {
         getLogger().subLogger('gitbookURLSignature').error('Signature check failed', error);
+        return false;
     }
+    logGitBookURLSignatureStatus(url, status);
+    return status === 'valid' || (status === 'no-secret' && isUnsignedGitBookURLAllowed());
 }
 
 /**
  * The URL of the GitBook content can be passed in 3 different ways (in order of priority):
- * - The request has a `X-GitBook-URL` header:
+ * - The request has a signed `X-GitBook-URL` header:
  *      URL is taken from the header.
  * - The request has a `X-Forwarded-Host` header:
  *      Host is taken from the header, pathname is taken from the request URL.
