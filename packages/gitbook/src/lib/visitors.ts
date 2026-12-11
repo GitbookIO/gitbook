@@ -337,6 +337,19 @@ export function getVisitorToken({
         return { source: 'url', token: fromUrl };
     }
 
+    return getVisitorTokenFromCookies({ cookies, url });
+}
+
+/**
+ * Get the visitor token stored in the cookies, ignoring any token in the URL or headers.
+ */
+export function getVisitorTokenFromCookies({
+    cookies,
+    url,
+}: {
+    cookies: RequestCookies;
+    url: URL | NextRequest['nextUrl'];
+}): VisitorTokenLookup {
     const visitorAuthToken = getVisitorAuthTokenFromCookies(cookies, url);
     if (visitorAuthToken) {
         return { source: 'visitor-auth-cookie', ...visitorAuthToken };

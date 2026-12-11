@@ -45,8 +45,35 @@ export async function RecordCard(
             : null,
     ]);
 
-    const darkCoverIsSquareOrPortrait = isSquareOrPortrait(darkCover);
-    const lightCoverIsSquareOrPortrait = isSquareOrPortrait(lightCover);
+    // @ts-expect-error -- `coverAppearance` isn't in the pinned @gitbook/api yet; remove when bumping it.
+    const isIconCover = view.coverAppearance === 'icon';
+
+    // An icon sits above the fields, so only a full-width cover needs the portrait layout.
+    const darkCoverIsSquareOrPortrait = !isIconCover && isSquareOrPortrait(darkCover);
+    const lightCoverIsSquareOrPortrait = !isIconCover && isSquareOrPortrait(lightCover);
+
+    const coverImageProps = lightCover
+        ? {
+              alt: 'Cover',
+              sources: {
+                  light: {
+                      src: lightCover.href,
+                      size: lightCover.file?.dimensions,
+                      alt: light.alt,
+                  },
+                  dark: darkCover
+                      ? {
+                            src: darkCover.href,
+                            size: darkCover.file?.dimensions,
+                            alt: dark.alt,
+                        }
+                      : null,
+              },
+              resize: context.contentContext?.imageResizer,
+              loading:
+                  isOffscreen && context.mode !== 'print' ? ('lazy' as const) : ('eager' as const),
+          }
+        : null;
 
     const darkObjectFit = `dark:${getObjectFitClass(dark.objectFit)}`;
     const lightObjectFit = getObjectFitClass(light.objectFit);
@@ -89,23 +116,9 @@ export async function RecordCard(
                     : 'grid-rows-[auto_1fr]'
             )}
         >
-            {lightCover ? (
+            {coverImageProps && !isIconCover ? (
                 <Image
-                    alt="Cover"
-                    sources={{
-                        light: {
-                            src: lightCover.href,
-                            size: lightCover.file?.dimensions,
-                            alt: light.alt,
-                        },
-                        dark: darkCover
-                            ? {
-                                  src: darkCover.href,
-                                  size: darkCover.file?.dimensions,
-                                  alt: dark.alt,
-                              }
-                            : null,
-                    }}
+                    {...coverImageProps}
                     sizes={[
                         {
                             media: '(max-width: 640px)',
@@ -115,7 +128,6 @@ export async function RecordCard(
                             width: view.cardSize === 'medium' ? 490 : 752,
                         },
                     ]}
-                    resize={context.contentContext?.imageResizer}
                     className={tcls(
                         'min-w-0',
                         'w-full',
@@ -131,7 +143,6 @@ export async function RecordCard(
                             : ['h-auto', 'aspect-video'],
                         objectFits
                     )}
-                    loading={isOffscreen && context.mode !== 'print' ? 'lazy' : 'eager'}
                 />
             ) : null}
             <div
@@ -147,6 +158,13 @@ export async function RecordCard(
                     'text-tint-strong'
                 )}
             >
+                {coverImageProps && isIconCover ? (
+                    <Image
+                        {...coverImageProps}
+                        sizes={[{ width: 40 }]}
+                        className={tcls('size-10', 'object-contain')}
+                    />
+                ) : null}
                 {view.columns.map((column) => {
                     const definition = block.data.definition[column];
 
