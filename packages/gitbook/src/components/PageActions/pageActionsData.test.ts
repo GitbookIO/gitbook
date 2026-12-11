@@ -6,7 +6,7 @@ import type { GitBookSiteContext } from '@/lib/context';
 
 mock.module('server-only', () => ({}));
 
-const { getPageGitMetadata } = await import('./pageActionsData');
+const { getPageGitMetadata, hasConfiguredPageActions } = await import('./pageActionsData');
 
 const page = {
     id: 'page-1',
@@ -97,5 +97,25 @@ describe('getPageGitMetadata', () => {
 
         expect(getRevisionPageByPath).not.toHaveBeenCalled();
         expect(result).toBeUndefined();
+    });
+});
+
+describe('hasConfiguredPageActions', () => {
+    it('does not count Edit on Git without Git Sync', () => {
+        const { context } = createContext({ gitEnabled: true, gitSync: false });
+
+        expect(hasConfiguredPageActions(context)).toBe(false);
+    });
+
+    it('counts Edit on Git with Git Sync', () => {
+        const { context } = createContext({ gitEnabled: true });
+
+        expect(hasConfiguredPageActions(context)).toBe(true);
+    });
+
+    it('does not count disabled actions', () => {
+        const { context } = createContext({ gitEnabled: false });
+
+        expect(hasConfiguredPageActions(context)).toBe(false);
     });
 });
