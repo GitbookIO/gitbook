@@ -65,7 +65,7 @@ export function Update(props: BlockProps<DocumentBlockUpdate>) {
     const dateHidden = parentUpdates.data?.dateDisplay === DocumentBlockUpdatesDateDisplay.Hidden;
 
     // Resolve tags from the block data using revision-level tag definitions
-    const revisionTags = getRevisionTags(contextProps.context.contentContext?.revision);
+    const revisionTags = getRevisionTags(contentContext?.revision);
     const resolvedTags = resolveBlockTags(block.data.tags, revisionTags);
     const tags =
         resolvedTags.length > 0 ? (
