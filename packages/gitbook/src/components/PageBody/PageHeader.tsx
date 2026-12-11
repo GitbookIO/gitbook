@@ -31,7 +31,6 @@ export async function PageHeader(props: {
     context: GitBookSiteContext;
     page: RevisionPageDocument;
     ancestors: AncestorRevisionPage[];
-    withBreadcrumbs: boolean;
     withRSSFeed: boolean;
     /**
      * Whether the page has OpenAPI/Swagger blocks. On desktop, such pages get the page-actions
@@ -132,8 +131,7 @@ export async function PageHeader(props: {
             },
         });
     }
-    const hasBreadcrumbTrail = hasAncestors || contextCrumbs.length > 0;
-    const showBreadcrumbs = props.withBreadcrumbs && hasBreadcrumbTrail;
+    const showBreadcrumbs = hasAncestors || contextCrumbs.length > 0;
     const tags = page.layout.tags
         ? resolveBlockTags(
               page.tags?.map(({ tag }) => tag),
@@ -163,9 +161,8 @@ export async function PageHeader(props: {
                 'flex gap-2',
                 // Without text to wrap, keep the controls in flow and space only visible buttons.
                 hasHeaderContent
-                    ? // Margins follow the trail, not its visibility, so hiding crumbs doesn't shift the controls.
-                      ['float-right ml-4', hasBreadcrumbTrail ? '-mb-1 -mt-1.5' : '-mt-3 xs:mt-2']
-                    : 'ml-auto w-fit *:mb-6',
+                    ? ['float-right ml-4', showBreadcrumbs ? '-mb-1 -mt-1.5' : '-mt-3 xs:mt-2']
+                    : 'ml-auto w-fit -mt-3 xs:mt-2 *:mb-6',
                 // Pin controls below the site header on API pages, clear of an open outline drawer.
                 hasAPIBlocks && [
                     'page-api-block:lg:sticky',
@@ -183,13 +180,15 @@ export async function PageHeader(props: {
     const headerContent = (
         <>
             {showBreadcrumbs && (
+                // Hide the breadcrumbs on wide pages that have no table of contents: there the
+                // content spans the full width with no navigation column, so the crumbs sit stranded.
                 <nav
                     aria-label="Breadcrumb"
                     // A background cover starts at the top of the page body, so the header always
                     // overlaps it: mark it here so it is never briefly unstyled before hydration.
                     data-cover-aware-text
                     data-over-cover
-                    className="page-cover-background:text-contrast-cover flow-root text-xs leading-relaxed text-tint page-cover-background:opacity-9"
+                    className="page-cover-background:text-contrast-cover flow-root text-xs leading-relaxed text-tint layout-wide:page-no-toc:hidden page-cover-background:opacity-9"
                 >
                     <ol className="inline">
                         {contextCrumbs.map((crumb, index) => (
@@ -289,7 +288,7 @@ export async function PageHeader(props: {
     const headerClassName = tcls(
         CONTENT_STYLE,
         'after:clear-both after:block',
-        hasHeaderContent && 'mb-6 space-y-3',
+        hasHeaderContent ? 'mb-6 space-y-3' : 'flow-root',
         // Never clear the actions while they're a sticky float: Firefox clears their stuck position,
         // so the header grows as the page scrolls, which shifts the page and grows it again.
         hasAPIBlocks && 'page-api-block:lg:after:clear-none'
