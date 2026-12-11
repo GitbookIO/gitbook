@@ -87,6 +87,20 @@ export function SearchContainer({
     } = useSearchController(searchProps, { requestsEnabled: visible });
     const uiAssistants = assistants.filter((assistant) => assistant.ui === true);
 
+    // ⌘K, or typing right after tabbing to the input, opens it before a focus could load it.
+    React.useEffect(() => {
+        if (!fullScreen || !visible) {
+            return;
+        }
+        // Safari has no `requestIdleCallback`.
+        if (typeof window.requestIdleCallback === 'function') {
+            const handle = window.requestIdleCallback(preloadSearchFullScreen, { timeout: 2000 });
+            return () => window.cancelIdleCallback(handle);
+        }
+        const handle = window.setTimeout(preloadSearchFullScreen);
+        return () => window.clearTimeout(handle);
+    }, [fullScreen, visible]);
+
     useHotkeys(
         'mod+k',
         (e) => {

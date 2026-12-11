@@ -428,15 +428,19 @@ export function useSearchController(
 
     const setQuery = React.useCallback(
         (value: string) => {
-            setSearchState((prev) => ({
-                ask: withAI && !withSearchAI ? (prev?.ask ?? null) : null,
-                query: value,
-                // Typing in a closed search (e.g. the embed) opens it.
-                ...(prev?.open ? { scope: prev.scope } : getOpeningScope(prev, siteId)),
-                open: true,
-            }));
+            setSearchState(
+                (prev) => ({
+                    ask: withAI && !withSearchAI ? (prev?.ask ?? null) : null,
+                    query: value,
+                    // Typing in a closed search (e.g. the embed) opens it.
+                    ...(prev?.open ? { scope: prev.scope } : getOpeningScope(prev, siteId)),
+                    open: true,
+                }),
+                // Typing in the header input opens the full-screen search, as `onOpen` does.
+                { history: withFullScreen && !state?.open ? 'push' : 'replace' }
+            );
         },
-        [setSearchState, siteId, withAI, withSearchAI]
+        [setSearchState, siteId, withAI, withSearchAI, withFullScreen, state?.open]
     );
 
     const lastSearchQuery = useLastSearchQuery(siteSpace.id);
