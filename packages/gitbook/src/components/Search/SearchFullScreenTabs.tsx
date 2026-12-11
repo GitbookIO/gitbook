@@ -19,7 +19,8 @@ import { type ClassValue, tcls } from '@/lib/tailwind';
 
 /**
  * Tabs under the full-screen search's input: the sections it searches, like the site's own section
- * tabs, and the languages and variants at their end.
+ * tabs, and the languages and variants at their end on screens too narrow to show them beside the
+ * results.
  */
 export const SearchFullScreenTabs = React.memo(function SearchFullScreenTabs(props: {
     scope: SearchScopeControlProps;
@@ -75,7 +76,7 @@ export const SearchFullScreenTabs = React.memo(function SearchFullScreenTabs(pro
                 <div className="grow" />
             )}
             {variantFilter ? (
-                <div className="flex shrink-0 items-center text-sm text-tint">
+                <div className="flex shrink-0 items-center text-sm text-tint xl:hidden">
                     {variantFilter.languages.length > 0 ? (
                         <DropdownMenu
                             button={

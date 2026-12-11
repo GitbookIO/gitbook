@@ -18,12 +18,15 @@ import { tcls } from '@/lib/tailwind';
 
 /** The header and the results line up on the same width. */
 const CONTAINER_CLASSNAME = 'mx-auto flex w-full max-w-4xl px-4 sm:px-6';
-/** Room for the filters beside the results on large screens; smaller ones show them as tabs. */
-const WITH_SIDEBAR_CLASSNAME = 'lg:max-w-6xl';
+/**
+ * On wide screens, the results stay centered between two columns as wide as the margins: the
+ * languages and variants fill the left one without moving the results as they come and go.
+ */
+const WITH_SIDEBAR_CLASSNAME = 'xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,56rem)_minmax(0,1fr)]';
 
 /**
- * Search that takes over the screen: the query on top, and the results below with the sections to
- * search beside them, or above them on small screens.
+ * Search that takes over the screen: the query and the sections to search on top, and the results
+ * below, with the languages and variants beside them on wide screens.
  */
 export function SearchFullScreen(props: {
     open: boolean;
@@ -69,6 +72,8 @@ export function SearchFullScreen(props: {
     const { assistants } = useAI();
     const searchAsk = useSearchAskState();
     const withTabs = Boolean(scope) && !showAsk;
+    // Without sections, the tabs only hold the languages and variants, which wide screens show beside the results.
+    const tabsBelowXl = withTabs && !scope?.withSections;
 
     const listRef = React.useRef<HTMLDivElement>(null);
     const highlightRef = React.useRef<HTMLDivElement>(null);
@@ -98,9 +103,9 @@ export function SearchFullScreen(props: {
                             <div
                                 className={tcls(
                                     CONTAINER_CLASSNAME,
-                                    scope ? WITH_SIDEBAR_CLASSNAME : null,
                                     'items-center gap-2',
-                                    withTabs ? 'pt-3 lg:pb-3' : 'py-3'
+                                    withTabs ? 'pt-3' : 'py-3',
+                                    tabsBelowXl ? 'xl:pb-3' : null
                                 )}
                             >
                                 {input}
@@ -119,7 +124,8 @@ export function SearchFullScreen(props: {
                                     scope={scope}
                                     className={tcls(
                                         CONTAINER_CLASSNAME,
-                                        'mt-2 animate-blur-in lg:hidden'
+                                        'mt-2 animate-blur-in',
+                                        tabsBelowXl ? 'xl:hidden' : null
                                     )}
                                 />
                             ) : null}
@@ -141,19 +147,20 @@ export function SearchFullScreen(props: {
                                 </div>
                             ) : (
                                 <div
-                                    className={tcls(
-                                        CONTAINER_CLASSNAME,
-                                        scope ? WITH_SIDEBAR_CLASSNAME : null,
-                                        'py-4 lg:gap-10'
-                                    )}
+                                    className={tcls('py-4', scope ? WITH_SIDEBAR_CLASSNAME : null)}
                                 >
                                     {scope ? (
                                         <SearchFullScreenSidebar
                                             scope={scope}
-                                            className="sticky top-4 hidden max-h-[calc(100cqh-2rem)] w-56 shrink-0 self-start overflow-y-auto lg:flex"
+                                            className="sticky top-4 hidden max-h-[calc(100cqh-2rem)] w-full max-w-56 self-start justify-self-end overflow-y-auto pl-4 pr-6 xl:flex"
                                         />
                                     ) : null}
-                                    <div className="flex min-w-0 grow flex-col">
+                                    <div
+                                        className={tcls(
+                                            CONTAINER_CLASSNAME,
+                                            'flex-col xl:col-start-2 xl:row-start-1'
+                                        )}
+                                    >
                                         {query && assistants.length > 0 ? (
                                             <div className="-mx-3 mb-2 flex flex-col border-b border-tint-subtle pb-2">
                                                 {assistants.map((assistant, index) => (
