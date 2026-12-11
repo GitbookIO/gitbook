@@ -9,6 +9,7 @@ import {
     getLocalizedTitle,
     getSectionURL,
     getSiteSpaceURL,
+    normalizeLanguage,
 } from '@/lib/sites';
 
 export type ClientSiteSections = {
@@ -155,12 +156,13 @@ function encodeSection(context: GitBookSiteContext, section: SiteSection, asEmbe
 }
 
 /**
- * Find the best default site space to navigate to for a givent section:
- * 1. If we are on the default, continue on the default.
- * 2. If there are site spaces with the same language as the current, filter by language.
- * 3. If a site space has the same path as the current one, return it.
- * 4. Otherwise, return the default first language match.
- * 5. Otherwise, return the default one.
+ * Find the best site space to navigate to for a given section:
+ * 1. If the section has a single site space, use it.
+ * 2. Consider visible site spaces, preferring those with the same language as the current one.
+ * 3. If a site space has the same title (variant name) as the current one, return it.
+ * 4. Otherwise, if a site space has the same path as the current one, return it.
+ * 5. Otherwise, return the default (or first) language match.
+ * 6. Otherwise, use the section URL unless its default is hidden and a visible variant exists.
  */
 export function findBestTargetURL(
     context: GitBookSiteContext,
@@ -169,24 +171,35 @@ export function findBestTargetURL(
 ) {
     const { siteSpace: currentSiteSpace } = context;
 
-    if (section.siteSpaces.length === 1 || currentSiteSpace.default) {
+    const availableSiteSpaces = section.siteSpaces.filter((siteSpace) => !siteSpace.hidden);
+
+    if (section.siteSpaces.length === 1 || availableSiteSpaces.length === 0) {
         return getTargetURLForSection(context, section, asEmbeddable);
     }
 
+    const sameLanguageMatches = availableSiteSpaces.filter((siteSpace) =>
+        areSiteSpacesSameLanguage(siteSpace, currentSiteSpace)
+    );
     const possibleMatches =
-        section.siteSpaces.filter((siteSpace) =>
-            areSiteSpacesSameLanguage(siteSpace, currentSiteSpace)
-        ) ?? section.siteSpaces;
+        sameLanguageMatches.length > 0 ? sameLanguageMatches : availableSiteSpaces;
 
     const bestMatch =
+        possibleMatches.find((siteSpace) => areSiteSpacesSameTitle(siteSpace, currentSiteSpace)) ??
         possibleMatches.find((siteSpace) => areSiteSpacesEquivalent(siteSpace, currentSiteSpace)) ??
-        possibleMatches[0];
+        sameLanguageMatches.find((siteSpace) => siteSpace.default) ??
+        sameLanguageMatches[0];
 
     if (bestMatch) {
         return getTargetURLForSiteSpace(context, bestMatch, asEmbeddable);
     }
 
-    return getTargetURLForSection(context, section, asEmbeddable);
+    const hiddenDefault = section.siteSpaces.some(
+        (siteSpace) => siteSpace.default && siteSpace.hidden
+    );
+    const visibleFallback = hiddenDefault ? availableSiteSpaces[0] : undefined;
+    return visibleFallback
+        ? getTargetURLForSiteSpace(context, visibleFallback, asEmbeddable)
+        : getTargetURLForSection(context, section, asEmbeddable);
 }
 
 function getTargetURLForSection(
@@ -220,6 +233,20 @@ function areSiteSpacesEquivalent(siteSpace1: SiteSpace, siteSpace2: SiteSpace) {
     return siteSpace1.path === siteSpace2.path;
 }
 
+/**
+ * Test if 2 site spaces have the same variant name, ignoring case and surrounding whitespace.
+ */
+function areSiteSpacesSameTitle(siteSpace1: SiteSpace, siteSpace2: SiteSpace) {
+    return normalizeTitle(siteSpace1.title) === normalizeTitle(siteSpace2.title);
+}
+
+function normalizeTitle(title: string) {
+    return title.trim().toLowerCase();
+}
+
 function areSiteSpacesSameLanguage(siteSpace1: SiteSpace, siteSpace2: SiteSpace) {
-    return siteSpace1.space.language === siteSpace2.space.language;
+    return (
+        normalizeLanguage(siteSpace1.space.language) ===
+        normalizeLanguage(siteSpace2.space.language)
+    );
 }
