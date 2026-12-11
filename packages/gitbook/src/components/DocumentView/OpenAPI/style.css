@@ -25,6 +25,8 @@
        The length is a rough guess — `auto` swaps in the real size once a block has rendered. */
     contain-intrinsic-height: 1200px;
     contain-intrinsic-height: auto 1200px;
+    /* The paint clip above would hide heading hash links, which hang 1.5rem into the gutter. */
+    @apply pointer-fine:-ms-6 pointer-fine:ps-6;
 }
 
 /* PDF export lays the whole space out off-screen, so nothing there may be skipped. */
