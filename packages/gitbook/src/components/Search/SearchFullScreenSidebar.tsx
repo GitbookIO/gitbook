@@ -4,6 +4,7 @@ import React from 'react';
 
 import { Icon, type IconName } from '@gitbook/icons';
 
+import { useIsMobile } from '../hooks/useIsMobile';
 import { Button, Popover, Tooltip } from '../primitives';
 import { SectionIcon } from '../SiteSections/SectionIcon';
 import {
@@ -27,6 +28,9 @@ import { useSetSearchFilters } from './useSearchFilters';
 import { tString, useLanguage } from '@/intl/client';
 import { languages as translations } from '@/intl/translations';
 import { type ClassValue, tcls } from '@/lib/tailwind';
+
+/** Tailwind's `xl`, from which the sidebar shows the filters instead of the button. */
+const SIDEBAR_BREAKPOINT = 1280;
 
 /** What the full-screen search's filters show and check. */
 export interface SearchFiltersScope {
@@ -133,6 +137,14 @@ export function SearchFiltersButton(props: { scope: SearchFiltersScope; classNam
     const language = useLanguage();
     const [open, setOpen] = React.useState(false);
     const buttonRef = React.useRef<HTMLButtonElement | HTMLAnchorElement>(null);
+    const withButton = useIsMobile(SIDEBAR_BREAKPOINT);
+
+    // Widening the window hides the button: close its popover rather than leave it detached.
+    React.useEffect(() => {
+        if (!withButton) {
+            setOpen(false);
+        }
+    }, [withButton]);
 
     return (
         <div className={tcls('relative shrink-0', className)}>
@@ -145,6 +157,7 @@ export function SearchFiltersButton(props: { scope: SearchFiltersScope; classNam
                 label={tString(language, 'search_filters')}
                 active={open}
                 aria-expanded={open}
+                aria-haspopup="dialog"
                 onClick={() => setOpen((current) => !current)}
             />
             {hasSearchFilters(scope.filters) ? (
@@ -171,7 +184,10 @@ export function SearchFiltersButton(props: { scope: SearchFiltersScope; classNam
                     },
                 }}
                 positionerProps={{ align: 'end' }}
-                popupProps={{ className: 'w-72 p-3' }}
+                popupProps={{
+                    className: 'w-72 p-3',
+                    'aria-label': tString(language, 'search_filters'),
+                }}
             />
         </div>
     );
