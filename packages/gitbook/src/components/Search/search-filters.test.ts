@@ -3,12 +3,12 @@ import { describe, expect, it } from 'bun:test';
 import {
     NO_SEARCH_FILTERS,
     type SearchFilters,
-    dropUnmatchedLanguages,
     getSearchFilterAvailability,
     getSearchFilterSiteSpaceIds,
     getSearchLanguages,
     getSearchVersionOptions,
     isSearchSectionItemChecked,
+    normalizeSearchFilters,
     toggleSearchSection,
     toggleSearchVersion,
 } from './search-filters';
@@ -155,9 +155,15 @@ describe('isSearchSectionItemChecked', () => {
     });
 });
 
-describe('dropUnmatchedLanguages', () => {
+describe('normalizeSearchFilters', () => {
     const dropped = (value: Partial<SearchFilters>) =>
-        dropUnmatchedLanguages({ filters: filters(value), sections: site });
+        normalizeSearchFilters({ filters: filters(value), sections: site });
+
+    it('drops sections, versions and languages the site does not have', () => {
+        expect(dropped({ sections: ['docs', 'gone'], variants: ['old'], langs: ['xx'] })).toEqual(
+            filters({ sections: ['docs'] })
+        );
+    });
 
     it('keeps the languages while something is searched', () => {
         expect(dropped({ sections: ['docs', 'guides'], langs: ['fr'] }).langs).toEqual(['fr']);

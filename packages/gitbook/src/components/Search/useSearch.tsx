@@ -136,14 +136,16 @@ export function SearchContextProvider(
     const closingRef = React.useRef<{ promise: Promise<void>; resolve: () => void } | null>(null);
     React.useEffect(() => {
         const onPopState = () => {
-            if (ownsEntryRef.current) {
-                ownsEntryRef.current = false;
-                setIsOpen(false);
-            }
+            ownsEntryRef.current = false;
+            // nuqs keeps values it wrote itself when the history moves, so hand it the popped ones:
+            // Back closes the search and Forward reopens it, as loading the popped URL would.
+            const values = readSearchParams(window.location.search);
+            setIsOpen(normalizeRawState(values).q !== null);
+            void setRawState(values);
         };
         window.addEventListener('popstate', onPopState);
         return () => window.removeEventListener('popstate', onPopState);
-    }, []);
+    }, [setRawState]);
     React.useEffect(() => {
         if (!state?.open) {
             // Closed another way, such as by following a result.
@@ -301,6 +303,21 @@ export function useSearchLink(): (
 }
 
 /** A list left out of an update keeps its value; an empty one leaves the URL. */
+/** The search's values in a query string, parsed as `useQueryStates` parses the URL. */
+function readSearchParams(search: string): Values<typeof keyMap> {
+    const params = new URLSearchParams(search);
+    const get = (key: keyof typeof keyMap) => params.get(key) ?? undefined;
+    return {
+        q: keyMap.q.parseServerSide(get('q')),
+        ask: keyMap.ask.parseServerSide(get('ask')),
+        scope: keyMap.scope.parseServerSide(get('scope')),
+        section: keyMap.section.parseServerSide(get('section')),
+        sections: keyMap.sections.parseServerSide(get('sections')),
+        variants: keyMap.variants.parseServerSide(get('variants')),
+        langs: keyMap.langs.parseServerSide(get('langs')),
+    };
+}
+
 function keepIfUndefined(input: {
     value: string[] | null | undefined;
     previous: string[] | null | undefined;

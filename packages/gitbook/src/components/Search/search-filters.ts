@@ -197,12 +197,23 @@ export function toggleSearchLanguage(input: {
     };
 }
 
-/** Once the filters search nothing, as unchecking the only translated section can, drop the languages to blame. */
-export function dropUnmatchedLanguages(input: {
+/** Drop what the site doesn't have (stale links, saved filters), then languages that match nothing. */
+export function normalizeSearchFilters(input: {
     filters: SearchFilters;
     sections: SearchSectionItem[];
 }): SearchFilters {
-    const { filters, sections } = input;
+    const { sections } = input;
+    const all = flattenSearchSections(sections);
+    const variants = all.flatMap((section) => section.variants ?? []);
+    const filters: SearchFilters = {
+        sections: input.filters.sections.filter((id) => all.some((section) => section.id === id)),
+        variants: input.filters.variants.filter((id) =>
+            variants.some((variant) => variant.id === id)
+        ),
+        langs: input.filters.langs.filter((lang) =>
+            variants.some((variant) => variant.language === lang)
+        ),
+    };
     if (
         filters.langs.length === 0 ||
         getSearchFilterSiteSpaceIds({ filters, sections })?.length !== 0

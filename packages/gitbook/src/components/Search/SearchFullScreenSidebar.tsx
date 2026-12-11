@@ -9,7 +9,6 @@ import { Button, Popover, Tooltip } from '../primitives';
 import { SectionIcon } from '../SiteSections/SectionIcon';
 import {
     NO_SEARCH_FILTERS,
-    dropUnmatchedLanguages,
     type SearchFilters,
     type SearchVersionOption,
     flattenSearchSections,
@@ -17,6 +16,7 @@ import {
     getSearchLanguages,
     getSearchVersionOptions,
     hasSearchFilters,
+    normalizeSearchFilters,
     isSearchSectionItemChecked,
     isSearchVersionChecked,
     toggleSearchLanguage,
@@ -52,7 +52,7 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
     const language = useLanguage();
     const setSearchFilters = useSetSearchFilters();
     const setFilters = (next: SearchFilters) =>
-        setSearchFilters(dropUnmatchedLanguages({ filters: next, sections }));
+        setSearchFilters(normalizeSearchFilters({ filters: next, sections }));
 
     const availability = getSearchFilterAvailability({ filters, sections });
     const siteLanguages = getSearchLanguages(sections);

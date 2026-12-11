@@ -458,12 +458,14 @@ export function useSearchController(
         siteSpaces,
         language: siteSpace.space.language,
     });
-    const scope = state?.scope ?? 'default';
-    const filters = useSearchFilters();
+    // The full-screen search has no scope control: a scope saved by the popover or set in the URL
+    // would narrow it with nothing in its filters to show or clear it.
+    const scope = withFullScreen ? 'default' : (state?.scope ?? 'default');
     const filterSections = React.useMemo(
         () => getSearchFilterSections({ sections, siteSpaceId: siteSpace.id, variants }),
         [sections, siteSpace.id, variants]
     );
+    const filters = useSearchFilters(filterSections);
     const selectedSectionSiteSpaceIds = React.useMemo(() => {
         if (withFullScreen) {
             return getSearchFilterSiteSpaceIds({ filters, sections: filterSections });
