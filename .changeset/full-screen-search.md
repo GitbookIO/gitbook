@@ -2,4 +2,4 @@
 "gitbook": minor
 ---
 
-Add a full-screen search, turned on by the site's full-screen search setting and off by default: it takes over the screen, with the sections to search as tabs above the results and the languages and variants beside them on wide screens, and Back closes it. The site's languages are always listed, greyed out for a section that isn't translated, and a language picked for all sections searches each one in it when translated.
+Add a full-screen search, turned on by the site's full-screen search setting and off by default: it takes over the screen, with its filters beside the results on wide screens and behind a Filters button on narrower ones, and Back closes it. Sections, with their versions under them, and languages are checkboxes: a language keeps only content in it, and a value that would search nothing is greyed out with the reason.
