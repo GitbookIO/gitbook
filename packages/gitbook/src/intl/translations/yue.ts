@@ -40,7 +40,7 @@ export const yue: TranslationLanguage = {
     search_filter_variants: '版本',
     search_filter_languages: '語言',
     search_filters: '篩選',
-    search_filter_unavailable_in_languages: '所選語言冇提供',
+    search_filter_unchecks_languages: '所選語言冇提供。剔選之後會取消所選語言。',
     search_filter_unavailable_in_sections: '所選章節冇提供',
     ask: '發問',
     reply: '回覆',

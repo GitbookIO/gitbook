@@ -129,10 +129,13 @@ export function SearchFullScreen(props: {
                                     className={tcls('py-4', scope ? WITH_SIDEBAR_CLASSNAME : null)}
                                 >
                                     {scope ? (
-                                        <SearchFullScreenSidebar
-                                            scope={scope}
-                                            className="sticky top-4 hidden max-h-[calc(100cqh-2rem)] w-full max-w-64 self-start justify-self-end overflow-y-auto pl-4 pr-8 xl:flex"
-                                        />
+                                        // The column runs as tall as the results for its border; the filters stick inside it.
+                                        <div className="hidden w-full max-w-64 justify-self-end border-r border-tint-subtle xl:block">
+                                            <SearchFullScreenSidebar
+                                                scope={scope}
+                                                className="sticky top-4 max-h-[calc(100cqh-2rem)] overflow-y-auto pl-4 pr-8"
+                                            />
+                                        </div>
                                     ) : null}
                                     <div
                                         className={tcls(

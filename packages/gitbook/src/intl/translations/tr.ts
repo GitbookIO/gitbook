@@ -40,7 +40,8 @@ export const tr: TranslationLanguage = {
     search_filter_variants: 'Varyantlar',
     search_filter_languages: 'Diller',
     search_filters: 'Filtreler',
-    search_filter_unavailable_in_languages: 'Seçilen dillerde kullanılamıyor',
+    search_filter_unchecks_languages:
+        'Seçilen dillerde kullanılamıyor. İşaretlemek dillerin seçimini kaldırır.',
     search_filter_unavailable_in_sections: 'Seçilen bölümlerde kullanılamıyor',
     ask: 'Sor',
     reply: 'Yanıtla',

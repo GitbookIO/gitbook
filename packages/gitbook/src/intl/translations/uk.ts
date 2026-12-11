@@ -40,7 +40,8 @@ export const uk: TranslationLanguage = {
     search_filter_variants: 'Варіанти',
     search_filter_languages: 'Мови',
     search_filters: 'Фільтри',
-    search_filter_unavailable_in_languages: 'Недоступно вибраними мовами',
+    search_filter_unchecks_languages:
+        'Недоступно вибраними мовами. Якщо позначити, вибір мов буде знято.',
     search_filter_unavailable_in_sections: 'Недоступно у вибраних розділах',
     ask: 'Запитати',
     reply: 'Відповісти',

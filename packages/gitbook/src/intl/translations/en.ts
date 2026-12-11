@@ -38,7 +38,7 @@ export const en = {
     search_filter_variants: 'Variants',
     search_filter_languages: 'Languages',
     search_filters: 'Filters',
-    search_filter_unavailable_in_languages: 'Not available in the selected languages',
+    search_filter_unchecks_languages: 'Not in the selected languages. Checking it unchecks them.',
     search_filter_unavailable_in_sections: 'Not available in the selected sections',
     ask: 'Ask',
     reply: 'Reply',

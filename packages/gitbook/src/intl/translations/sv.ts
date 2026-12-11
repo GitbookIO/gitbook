@@ -40,7 +40,8 @@ export const sv: TranslationLanguage = {
     search_filter_variants: 'Varianter',
     search_filter_languages: 'Språk',
     search_filters: 'Filter',
-    search_filter_unavailable_in_languages: 'Inte tillgängligt på de valda språken',
+    search_filter_unchecks_languages:
+        'Inte tillgängligt på de valda språken. Om det markeras avmarkeras de.',
     search_filter_unavailable_in_sections: 'Inte tillgängligt i de valda avsnitten',
     ask: 'Fråga',
     reply: 'Svara',

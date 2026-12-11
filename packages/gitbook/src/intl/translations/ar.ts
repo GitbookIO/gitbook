@@ -40,7 +40,7 @@ export const ar: TranslationLanguage = {
     search_filter_variants: 'النسخ',
     search_filter_languages: 'اللغات',
     search_filters: 'عوامل التصفية',
-    search_filter_unavailable_in_languages: 'غير متاح باللغات المحددة',
+    search_filter_unchecks_languages: 'غير متاح باللغات المحددة. تحديده يلغي تحديدها.',
     search_filter_unavailable_in_sections: 'غير متاح في الأقسام المحددة',
     ask: 'اسأل',
     reply: 'رد',

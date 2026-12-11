@@ -62,14 +62,15 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
         : flattenSearchSections(sections).flatMap((section) =>
               getSearchVersionOptions(section.variants ?? [])
           );
-    const notInLanguages = tString(language, 'search_filter_unavailable_in_languages');
+    const unchecksLanguages = tString(language, 'search_filter_unchecks_languages');
 
     const hasFilters = hasSearchFilters(filters);
 
     return (
         <div className={tcls('flex flex-col gap-5', className)}>
-            <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-tint-strong">
+            {/* As tall as the Ask AI row beside it, so both columns start on one line. */}
+            <div className="flex h-11 shrink-0 items-center justify-between gap-2">
+                <span className="text-base font-medium text-tint">
                     {tString(language, 'search_filters')}
                 </span>
                 {/* Always there, so checking the first filter moves nothing. */}
@@ -84,11 +85,19 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
             </div>
             {withSections ? (
                 <FilterGroup label={tString(language, 'search_filter_sections')}>
+                    <FilterRow
+                        label={tString(language, 'search_scope_section_all')}
+                        leading={<Icon icon="books" className="size-3" />}
+                        checked={filters.sections.length === 0 && filters.variants.length === 0}
+                        onCheckedChange={() =>
+                            setFilters({ ...filters, sections: [], variants: [] })
+                        }
+                    />
                     <SectionFilters
                         items={sections}
                         filters={filters}
                         availability={availability}
-                        unavailableReason={notInLanguages}
+                        unavailableReason={unchecksLanguages}
                         onChange={setFilters}
                     />
                 </FilterGroup>
@@ -99,7 +108,7 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
                         versions={versions}
                         filters={filters}
                         availability={availability}
-                        unavailableReason={notInLanguages}
+                        unavailableReason={unchecksLanguages}
                         onChange={setFilters}
                     />
                 </FilterGroup>
@@ -108,6 +117,7 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
                 <FilterGroup label={tString(language, 'search_filter_languages')}>
                     {siteLanguages.map(({ lang, title }) => {
                         const { flag, label } = getLanguageLabel({ lang, title });
+                        const available = availability.language(lang);
                         return (
                             <FilterRow
                                 key={lang}
@@ -115,10 +125,11 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
                                 leading={flag}
                                 checked={filters.langs.includes(lang)}
                                 unavailableReason={
-                                    availability.language(lang)
+                                    available
                                         ? undefined
                                         : tString(language, 'search_filter_unavailable_in_sections')
                                 }
+                                disabled={!available}
                                 onCheckedChange={(checked) =>
                                     setFilters(toggleSearchLanguage({ filters, lang, checked }))
                                 }
@@ -205,6 +216,7 @@ function SectionFilters(props: {
 
     return items.map((item) => {
         const checked = isSearchSectionItemChecked({ item, filters });
+        const available = availability.section(item);
         const versions =
             item.object === 'site-section' ? getSearchVersionOptions(item.variants ?? []) : [];
 
@@ -224,9 +236,15 @@ function SectionFilters(props: {
                         />
                     }
                     checked={checked}
-                    unavailableReason={availability.section(item) ? undefined : unavailableReason}
+                    unavailableReason={available ? undefined : unavailableReason}
                     onCheckedChange={(next) =>
-                        onChange(toggleSearchSection({ filters, item, checked: next }))
+                        onChange(
+                            toggleSearchSection({
+                                filters: available ? filters : { ...filters, langs: [] },
+                                item,
+                                checked: next,
+                            })
+                        )
                     }
                 />
                 {item.object === 'site-section-group' || versions.length > 0 ? (
@@ -259,17 +277,26 @@ function VersionFilters(props: {
 }) {
     const { versions, filters, availability, unavailableReason, onChange } = props;
 
-    return versions.map((option) => (
-        <FilterRow
-            key={option.title}
-            label={option.title}
-            checked={isSearchVersionChecked({ option, filters })}
-            unavailableReason={availability.version(option) ? undefined : unavailableReason}
-            onCheckedChange={(checked) =>
-                onChange(toggleSearchVersion({ filters, option, checked }))
-            }
-        />
-    ));
+    return versions.map((option) => {
+        const available = availability.version(option);
+        return (
+            <FilterRow
+                key={option.title}
+                label={option.title}
+                checked={isSearchVersionChecked({ option, filters })}
+                unavailableReason={available ? undefined : unavailableReason}
+                onCheckedChange={(checked) =>
+                    onChange(
+                        toggleSearchVersion({
+                            filters: available ? filters : { ...filters, langs: [] },
+                            option,
+                            checked,
+                        })
+                    )
+                }
+            />
+        );
+    });
 }
 
 function FilterGroup(props: React.PropsWithChildren<{ label: string }>) {
@@ -278,7 +305,10 @@ function FilterGroup(props: React.PropsWithChildren<{ label: string }>) {
 
     return (
         <div role="group" aria-labelledby={labelId} className="flex flex-col gap-y-0.5">
-            <div id={labelId} className="pb-1 text-sm font-medium text-tint-strong">
+            <div
+                id={labelId}
+                className="pb-1.5 font-heading text-xs font-semibold uppercase tracking-wide text-tint-subtle"
+            >
                 {label}
             </div>
             {children}
@@ -292,15 +322,16 @@ function FilterRow(props: {
     /** An icon or a flag, in a small tile before the label. */
     leading?: React.ReactNode;
     checked: boolean | 'mixed';
-    /** Why it can't be checked, shown on hover; it is enabled without one. */
+    /** Why it searches nothing with the other filters: greyed out, with the reason on hover. */
     unavailableReason?: string;
+    /** Refuses clicks; without it, a greyed-out value is still checked on click. */
+    disabled?: boolean;
     onCheckedChange: (checked: boolean) => void;
 }) {
-    const { label, leading, checked, unavailableReason, onCheckedChange } = props;
-    const disabled = Boolean(unavailableReason);
+    const { label, leading, checked, unavailableReason, disabled = false, onCheckedChange } = props;
 
     return (
-        <Tooltip label={unavailableReason} disabled={!disabled} side="right">
+        <Tooltip label={unavailableReason} disabled={!unavailableReason} side="right">
             <button
                 type="button"
                 role="checkbox"
@@ -315,8 +346,9 @@ function FilterRow(props: {
                 className={tcls(
                     '-mx-2 flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors',
                     checked === true ? 'bg-primary font-medium text-primary-strong' : 'text-tint',
+                    unavailableReason ? 'opacity-7' : null,
                     disabled
-                        ? 'cursor-not-allowed opacity-7'
+                        ? 'cursor-not-allowed'
                         : checked === true
                           ? 'hover:bg-primary-hover'
                           : 'hover:bg-tint-hover hover:text-tint-strong'

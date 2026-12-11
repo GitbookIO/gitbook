@@ -40,7 +40,8 @@ export const hu: TranslationLanguage = {
     search_filter_variants: 'Változatok',
     search_filter_languages: 'Nyelvek',
     search_filters: 'Szűrők',
-    search_filter_unavailable_in_languages: 'A kiválasztott nyelveken nem érhető el',
+    search_filter_unchecks_languages:
+        'A kiválasztott nyelveken nem érhető el. Kijelölése megszünteti azok kijelölését.',
     search_filter_unavailable_in_sections: 'A kiválasztott szakaszokban nem érhető el',
     ask: 'Kérdezés',
     reply: 'Válasz',

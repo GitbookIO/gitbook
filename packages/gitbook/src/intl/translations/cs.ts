@@ -40,7 +40,8 @@ export const cs: TranslationLanguage = {
     search_filter_variants: 'Varianty',
     search_filter_languages: 'Jazyky',
     search_filters: 'Filtry',
-    search_filter_unavailable_in_languages: 'Není k dispozici ve vybraných jazycích',
+    search_filter_unchecks_languages:
+        'Není k dispozici ve vybraných jazycích. Jeho zaškrtnutím se zruší jejich výběr.',
     search_filter_unavailable_in_sections: 'Není k dispozici ve vybraných oddílech',
     ask: 'Zeptat se',
     reply: 'Odpovědět',

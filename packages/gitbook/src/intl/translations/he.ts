@@ -40,7 +40,7 @@ export const he: TranslationLanguage = {
     search_filter_variants: 'גרסאות',
     search_filter_languages: 'שפות',
     search_filters: 'מסננים',
-    search_filter_unavailable_in_languages: 'לא זמין בשפות שנבחרו',
+    search_filter_unchecks_languages: 'לא זמין בשפות שנבחרו. בחירה בו תבטל את בחירתן.',
     search_filter_unavailable_in_sections: 'לא זמין במקטעים שנבחרו',
     ask: 'שאל',
     reply: 'השב',

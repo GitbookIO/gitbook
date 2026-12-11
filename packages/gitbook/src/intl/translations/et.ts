@@ -40,7 +40,8 @@ export const et: TranslationLanguage = {
     search_filter_variants: 'Variandid',
     search_filter_languages: 'Keeled',
     search_filters: 'Filtrid',
-    search_filter_unavailable_in_languages: 'Pole valitud keeltes saadaval',
+    search_filter_unchecks_languages:
+        'Pole valitud keeltes saadaval. Selle valimine tühistab nende valiku.',
     search_filter_unavailable_in_sections: 'Pole valitud jaotistes saadaval',
     ask: 'Küsi',
     reply: 'Vasta',

@@ -40,7 +40,8 @@ export const da: TranslationLanguage = {
     search_filter_variants: 'Varianter',
     search_filter_languages: 'Sprog',
     search_filters: 'Filtre',
-    search_filter_unavailable_in_languages: 'Ikke tilgængelig på de valgte sprog',
+    search_filter_unchecks_languages:
+        'Ikke tilgængelig på de valgte sprog. Hvis den vælges, fravælges de.',
     search_filter_unavailable_in_sections: 'Ikke tilgængelig i de valgte afsnit',
     ask: 'Spørg',
     reply: 'Svar',

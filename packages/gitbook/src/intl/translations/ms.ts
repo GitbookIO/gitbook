@@ -40,7 +40,8 @@ export const ms: TranslationLanguage = {
     search_filter_variants: 'Varian',
     search_filter_languages: 'Bahasa',
     search_filters: 'Penapis',
-    search_filter_unavailable_in_languages: 'Tidak tersedia dalam bahasa yang dipilih',
+    search_filter_unchecks_languages:
+        'Tidak tersedia dalam bahasa yang dipilih. Memilihnya akan menyahpilih bahasa tersebut.',
     search_filter_unavailable_in_sections: 'Tidak tersedia dalam bahagian yang dipilih',
     ask: 'Tanya',
     reply: 'Balas',

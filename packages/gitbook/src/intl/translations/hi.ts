@@ -40,7 +40,7 @@ export const hi: TranslationLanguage = {
     search_filter_variants: 'वैरिएंट',
     search_filter_languages: 'भाषाएँ',
     search_filters: 'फ़िल्टर',
-    search_filter_unavailable_in_languages: 'चुनी गई भाषाओं में उपलब्ध नहीं',
+    search_filter_unchecks_languages: 'चुनी गई भाषाओं में उपलब्ध नहीं। इसे चुनने पर उनका चयन हट जाएगा।',
     search_filter_unavailable_in_sections: 'चुने गए अनुभागों में उपलब्ध नहीं',
     ask: 'पूछें',
     reply: 'जवाब दें',

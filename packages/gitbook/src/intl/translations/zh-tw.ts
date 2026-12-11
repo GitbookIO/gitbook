@@ -40,7 +40,7 @@ export const zh_tw: TranslationLanguage = {
     search_filter_variants: '版本',
     search_filter_languages: '語言',
     search_filters: '篩選',
-    search_filter_unavailable_in_languages: '所選語言中無法使用',
+    search_filter_unchecks_languages: '所選語言中無法使用。勾選後將取消選取這些語言。',
     search_filter_unavailable_in_sections: '所選章節中無法使用',
     ask: '詢問',
     reply: '回覆',

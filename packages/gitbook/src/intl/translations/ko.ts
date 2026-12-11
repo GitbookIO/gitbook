@@ -40,7 +40,8 @@ export const ko: TranslationLanguage = {
     search_filter_variants: '변형',
     search_filter_languages: '언어',
     search_filters: '필터',
-    search_filter_unavailable_in_languages: '선택한 언어로는 제공되지 않습니다',
+    search_filter_unchecks_languages:
+        '선택한 언어로는 제공되지 않습니다. 선택하면 언어 선택이 해제됩니다.',
     search_filter_unavailable_in_sections: '선택한 섹션에서는 제공되지 않습니다',
     ask: '질문',
     reply: '답장',

@@ -40,7 +40,8 @@ export const it: TranslationLanguage = {
     search_filter_variants: 'Varianti',
     search_filter_languages: 'Lingue',
     search_filters: 'Filtri',
-    search_filter_unavailable_in_languages: 'Non disponibile nelle lingue selezionate',
+    search_filter_unchecks_languages:
+        'Non disponibile nelle lingue selezionate. Selezionandolo, vengono deselezionate.',
     search_filter_unavailable_in_sections: 'Non disponibile nelle sezioni selezionate',
     ask: 'Chiedi',
     reply: 'Rispondi',

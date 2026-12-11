@@ -40,7 +40,8 @@ export const sl: TranslationLanguage = {
     search_filter_variants: 'Različice',
     search_filter_languages: 'Jeziki',
     search_filters: 'Filtri',
-    search_filter_unavailable_in_languages: 'Ni na voljo v izbranih jezikih',
+    search_filter_unchecks_languages:
+        'Ni na voljo v izbranih jezikih. Če ga izberete, se izbira jezikov odstrani.',
     search_filter_unavailable_in_sections: 'Ni na voljo v izbranih razdelkih',
     ask: 'Vprašaj',
     reply: 'Odgovori',

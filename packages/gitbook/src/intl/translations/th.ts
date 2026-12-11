@@ -40,7 +40,7 @@ export const th: TranslationLanguage = {
     search_filter_variants: 'ตัวแปร',
     search_filter_languages: 'ภาษา',
     search_filters: 'ตัวกรอง',
-    search_filter_unavailable_in_languages: 'ไม่มีในภาษาที่เลือก',
+    search_filter_unchecks_languages: 'ไม่มีในภาษาที่เลือก การเลือกรายการนี้จะยกเลิกการเลือกภาษาเหล่านั้น',
     search_filter_unavailable_in_sections: 'ไม่มีในส่วนที่เลือก',
     ask: 'ถาม',
     reply: 'ตอบกลับ',
