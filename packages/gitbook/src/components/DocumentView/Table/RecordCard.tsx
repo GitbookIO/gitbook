@@ -45,7 +45,6 @@ export async function RecordCard(
             : null,
     ]);
 
-    // @ts-expect-error -- `coverAppearance` isn't in the pinned @gitbook/api yet; remove when bumping it.
     const isIconCover = view.coverAppearance === 'icon';
 
     // An icon sits above the fields, so only a full-width cover needs the portrait layout.

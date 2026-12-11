@@ -1,16 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 
-import type { ContentRef, Space } from '@gitbook/api';
+import type { Space } from '@gitbook/api';
 
-import { findGitPageSpace, getGitPageRef, getGitSyncDirectory } from './gitPage';
-
-describe('getGitPageRef', () => {
-    it('only returns Git page refs', () => {
-        const ref = { kind: 'git-page', path: 'docs/api/auth.md', anchor: 'tokens' };
-        expect(getGitPageRef(ref as unknown as ContentRef)).toEqual(ref);
-        expect(getGitPageRef({ kind: 'url', url: 'https://example.com' })).toBeNull();
-    });
-});
+import { findGitPageSpace, getGitSyncDirectory } from './gitPage';
 
 const space = (value: object) => value as Pick<Space, 'gitSync' | 'previousGitSync'>;
 

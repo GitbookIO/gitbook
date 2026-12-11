@@ -1003,7 +1003,6 @@ describe('repository page links', () => {
         });
         const source = { ...context, page: { id: 'target-page', title: 'Source', path: 'source' } };
         const result = await resolveContentRef(
-            // @ts-expect-error -- `git-page` refs aren't in the pinned @gitbook/api yet.
             { kind: 'git-page', path: 'api/auth.md' },
             source as GitBookAnyContext
         );

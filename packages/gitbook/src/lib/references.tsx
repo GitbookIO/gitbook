@@ -3,6 +3,7 @@ import type React from 'react';
 
 import type {
     ContentRef,
+    ContentRefGitPage,
     JSONDocument,
     RevisionFile,
     RevisionPageDocument,
@@ -17,7 +18,12 @@ import type { Filesystem } from '@gitbook/openapi-parser';
 
 import { getGitBookAppHref } from './app';
 import { getBlockById, getBlockTitle } from './document';
-import { findGitPageSpace, getGitPageRef, getGitSyncDirectory, parseGitPageRef } from './gitPage';
+import {
+    findGitPageSpace,
+    formatGitPageRef,
+    getGitSyncDirectory,
+    parseGitPageRef,
+} from './gitPage';
 import {
     type GitPageURLSpace,
     type GitPageURLTarget,
@@ -161,12 +167,6 @@ export async function resolveContentRef(
     const { linker, dataFetcher, space, revision } = context;
 
     const activePage = 'page' in context ? context.page : undefined;
-
-    const gitPageRef = getGitPageRef(contentRef);
-    if (gitPageRef) {
-        // Only the spaces of a site own repository paths.
-        return 'site' in context ? resolveGitPageRef(gitPageRef, context, options) : null;
-    }
 
     switch (contentRef.kind) {
         case 'url': {
@@ -448,6 +448,11 @@ export async function resolveContentRef(
             };
         }
 
+        case 'git-page': {
+            // Only the spaces of a site own repository paths.
+            return 'site' in context ? resolveGitPageRef(contentRef, context, options) : null;
+        }
+
         default:
             assertNever(contentRef);
     }
@@ -672,7 +677,7 @@ async function resolveContentRefInSpace(
  * Resolve a Git page ref to the page of the site space owning its path.
  */
 async function resolveGitPageRef(
-    ref: { path: string; anchor?: string },
+    ref: ContentRefGitPage,
     context: GitBookSiteContext,
     options: ResolveContentRefOptions
 ): Promise<ResolvedContentRef | null> {
@@ -858,11 +863,6 @@ async function createContextForSpace(
  * When the API outputs markdown with `format.markdown.refs: stable`, the content refs are formatted this way.
  */
 export function resolveStringContentRef(src: string): ContentRef | null {
-    const gitPageRef = parseGitPageRef(src);
-    if (gitPageRef) {
-        return gitPageRef;
-    }
-
     for (const resolver of Object.values(RESOLVERS)) {
         const ref = resolver.resolve(src);
         if (ref) {
@@ -1080,5 +1080,10 @@ const RESOLVERS: {
             return null;
         },
         format: (ref) => `/openapi/${ref.spec}`,
+    },
+
+    'git-page': {
+        resolve: parseGitPageRef,
+        format: formatGitPageRef,
     },
 };

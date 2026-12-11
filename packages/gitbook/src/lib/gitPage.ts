@@ -1,19 +1,10 @@
-import type { ContentRef, Space } from '@gitbook/api';
-
-/**
- * A reference to a page of the site by the repository path of the Markdown file Git Sync
- * synchronizes it with.
- */
-export function getGitPageRef(contentRef: ContentRef): { path: string; anchor?: string } | null {
-    // @ts-expect-error -- `git-page` refs aren't in the pinned @gitbook/api yet; remove when bumping it.
-    return contentRef.kind === 'git-page' ? contentRef : null;
-}
+import type { ContentRefGitPage, Space } from '@gitbook/api';
 
 /**
  * Parse a Git page ref in the format of stable Markdown refs: `/git-page/<path>#<anchor>`, each path
  * segment and the anchor percent-encoded.
  */
-export function parseGitPageRef(src: string): ContentRef | null {
+export function parseGitPageRef(src: string): ContentRefGitPage | null {
     const match = src.match(/^\/git-page\/([^#]+)(?:#(.+))?$/);
     if (!match?.[1]) {
         return null;
@@ -21,11 +12,16 @@ export function parseGitPageRef(src: string): ContentRef | null {
     try {
         const path = match[1].split('/').map(decodeURIComponent).join('/');
         const anchor = match[2] ? decodeURIComponent(match[2]) : undefined;
-        // @ts-expect-error -- `git-page` refs aren't in the pinned @gitbook/api yet; remove when bumping it.
         return { kind: 'git-page', path, ...(anchor ? { anchor } : {}) };
     } catch {
         return null;
     }
+}
+
+/** Format a Git page ref as a stable Markdown ref, the inverse of `parseGitPageRef`. */
+export function formatGitPageRef(ref: ContentRefGitPage): string {
+    const path = ref.path.split('/').map(encodeURIComponent).join('/');
+    return `/git-page/${path}${ref.anchor ? `#${encodeURIComponent(ref.anchor)}` : ''}`;
 }
 
 /**
@@ -41,9 +37,8 @@ export function getGitSyncDirectory(
             ? normalizeDirectory(space.gitSync.installationProjectDirectory ?? '')
             : null;
     }
-    // @ts-expect-error -- `projectDirectory` isn't in the pinned @gitbook/api yet; remove when bumping it.
-    const directory: unknown = space.previousGitSync?.projectDirectory;
-    return typeof directory === 'string' ? normalizeDirectory(directory) : null;
+    const directory = space.previousGitSync?.projectDirectory;
+    return directory === undefined ? null : normalizeDirectory(directory);
 }
 
 /**
