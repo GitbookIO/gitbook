@@ -165,6 +165,9 @@ export async function PageHeader(props: {
         <div
             className={tcls(
                 'flex gap-2',
+                // Hide the wrapper (and its margins) when no control renders, e.g. an enabled action
+                // that has nothing to show on this page.
+                'empty:hidden',
                 // Without text to wrap, keep the controls in flow and space only visible buttons.
                 hasHeaderContent
                     ? ['float-right ml-4', showBreadcrumbs ? '-mb-1 -mt-1.5' : '-mt-3 xs:mt-2']
