@@ -1,5 +1,11 @@
 # @gitbook/fonts
 
+## 0.2.0
+
+### Minor Changes
+
+- 8ab1625: Return WOFF2 font URLs instead of WOFF.
+
 ## 0.1.3
 
 ### Patch Changes

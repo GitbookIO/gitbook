@@ -1,6 +1,6 @@
 {
     "name": "gitbook",
-    "version": "0.30.0",
+    "version": "0.31.0",
     "private": true,
     "dependencies": {
         "@base-ui/react": "catalog:",
