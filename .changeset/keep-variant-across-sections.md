@@ -2,4 +2,4 @@
 "gitbook": patch
 ---
 
-Keep the selected variant when switching sections, even when only some spaces set an explicit language.
+Keep the selected variant when switching sections whenever another section has a variant with the same name, even if the sections have different sets of variants.
