@@ -6,6 +6,7 @@ import { Icon } from '@gitbook/icons';
 import { AISearchIcon } from '../AIChat';
 import { Input } from '../primitives';
 import { t, tString, useLanguage } from '@/intl/client';
+import { tcls } from '@/lib/tailwind';
 
 interface SearchInputProps {
     'aria-activedescendant'?: string;
@@ -16,6 +17,7 @@ interface SearchInputProps {
     onClick?: () => void;
     onInput?: (event: React.FormEvent<HTMLInputElement>) => void;
     onCompositionEnd?: (event: React.CompositionEvent<HTMLInputElement>) => void;
+    onPaste?: (event: React.ClipboardEvent<HTMLInputElement>) => void;
     value: string;
     /** Only opens a search with its own input: it can't be edited or cleared. */
     readOnly?: boolean;
@@ -88,9 +90,19 @@ export const SearchInput = React.forwardRef<HTMLDivElement, SearchInputProps>(
             return () => window.clearTimeout(timeout);
         }, [isFrame, isOpen, value.length, onFocus]);
 
+        const clearButton = readOnly
+            ? false
+            : isFrame || {
+                  className:
+                      'site-header:theme-bold:text-header-link site-header:theme-bold:hover:bg-header-link/3',
+              };
+
         return (
             <div
-                className={`${isFrame ? 'relative flex w-full grow' : '@max-2xl:size-9.5 relative flex grow'}${readOnly ? ' [&_input]:cursor-pointer' : ''}`}
+                className={tcls(
+                    isFrame ? 'relative flex w-full grow' : '@max-2xl:size-9.5 relative flex grow',
+                    readOnly ? '[&_input]:cursor-pointer' : null
+                )}
             >
                 <Input
                     data-testid="search-input"
@@ -130,16 +142,7 @@ export const SearchInput = React.forwardRef<HTMLDivElement, SearchInputProps>(
                     aria-haspopup="listbox"
                     aria-expanded={value && isOpen ? 'true' : 'false'}
                     readOnly={readOnly}
-                    clearButton={
-                        readOnly
-                            ? false
-                            : isFrame
-                              ? true
-                              : {
-                                    className:
-                                        'site-header:theme-bold:text-header-link site-header:theme-bold:hover:bg-header-link/3',
-                                }
-                    }
+                    clearButton={clearButton}
                     trailing={
                         !showAsk && !fetching && value && resultsCount > 0 ? (
                             <div className="animate-blur-in mr-2 text-sm text-tint-subtle">

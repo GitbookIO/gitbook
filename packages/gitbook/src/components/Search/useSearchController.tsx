@@ -460,20 +460,22 @@ export function useSearchController(
     });
     const scope = state?.scope ?? 'default';
     const filters = useSearchFilters();
+    const filterSections = React.useMemo(
+        () => getSearchFilterSections({ sections, siteSpaceId: siteSpace.id, variants }),
+        [sections, siteSpace.id, variants]
+    );
     const selectedSectionSiteSpaceIds = React.useMemo(() => {
         if (withFullScreen) {
-            return getSearchFilterSiteSpaceIds({
-                filters,
-                sections: getSearchFilterSections({
-                    sections,
-                    siteSpaceId: siteSpace.id,
-                    variants,
-                }),
-            });
+            return getSearchFilterSiteSpaceIds({ filters, sections: filterSections });
         }
         const item = state?.section ? findSearchSectionItem(sections, state.section) : undefined;
         return item ? getSearchSectionItemSiteSpaceIds(item) : undefined;
-    }, [withFullScreen, filters, sections, siteSpace.id, variants, state?.section]);
+    }, [withFullScreen, filters, filterSections, sections, state?.section]);
+    // Changes with the filters only, so the memoized filter sidebar skips each keystroke.
+    const filterScope = React.useMemo(
+        () => ({ sections: filterSections, filters, withSections }),
+        [filterSections, filters, withSections]
+    );
 
     const { consumeImmediate, flushRef, inputHandlers } = useSearchInputIntent();
     const { results, resultsQuery, fetching, error, requestKey, flush, abort } = useSearchResults({
@@ -546,31 +548,6 @@ export function useSearchController(
         onAskSelect: askInAssistant,
     });
 
-    // Stable across cursor moves, so the full-screen search's tabs don't re-render on each one.
-    const scopeControl = React.useMemo(
-        () => ({
-            section,
-            sections,
-            spaceTitle: getLocalizedTitle(siteSpace, siteSpace.space.language),
-            siteSpaceId: siteSpace.id,
-            variants,
-            withVariants,
-            withSiteVariants,
-            withSections,
-            onNonDefaultVersion,
-        }),
-        [
-            section,
-            sections,
-            siteSpace,
-            variants,
-            withVariants,
-            withSiteVariants,
-            withSections,
-            onNonDefaultVersion,
-        ]
-    );
-
     return {
         assistants,
         askQuery: normalizedAsk,
@@ -597,6 +574,15 @@ export function useSearchController(
         showAsk,
         withAI,
         withSearchAI,
-        scopeControl,
+        scopeControl: {
+            section,
+            sections,
+            spaceTitle: getLocalizedTitle(siteSpace, siteSpace.space.language),
+            withVariants,
+            withSiteVariants,
+            withSections,
+            onNonDefaultVersion,
+        },
+        filterScope,
     };
 }

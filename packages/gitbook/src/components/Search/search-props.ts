@@ -44,7 +44,7 @@ export interface SearchBaseProps {
     searchURL: string;
     /** The search takes over the screen instead of opening in a popover, as set in the site's customization. */
     withFullScreen: boolean;
-    /** Variants of the section being read, for the full-screen search's filters. */
+    /** Variants of the section being read, for the full-screen search's filters on a site without sections. */
     variants: SearchVariant[];
 }
 
@@ -53,7 +53,11 @@ export function getSearchBaseProps(context: GitBookSiteContext): SearchBaseProps
     // @ts-expect-error -- `fullScreenSearch` isn't in the pinned @gitbook/api yet; remove when bumping it.
     const withFullScreen = context.customization.fullScreenSearch?.enabled === true;
     const sections = visibleSections
-        ? encodeSearchSections(context, visibleSections.list, withFullScreen)
+        ? encodeSearchSections({
+              context,
+              items: visibleSections.list,
+              withVariants: withFullScreen,
+          })
         : [];
     const section = visibleSections
         ? findSearchSection(sections, visibleSections.current.id)
@@ -73,7 +77,11 @@ export function getSearchBaseProps(context: GitBookSiteContext): SearchBaseProps
         withVariants: visibleSiteSpaces.length > 1,
         onNonDefaultVersion: isOnNonDefaultVersion(siteSpace, visibleSiteSpaces),
         withFullScreen,
-        variants: withFullScreen ? getSearchVariants(context, context.siteSpaces) : [],
+        // With sections, each one carries its own variants.
+        variants:
+            withFullScreen && sections.length === 0
+                ? getSearchVariants({ context, siteSpaces: context.siteSpaces })
+                : [],
     };
 }
 
@@ -81,10 +89,11 @@ export function getSearchBaseProps(context: GitBookSiteContext): SearchBaseProps
  * Variants of a section that visitors can see, plus the one being read. A section with one still
  * lists it, for the language it is in.
  */
-export function getSearchVariants(
-    context: Pick<GitBookSiteContext, 'siteSpace' | 'locale'>,
-    siteSpaces: SiteSpace[]
-): SearchVariant[] {
+function getSearchVariants(input: {
+    context: Pick<GitBookSiteContext, 'siteSpace' | 'locale'>;
+    siteSpaces: SiteSpace[];
+}): SearchVariant[] {
+    const { context, siteSpaces } = input;
     const visible = siteSpaces.filter(
         (siteSpace) => !siteSpace.hidden || siteSpace.id === context.siteSpace.id
     );
@@ -115,11 +124,12 @@ export function isOnNonDefaultVersion(
     );
 }
 
-function encodeSearchSections(
-    context: GitBookSiteContext,
-    items: (SiteSection | SiteSectionGroup | SiteExternalLink)[],
-    withVariants: boolean
-): SearchSectionItem[] {
+function encodeSearchSections(input: {
+    context: GitBookSiteContext;
+    items: (SiteSection | SiteSectionGroup | SiteExternalLink)[];
+    withVariants: boolean;
+}): SearchSectionItem[] {
+    const { context, items, withVariants } = input;
     const sections: SearchSectionItem[] = [];
 
     for (const item of items) {
@@ -135,7 +145,7 @@ function encodeSearchSections(
                         context.siteSpace
                     ).map((siteSpace) => siteSpace.id),
                     ...(withVariants
-                        ? { variants: getSearchVariants(context, item.siteSpaces) }
+                        ? { variants: getSearchVariants({ context, siteSpaces: item.siteSpaces }) }
                         : {}),
                 });
                 break;
@@ -145,7 +155,7 @@ function encodeSearchSections(
                     icon: item.icon,
                     object: item.object,
                     title: getLocalizedTitle(item, context.locale),
-                    children: encodeSearchSections(context, item.children, withVariants),
+                    children: encodeSearchSections({ context, items: item.children, withVariants }),
                 });
                 break;
             case 'site-external-link':

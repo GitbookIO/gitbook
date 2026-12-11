@@ -224,7 +224,7 @@ export const SearchResults = React.forwardRef(function SearchResults(
                             const shouldAnimateItem =
                                 shouldAnimateResults ||
                                 isResultEntering(resultShownAt.current.get(itemKey));
-                            const entrance = getResultEntrance(layout, index);
+                            const entrance = getResultEntrance({ layout, index });
                             const handleResultSelect = (
                                 event: React.MouseEvent<HTMLAnchorElement>
                             ) => {
@@ -404,10 +404,11 @@ function isResultEntering(shownAt: number | undefined) {
  * How a result enters. In the popover, results unfold one after the other; the full-screen search
  * fades them in where they stand, two by two.
  */
-function getResultEntrance(
-    layout: SearchResultsLayout,
-    index: number
-): { className: string; animationDelay: string } {
+function getResultEntrance(input: { layout: SearchResultsLayout; index: number }): {
+    className: string;
+    animationDelay: string;
+} {
+    const { layout, index } = input;
     if (layout === 'full-screen') {
         return {
             className: 'animate-blur-in',

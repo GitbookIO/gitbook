@@ -63,7 +63,7 @@ export type UpdateSearchState = (
 /**
  * Close the search by going back off the history entry its opening pushed. Null when it pushed none.
  */
-export type CloseSearchEntry = () => { query: string | null; closed: Promise<void> } | null;
+type CloseSearchEntry = () => { query: string | null; closed: Promise<void> } | null;
 
 const SetSearchStateContext = React.createContext<UpdateSearchState | undefined>(undefined);
 const CloseSearchEntryContext = React.createContext<CloseSearchEntry>(() => null);

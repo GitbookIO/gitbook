@@ -59,11 +59,12 @@ export function SearchAskAnswer(props: {
                 query,
             });
 
-            const { stream } = await streamAskQuestion({
-                question: query,
-                asEmbeddable,
-                session: await getInsightsSession(),
-            });
+            const session = await getInsightsSession();
+            // Cancelled meanwhile, as React's strict mode does with the first run in development.
+            if (cancelled) {
+                return;
+            }
+            const { stream } = await streamAskQuestion({ question: query, asEmbeddable, session });
             for await (const chunk of readStreamableValue(stream)) {
                 if (cancelled) {
                     return;

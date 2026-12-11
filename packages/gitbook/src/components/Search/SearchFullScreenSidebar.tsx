@@ -8,10 +8,11 @@ import { Button, Popover, Tooltip } from '../primitives';
 import { SectionIcon } from '../SiteSections/SectionIcon';
 import {
     NO_SEARCH_FILTERS,
+    dropUnmatchedLanguages,
     type SearchFilters,
+    type SearchVersionOption,
     flattenSearchSections,
     getSearchFilterAvailability,
-    getSearchFilterSections,
     getSearchLanguages,
     getSearchVersionOptions,
     hasSearchFilters,
@@ -21,18 +22,17 @@ import {
     toggleSearchSection,
     toggleSearchVersion,
 } from './search-filters';
-import type { SearchSectionItem, SearchVariant } from './search-props';
-import { useSearchFilters, useSetSearchFilters } from './useSearchFilters';
+import type { SearchSectionItem } from './search-props';
+import { useSetSearchFilters } from './useSearchFilters';
 import { tString, useLanguage } from '@/intl/client';
 import { languages as translations } from '@/intl/translations';
 import { type ClassValue, tcls } from '@/lib/tailwind';
 
-/** What the full-screen search's filters are built from. */
+/** What the full-screen search's filters show and check. */
 export interface SearchFiltersScope {
-    siteSpaceId: string;
-    /** Variants of the section being read. */
-    variants: SearchVariant[];
+    /** The site's sections, or the one being read on a site without sections. */
     sections: SearchSectionItem[];
+    filters: SearchFilters;
     withSections: boolean;
 }
 
@@ -44,22 +44,16 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
     className?: ClassValue;
 }) {
     const { scope, className } = props;
+    const { sections, filters, withSections } = scope;
     const language = useLanguage();
-    const filters = useSearchFilters();
-    const setFilters = useSetSearchFilters();
+    const setSearchFilters = useSetSearchFilters();
+    const setFilters = (next: SearchFilters) =>
+        setSearchFilters(dropUnmatchedLanguages({ filters: next, sections }));
 
-    const sections = getSearchFilterSections({
-        sections: scope.sections,
-        siteSpaceId: scope.siteSpaceId,
-        variants: scope.variants,
-    });
     const availability = getSearchFilterAvailability({ filters, sections });
-    const siteLanguages = getSearchLanguages({
-        sections: scope.sections,
-        variants: scope.variants,
-    });
+    const siteLanguages = getSearchLanguages(sections);
     // Without sections to nest them under, the versions of the one being read stand on their own.
-    const versions = scope.withSections
+    const versions = withSections
         ? []
         : flattenSearchSections(sections).flatMap((section) =>
               getSearchVersionOptions(section.variants ?? [])
@@ -84,10 +78,10 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
                     onClick={() => setFilters(NO_SEARCH_FILTERS)}
                 />
             </div>
-            {scope.withSections ? (
+            {withSections ? (
                 <FilterGroup label={tString(language, 'search_filter_sections')}>
                     <SectionFilters
-                        items={scope.sections}
+                        items={sections}
                         filters={filters}
                         availability={availability}
                         unavailableReason={notInLanguages}
@@ -97,19 +91,13 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
             ) : null}
             {versions.length > 0 ? (
                 <FilterGroup label={tString(language, 'search_filter_variants')}>
-                    {versions.map((option) => (
-                        <FilterRow
-                            key={option.title}
-                            label={option.title}
-                            checked={isSearchVersionChecked({ option, filters })}
-                            unavailableReason={
-                                availability.version(option) ? undefined : notInLanguages
-                            }
-                            onCheckedChange={(checked) =>
-                                setFilters(toggleSearchVersion({ filters, option, checked }))
-                            }
-                        />
-                    ))}
+                    <VersionFilters
+                        versions={versions}
+                        filters={filters}
+                        availability={availability}
+                        unavailableReason={notInLanguages}
+                        onChange={setFilters}
+                    />
                 </FilterGroup>
             ) : null}
             {siteLanguages.length > 0 ? (
@@ -143,7 +131,6 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
 export function SearchFiltersButton(props: { scope: SearchFiltersScope; className?: ClassValue }) {
     const { scope, className } = props;
     const language = useLanguage();
-    const filters = useSearchFilters();
     const [open, setOpen] = React.useState(false);
     const buttonRef = React.useRef<HTMLButtonElement | HTMLAnchorElement>(null);
 
@@ -160,7 +147,7 @@ export function SearchFiltersButton(props: { scope: SearchFiltersScope; classNam
                 aria-expanded={open}
                 onClick={() => setOpen((current) => !current)}
             />
-            {hasSearchFilters(filters) ? (
+            {hasSearchFilters(scope.filters) ? (
                 <span
                     aria-hidden
                     className="pointer-events-none absolute right-1.5 top-1.5 size-2 rounded-full bg-primary-solid"
@@ -232,27 +219,41 @@ function SectionFilters(props: {
                         {item.object === 'site-section-group' ? (
                             <SectionFilters {...props} items={item.children} />
                         ) : (
-                            versions.map((option) => (
-                                <FilterRow
-                                    key={option.title}
-                                    label={option.title}
-                                    checked={isSearchVersionChecked({ option, filters })}
-                                    unavailableReason={
-                                        availability.version(option) ? undefined : unavailableReason
-                                    }
-                                    onCheckedChange={(next) =>
-                                        onChange(
-                                            toggleSearchVersion({ filters, option, checked: next })
-                                        )
-                                    }
-                                />
-                            ))
+                            <VersionFilters
+                                versions={versions}
+                                filters={filters}
+                                availability={availability}
+                                unavailableReason={unavailableReason}
+                                onChange={onChange}
+                            />
                         )}
                     </div>
                 ) : null}
             </React.Fragment>
         );
     });
+}
+
+function VersionFilters(props: {
+    versions: SearchVersionOption[];
+    filters: SearchFilters;
+    availability: SearchFilterAvailability;
+    unavailableReason: string;
+    onChange: (filters: SearchFilters) => void;
+}) {
+    const { versions, filters, availability, unavailableReason, onChange } = props;
+
+    return versions.map((option) => (
+        <FilterRow
+            key={option.title}
+            label={option.title}
+            checked={isSearchVersionChecked({ option, filters })}
+            unavailableReason={availability.version(option) ? undefined : unavailableReason}
+            onCheckedChange={(checked) =>
+                onChange(toggleSearchVersion({ filters, option, checked }))
+            }
+        />
+    ));
 }
 
 function FilterGroup(props: React.PropsWithChildren<{ label: string }>) {

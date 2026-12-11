@@ -197,15 +197,31 @@ export function toggleSearchLanguage(input: {
     };
 }
 
-/** The site's languages, titled as the page's language picker does; empty with fewer than two. */
-export function getSearchLanguages(input: {
+/** Once the filters search nothing, as unchecking the only translated section can, drop the languages to blame. */
+export function dropUnmatchedLanguages(input: {
+    filters: SearchFilters;
     sections: SearchSectionItem[];
-    /** Variants of the section being read, for a site without sections. */
-    variants: SearchVariant[];
-}): { lang: string; title: string | undefined }[] {
-    const sections = flattenSearchSections(input.sections);
-    const variantLists =
-        sections.length > 0 ? sections.map((section) => section.variants ?? []) : [input.variants];
+}): SearchFilters {
+    const { filters, sections } = input;
+    if (
+        filters.langs.length === 0 ||
+        getSearchFilterSiteSpaceIds({ filters, sections })?.length !== 0
+    ) {
+        return filters;
+    }
+
+    const availability = getSearchFilterAvailability({
+        filters: { ...filters, langs: [] },
+        sections,
+    });
+    return { ...filters, langs: filters.langs.filter((lang) => availability.language(lang)) };
+}
+
+/** Languages of the filtered sections, titled as the page's language picker does; empty below two. */
+export function getSearchLanguages(
+    sections: SearchSectionItem[]
+): { lang: string; title: string | undefined }[] {
+    const variantLists = flattenSearchSections(sections).map((section) => section.variants ?? []);
 
     const titles = new Map<string, string | undefined>();
     for (const variants of variantLists) {

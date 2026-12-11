@@ -84,6 +84,7 @@ export function SearchContainer({
         withAI,
         withSearchAI,
         scopeControl,
+        filterScope,
     } = useSearchController(searchProps, { requestsEnabled: visible });
     const uiAssistants = assistants.filter((assistant) => assistant.ui === true);
 
@@ -224,7 +225,7 @@ export function SearchContainer({
                 error={error}
                 onResultSelect={onResultSelect}
                 onResultHover={onResultHover}
-                scope={withScope ? scopeControl : null}
+                scope={withScope ? filterScope : null}
             />
         ) : null;
 
@@ -282,7 +283,11 @@ export function SearchContainer({
                         if (
                             event.key === 'Enter' ||
                             event.key === 'ArrowDown' ||
-                            event.key === ' '
+                            event.key === ' ' ||
+                            // An IME or a virtual keyboard composing: the full-screen input takes it.
+                            event.key === 'Process' ||
+                            event.key === 'Unidentified' ||
+                            event.nativeEvent.isComposing
                         ) {
                             event.preventDefault();
                             open();
@@ -296,6 +301,10 @@ export function SearchContainer({
                             event.preventDefault();
                             setQuery(searchValue + event.key);
                         }
+                    }}
+                    onPaste={(event) => {
+                        event.preventDefault();
+                        setQuery(searchValue + event.clipboardData.getData('text'));
                     }}
                     {...inputHandlers}
                     value={searchValue}

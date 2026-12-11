@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test';
 import {
     NO_SEARCH_FILTERS,
     type SearchFilters,
+    dropUnmatchedLanguages,
     getSearchFilterAvailability,
     getSearchFilterSiteSpaceIds,
     getSearchLanguages,
@@ -154,15 +155,31 @@ describe('isSearchSectionItemChecked', () => {
     });
 });
 
+describe('dropUnmatchedLanguages', () => {
+    const dropped = (value: Partial<SearchFilters>) =>
+        dropUnmatchedLanguages({ filters: filters(value), sections: site });
+
+    it('keeps the languages while something is searched', () => {
+        expect(dropped({ sections: ['docs', 'guides'], langs: ['fr'] }).langs).toEqual(['fr']);
+    });
+
+    it('drops the languages the sections and versions left checked are not in', () => {
+        expect(dropped({ sections: ['guides'], langs: ['fr'] })).toEqual(
+            filters({ sections: ['guides'] })
+        );
+        expect(dropped({ variants: ['en-v1'], langs: ['fr'] }).langs).toEqual([]);
+    });
+});
+
 describe('getSearchLanguages', () => {
     it("lists the site's languages, titled after a section with one variant per language", () => {
-        expect(getSearchLanguages({ sections: site, variants: [] })).toEqual([
+        expect(getSearchLanguages(site)).toEqual([
             { lang: 'en', title: 'api-en' },
             { lang: 'fr', title: 'api-fr' },
         ]);
     });
 
     it('lists none for a site in one language', () => {
-        expect(getSearchLanguages({ sections: [guides], variants: [] })).toEqual([]);
+        expect(getSearchLanguages([guides])).toEqual([]);
     });
 });

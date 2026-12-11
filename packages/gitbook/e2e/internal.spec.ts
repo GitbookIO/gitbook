@@ -157,7 +157,8 @@ function searchPageResult(route: Route, siteSpaceId: string, title: string, path
 /**
  * Carry the URL's customization override to the pages the test navigates to, as previews do.
  */
-async function keepCustomizationOverride(page: Page, siteSpaceId: string) {
+async function keepCustomizationOverride(input: { page: Page; siteSpaceId: string }) {
+    const { page, siteSpaceId } = input;
     const customization = new URL(page.url()).searchParams.get('customization');
     if (!customization) {
         throw new Error('The page has no customization override');
@@ -377,10 +378,10 @@ const searchTestCases: Test[] = [
             await page.getByTestId('search-input').click();
             await fullScreenInput.pressSequentially('gitbook');
             const firstSearch = await heldSearch('gitbook');
-            await keepCustomizationOverride(
+            await keepCustomizationOverride({
                 page,
-                firstSearch.request().postDataJSON().scope.siteSpaceId
-            );
+                siteSpaceId: firstSearch.request().postDataJSON().scope.siteSpaceId,
+            });
             await firstSearch.fulfill({ json: [] });
             await page.goBack();
             await expect(fullScreen).toBeHidden();

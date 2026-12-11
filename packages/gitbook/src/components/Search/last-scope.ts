@@ -29,9 +29,7 @@ export function isCustomSearchScope(value: {
     return (
         value.scope !== 'default' ||
         Boolean(value.section) ||
-        Boolean(value.sections?.length) ||
-        Boolean(value.variants?.length) ||
-        Boolean(value.langs?.length)
+        [value.sections, value.variants, value.langs].some((list) => Boolean(list?.length))
     );
 }
 
