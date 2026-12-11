@@ -87,6 +87,7 @@ function createRootContext(
         customization: {
             ai: { mode: options.ai ? CustomizationAIMode.Assistant : undefined },
             pageActions: { items: options.mcp ? ['mcp'] : [] },
+            mcp: { enabled: options.mcp ?? false },
             description: options.description,
             localizedDescription: options.localizedDescription,
         },
