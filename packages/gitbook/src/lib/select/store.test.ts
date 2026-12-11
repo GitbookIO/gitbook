@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 
 import { SELECT_LIST_CAP } from './constants';
-import { activate, deactivate, getState, resolveActiveSlug, setSlugs, subscribe } from './store';
+import {
+    activate,
+    deactivate,
+    getState,
+    resolveActiveSlug,
+    selectInGroup,
+    setSlugs,
+    subscribe,
+} from './store';
 
 beforeEach(() => {
     setSlugs([]);
@@ -36,6 +44,29 @@ describe('select store', () => {
         setSlugs(['python', 'cloud']);
         deactivate('python');
         expect(getState().slugs).toEqual(['cloud']);
+    });
+
+    describe('selectInGroup', () => {
+        it("leaves no other slug of the group to resurface when it's cleared", () => {
+            setSlugs(['cloud', 'go']);
+            selectInGroup(['python', 'go'], 'python');
+            expect(getState().slugs).toEqual(['python', 'cloud']);
+
+            deactivate('python');
+            expect(resolveActiveSlug(['python', 'go'])).toBeNull();
+        });
+
+        it("clears the group's slugs in one change", () => {
+            setSlugs(['python', 'cloud', 'go']);
+            let calls = 0;
+            const unsubscribe = subscribe(() => {
+                calls++;
+            });
+            selectInGroup(['python', 'go'], null);
+            unsubscribe();
+            expect(getState().slugs).toEqual(['cloud']);
+            expect(calls).toBe(1);
+        });
     });
 
     describe('resolveActiveSlug', () => {

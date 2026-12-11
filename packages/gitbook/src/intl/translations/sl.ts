@@ -222,4 +222,5 @@ export const sl: TranslationLanguage = {
     country_picker_search: 'Iskanje države',
     country_picker_no_results: 'Ni najdenih držav',
     country_picker_other: 'Drugo',
+    picker_placeholder: 'Izberite…',
 };

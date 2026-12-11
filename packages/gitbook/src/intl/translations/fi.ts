@@ -223,4 +223,5 @@ export const fi: TranslationLanguage = {
     country_picker_search: 'Hae maata',
     country_picker_no_results: 'Maita ei löytynyt',
     country_picker_other: 'Muut',
+    picker_placeholder: 'Valitse…',
 };

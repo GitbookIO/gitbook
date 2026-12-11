@@ -227,4 +227,5 @@ export const el: TranslationLanguage = {
     country_picker_search: 'Αναζήτηση χώρας',
     country_picker_no_results: 'Δεν βρέθηκαν χώρες',
     country_picker_other: 'Άλλες',
+    picker_placeholder: 'Επιλέξτε…',
 };

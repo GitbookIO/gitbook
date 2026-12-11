@@ -217,4 +217,5 @@ export const th: TranslationLanguage = {
     country_picker_search: 'ค้นหาประเทศ',
     country_picker_no_results: 'ไม่พบประเทศ',
     country_picker_other: 'อื่นๆ',
+    picker_placeholder: 'เลือก…',
 };

@@ -224,4 +224,5 @@ export const ru: TranslationLanguage = {
     country_picker_search: 'Поиск страны',
     country_picker_no_results: 'Страны не найдены',
     country_picker_other: 'Другие',
+    picker_placeholder: 'Выберите…',
 };

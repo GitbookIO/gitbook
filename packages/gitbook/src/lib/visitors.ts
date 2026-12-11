@@ -17,6 +17,15 @@ import {
     VISITOR_COUNTRY_COOKIE_MAX_AGE,
     VISITOR_COUNTRY_PARAM,
 } from './visitor-country';
+import {
+    MAX_VISITOR_SELECT_CHOICES,
+    MAX_VISITOR_SELECT_COOKIE_BYTES,
+    MAX_VISITOR_SELECT_SLUG_LENGTH,
+    VISITOR_SELECT_COOKIE,
+    VISITOR_SELECT_COOKIE_MAX_AGE,
+    VISITOR_SELECT_PARAM_PREFIX,
+    isVisitorSelectKey,
+} from './visitor-select';
 
 const VISITOR_AUTH_PARAM = 'jwt_token';
 const VISITOR_PARAM_PREFIX = 'visitor.';
@@ -138,13 +147,16 @@ export function getVisitorData({
     cookies,
     headers,
     url,
+    selectChoices,
 }: {
     cookies: RequestCookies;
     headers: Headers;
     url: URL | NextRequest['nextUrl'];
+    /** Choices made through keyed `select` actions, see {@link getVisitorSelectData}. */
+    selectChoices?: VisitorSelectChoices;
 }): VisitorDataLookup {
     const visitorToken = getVisitorToken({ cookies, headers, url });
-    const unsignedClaims = getVisitorUnsignedClaims({ cookies, url });
+    const unsignedClaims = getVisitorUnsignedClaims({ cookies, url, selectChoices });
     const visitorParamsCookie = getResponseCookieForVisitorParams({
         visitorParamsClaims: unsignedClaims.fromVisitorParams,
         requestHeaders: headers,
@@ -278,14 +290,10 @@ export function getVisitorCountryResponseCookie({
     return {
         name: getVisitorCountryCookieName(siteBasePath),
         value: country ?? '',
-        options: {
-            path: '/',
-            // Inside an embed, a Lax cookie would be dropped as third-party.
-            ...(headers.get('sec-fetch-dest') === 'iframe'
-                ? getVisitorCookieCrossSiteOptions(headers)
-                : { sameSite: 'lax' as const, secure: IS_SECURE }),
-            maxAge: country ? VISITOR_COUNTRY_COOKIE_MAX_AGE : 0,
-        },
+        options: getPersistentVisitorCookieOptions(
+            headers,
+            country ? VISITOR_COUNTRY_COOKIE_MAX_AGE : 0
+        ),
     };
 }
 
@@ -306,6 +314,107 @@ export function serveVisitorCountryRequest(
         { detected: getVisitorCountry(request) ?? null, chosen: chosen ?? null },
         { headers: { 'cache-control': 'private, no-store' } }
     );
+}
+
+/**
+ * Choices a visitor made through keyed `select` actions, by key. A null-prototype object: its keys
+ * come from the request.
+ */
+export type VisitorSelectChoices = Record<string, string>;
+
+/**
+ * The visitor's keyed choices for a site.
+ */
+export type VisitorSelectData = {
+    /** The saved choices, updated by any `gitbook.select.*` param of the request. */
+    choices: VisitorSelectChoices;
+    /** Choices to save once the site's base path is known, when the request changed them. */
+    choicesToSave: VisitorSelectChoices | undefined;
+};
+
+/**
+ * Get the name of the keyed choices cookie for a site. Scoped to the site so that sites sharing a
+ * host keep their own choices.
+ */
+export function getVisitorSelectCookieName(siteBasePath: string): string {
+    return getPathScopedCookieName(
+        VISITOR_SELECT_COOKIE,
+        withTrailingSlash(withLeadingSlash(siteBasePath))
+    );
+}
+
+/**
+ * Get the visitor's keyed choices: those saved in the site's cookie, updated by any
+ * `gitbook.select.<key>=<slug>` param. An empty slug clears the key.
+ */
+export function getVisitorSelectData({
+    cookies,
+    headers,
+    url,
+}: {
+    cookies: RequestCookies;
+    headers: Headers;
+    url: URL | NextRequest['nextUrl'];
+}): VisitorSelectData {
+    // The revalidation worker forwards the claims it revalidates as `visitor.*` params.
+    if (isRevalidationRequest(headers)) {
+        return { choices: Object.create(null), choicesToSave: undefined };
+    }
+
+    // The site isn't resolved yet, so the most specific base path with choices wins.
+    let choices: VisitorSelectChoices = Object.create(null);
+    for (const basePath of getUrlBasePathCombinations(url)) {
+        const name = getVisitorSelectCookieName(basePath);
+        const cookie = cookies.find((candidate) => candidate.name === name);
+        if (cookie) {
+            choices = parseVisitorSelectChoices(cookie.value);
+            break;
+        }
+    }
+
+    let changed = false;
+    for (const [param, value] of url.searchParams.entries()) {
+        if (!param.startsWith(VISITOR_SELECT_PARAM_PREFIX)) {
+            continue;
+        }
+        const key = param.substring(VISITOR_SELECT_PARAM_PREFIX.length);
+        const slug = value.trim();
+        if (!isVisitorSelectKey(key) || slug.length > MAX_VISITOR_SELECT_SLUG_LENGTH) {
+            continue;
+        }
+        // Re-inserted, so the most recent choice survives the cap below.
+        delete choices[key];
+        if (slug) {
+            choices[key] = slug;
+        }
+        changed = true;
+    }
+
+    const kept = capVisitorSelectChoices(choices);
+    return { choices: kept, choicesToSave: changed ? kept : undefined };
+}
+
+/**
+ * Cookie saving, or clearing, a visitor's keyed choices for a site.
+ */
+export function getVisitorSelectResponseCookie({
+    siteBasePath,
+    choices,
+    headers,
+}: {
+    siteBasePath: string;
+    choices: VisitorSelectChoices;
+    headers: Headers;
+}): ResponseCookie {
+    const hasChoices = Object.keys(choices).length > 0;
+    return {
+        name: getVisitorSelectCookieName(siteBasePath),
+        value: hasChoices ? JSON.stringify(choices) : '',
+        options: getPersistentVisitorCookieOptions(
+            headers,
+            hasChoices ? VISITOR_SELECT_COOKIE_MAX_AGE : 0
+        ),
+    };
 }
 
 /**
@@ -370,6 +479,8 @@ const RESERVED_CLAIM_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 export function getVisitorUnsignedClaims(args: {
     cookies: RequestCookies;
     url: URL | NextRequest['nextUrl'];
+    /** Keyed choices, overriding the cookies and overridden by the `visitor.*` params. */
+    selectChoices?: VisitorSelectChoices;
 }): {
     /**
      * The unsigned claims coming from both `gitbook-visitor-public` cookies and `visitor.*` query params.
@@ -380,7 +491,7 @@ export function getVisitorUnsignedClaims(args: {
      */
     fromVisitorParams: Record<string, ClaimPrimitive>;
 } {
-    const { cookies, url } = args;
+    const { cookies, url, selectChoices } = args;
     const claims: Record<string, ClaimPrimitive> = {};
     const searchParamsClaims: Record<string, ClaimPrimitive> = {};
 
@@ -400,6 +511,10 @@ export function getVisitorUnsignedClaims(args: {
                 console.warn(`Invalid JSON in unsigned claim cookie "${cookie.name}"`);
             }
         }
+    }
+
+    for (const [key, slug] of Object.entries(selectChoices ?? {})) {
+        claims[key] = slug;
     }
 
     for (const [key, value] of url.searchParams.entries()) {
@@ -633,7 +748,10 @@ export function normalizeVisitorURL(url: URL): URL {
     }
 
     for (const [urlParam] of url.searchParams.entries()) {
-        if (urlParam.startsWith(VISITOR_PARAM_PREFIX)) {
+        if (
+            urlParam.startsWith(VISITOR_PARAM_PREFIX) ||
+            urlParam.startsWith(VISITOR_SELECT_PARAM_PREFIX)
+        ) {
             withoutVisitorParamsURL.searchParams.delete(urlParam);
         }
     }
@@ -768,10 +886,16 @@ export function getVisitorAuthCookieMaxAge(decoded: JwtPayload): number {
  * Handler for the /~gitbook/visitor middleware route to expose visitor data.
  */
 export function serveVisitorClaimsDataRequest(request: NextRequest, siteRequestURL: URL) {
+    const cookies = request.cookies.getAll();
     const { visitorToken, unsignedClaims } = getVisitorData({
-        cookies: request.cookies.getAll(),
+        cookies,
         headers: request.headers,
         url: siteRequestURL,
+        selectChoices: getVisitorSelectData({
+            cookies,
+            headers: request.headers,
+            url: siteRequestURL,
+        }).choices,
     });
 
     if (!visitorToken && !Object.keys(unsignedClaims).length) {
@@ -805,4 +929,72 @@ export function serveVisitorClaimsDataRequest(request: NextRequest, siteRequestU
     }
 
     return NextResponse.json(visitorClaims);
+}
+
+/**
+ * Options of a cookie remembering a visitor's choice for a while.
+ */
+function getPersistentVisitorCookieOptions(
+    headers: Headers,
+    maxAge: number
+): ResponseCookie['options'] {
+    return {
+        path: '/',
+        // Inside an embed, a Lax cookie would be dropped as third-party.
+        ...(headers.get('sec-fetch-dest') === 'iframe'
+            ? getVisitorCookieCrossSiteOptions(headers)
+            : { sameSite: 'lax' as const, secure: IS_SECURE }),
+        maxAge,
+    };
+}
+
+/**
+ * Read saved keyed choices, keeping only well-formed ones: the cookie is visitor-controlled.
+ */
+function parseVisitorSelectChoices(value: string): VisitorSelectChoices {
+    const choices: VisitorSelectChoices = Object.create(null);
+    try {
+        const parsed: unknown = JSON.parse(value);
+        if (!isClaimPrimitiveObject(parsed)) {
+            return choices;
+        }
+        for (const [key, slug] of Object.entries(parsed)) {
+            if (
+                isVisitorSelectKey(key) &&
+                typeof slug === 'string' &&
+                slug &&
+                slug.length <= MAX_VISITOR_SELECT_SLUG_LENGTH
+            ) {
+                choices[key] = slug;
+            }
+        }
+    } catch {
+        // An unreadable cookie counts as no choices; the next choice saved replaces it.
+    }
+    return capVisitorSelectChoices(choices);
+}
+
+/**
+ * Keep the most recent choices, the last-inserted keys, that fit in the cookie: at most
+ * {@link MAX_VISITOR_SELECT_CHOICES}, within {@link MAX_VISITOR_SELECT_COOKIE_BYTES} once encoded.
+ */
+function capVisitorSelectChoices(choices: VisitorSelectChoices): VisitorSelectChoices {
+    const entries = Object.entries(choices);
+    let start = Math.max(0, entries.length - MAX_VISITOR_SELECT_CHOICES);
+    // The cookie value is URL-encoded: a CJK character of a slug takes 9 bytes.
+    while (
+        start < entries.length &&
+        encodeURIComponent(JSON.stringify(Object.fromEntries(entries.slice(start)))).length >
+            MAX_VISITOR_SELECT_COOKIE_BYTES
+    ) {
+        start++;
+    }
+    if (start === 0) {
+        return choices;
+    }
+    const kept: VisitorSelectChoices = Object.create(null);
+    for (const [key, slug] of entries.slice(start)) {
+        kept[key] = slug;
+    }
+    return kept;
 }

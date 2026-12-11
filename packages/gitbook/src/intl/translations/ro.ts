@@ -225,4 +225,5 @@ export const ro: TranslationLanguage = {
     country_picker_search: 'Caută o țară',
     country_picker_no_results: 'Nu s-a găsit nicio țară',
     country_picker_other: 'Altele',
+    picker_placeholder: 'Alegeți…',
 };
