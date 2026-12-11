@@ -65,7 +65,12 @@ function section(
 function createRootContext(
     sections: SiteSection[],
     revisions: Record<string, RevisionPage[]>,
-    options: { mcp?: boolean; ai?: boolean } = {}
+    options: {
+        mcp?: boolean;
+        ai?: boolean;
+        description?: string;
+        localizedDescription?: Record<string, string>;
+    } = {}
 ) {
     const rootSection = sections[0]!;
     const rootSiteSpace = rootSection.siteSpaces[0]!;
@@ -82,6 +87,9 @@ function createRootContext(
         customization: {
             ai: { mode: options.ai ? CustomizationAIMode.Assistant : undefined },
             pageActions: { items: options.mcp ? ['mcp'] : [] },
+            mcp: { enabled: options.mcp ?? false },
+            description: options.description,
+            localizedDescription: options.localizedDescription,
         },
         linker: createLinker({
             host: 'docs.example.com',
@@ -221,6 +229,41 @@ describe('serveLLMsTxt', () => {
         expect(output).toStartWith(
             '# Docs\n\n> Agents can also search and read this documentation through its [MCP server](https://docs.example.com/docs/~gitbook/mcp).\n'
         );
+    });
+
+    it('describes the site in the root index only, before the MCP server', async () => {
+        const reference = section('reference', {
+            path: 'reference',
+            siteSpaces: [siteSpace('reference-en', { path: 'en', default: true })],
+        });
+        const revisions = {
+            'guides-en': pages('guides', 5),
+            'reference-en': pages('reference', 5),
+        };
+        const guides = section('guides', {
+            path: 'guides',
+            default: true,
+            siteSpaces: [siteSpace('guides-en', { path: 'en', default: true })],
+        });
+        const context = createRootContext([guides, reference], revisions, {
+            mcp: true,
+            description: 'Guides for building with the Example platform',
+            localizedDescription: { fr: 'Guides pour la plateforme Example' },
+        });
+
+        const root = await (await serveLLMsTxt(context)).text();
+        expect(root).toStartWith(
+            '# Docs\n\n> Guides for building with the Example platform\n>\n> Agents can also search and read this documentation through its [MCP server](https://docs.example.com/docs/~gitbook/mcp).\n'
+        );
+
+        const localized = await (
+            await serveLLMsTxt({ ...context, locale: 'fr' } as GitBookSiteContext)
+        ).text();
+        expect(localized).toStartWith('# Docs\n\n> Guides pour la plateforme Example\n');
+
+        const child = await (await serveLLMsTxt(withSection(context, reference, revisions))).text();
+        expect(child).not.toContain('Example platform');
+        expect(child).toContain('> This index lists part of the site.');
     });
 
     it('serves split-out files whose links llms.txt parsers can extract', async () => {

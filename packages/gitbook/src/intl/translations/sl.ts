@@ -79,7 +79,8 @@ export const sl: TranslationLanguage = {
     edit_on_git: 'Uredi v ${1}',
     edit: 'Uredi',
     notfound_title: 'Strani ni bilo mogoče najti',
-    notfound_link: 'Ta povezava kaže na stran, ki je bila odstranjena ali ne obstaja več.',
+    notfound_link_title: 'Stran ni na voljo',
+    notfound_link: 'Za ogled te strani se boste morda morali prijaviti ali pa ne obstaja več.',
     notfound: 'Stran, ki jo iščete, ne obstaja.',
     notfound_adaptive_title: 'Za ogled te strani se prijavite',
     notfound_adaptive:

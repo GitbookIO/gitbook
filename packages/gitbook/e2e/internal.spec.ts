@@ -852,7 +852,6 @@ const searchPassTestCases: Test[] = [
             await openSearchWithPass(page);
             await typeSearch(page, 'gitbook');
             await expect.poll(() => routeSearches.length, { timeout: 30_000 }).toBe(1);
-            expect(routeSearches[0]?.headers()['x-gitbook-search-fallback']).toBe('expired');
             expect(apiCalls).toHaveLength(0);
 
             await typeSearch(page, ' editor');
@@ -882,9 +881,6 @@ const searchPassTestCases: Test[] = [
             await typeSearch(page, ' editor');
             await expect.poll(() => routeSearches.length, { timeout: 30_000 }).toBe(2);
 
-            expect(
-                routeSearches.map((request) => request.headers()['x-gitbook-search-fallback'])
-            ).toEqual(['403', '403']);
             expect(apiCalls).toHaveLength(1);
             expect((await routeSearches.at(-1)?.response())?.status()).toBe(200);
         },
@@ -931,7 +927,6 @@ const searchPassTestCases: Test[] = [
 
             await typeSearch(page, ' editor');
             await expect.poll(() => routeSearches.length, { timeout: 30_000 }).toBe(1);
-            expect(routeSearches[0]?.headers()['x-gitbook-search-fallback']).toBe('502');
             expect((await routeSearches[0]?.response())?.status()).toBe(200);
 
             await typeSearch(page, ' blocks');
@@ -1871,7 +1866,21 @@ const testCases: TestsCase[] = [
             {
                 name: 'Not found',
                 url: 'content-not-found',
-                run: waitForCookiesDialog,
+                run: async (page, response) => {
+                    await waitForNotFound(page, response);
+                    await expect(page).toHaveTitle(/^Page not found \| /);
+                    await waitForCookiesDialog(page);
+                },
+            },
+            {
+                name: 'Not found (dynamic route)',
+                url: 'content-not-found',
+                cookies: [{ name: 'gitbook-dynamic-route', value: '1' }],
+                run: async (page, response) => {
+                    await waitForNotFound(page, response);
+                    await expect(page).toHaveTitle(/^Page not found \| /);
+                },
+                screenshot: false,
             },
         ],
     },
@@ -3806,6 +3815,37 @@ const testCases: TestsCase[] = [
                     await expect
                         .poll(navigateEvents, { timeout: 20000 })
                         .toContainEqual({ tab: 'assistant' });
+                },
+            },
+            {
+                name: 'API - plain background',
+                url: '',
+                screenshot: false,
+                run: async (page) => {
+                    const iframe = page.frameLocator('#gitbook-widget-iframe');
+                    const assistantFrame = iframe.getByTestId('ai-chat').locator('..');
+                    const docsFrame = iframe.getByTestId('embed-docs-page').locator('..');
+                    const configureBackground = (background: 'default' | 'plain') =>
+                        page.evaluate((value) => {
+                            const GitBook = window.GitBook as unknown as GitBookStandalone;
+                            GitBook('configure', { background: value });
+                        }, background);
+
+                    await expect(assistantFrame).toHaveCSS('background-image', /radial-gradient/, {
+                        timeout: 20000,
+                    });
+
+                    await configureBackground('plain');
+                    await expect(assistantFrame).toHaveCSS('background-image', 'none', {
+                        timeout: 20000,
+                    });
+
+                    await iframe.getByTestId('embed-tab-docs').click();
+                    await expect(docsFrame).toBeVisible({ timeout: 20000 });
+                    await expect(docsFrame).not.toHaveCSS('background-image', /radial-gradient/);
+
+                    await configureBackground('default');
+                    await expect(docsFrame).toHaveCSS('background-image', /radial-gradient/);
                 },
             },
             {

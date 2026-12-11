@@ -79,7 +79,9 @@ export const vi: TranslationLanguage = {
     edit_on_git: 'Chỉnh sửa trên ${1}',
     edit: 'Chỉnh sửa',
     notfound_title: 'Không tìm thấy trang',
-    notfound_link: 'Liên kết này trỏ đến một trang đã bị xóa hoặc không còn tồn tại.',
+    notfound_link_title: 'Trang không khả dụng',
+    notfound_link:
+        'Bạn có thể cần đăng nhập để xem trang này, hoặc trang có thể không còn tồn tại.',
     notfound: 'Trang bạn đang tìm kiếm không tồn tại.',
     notfound_adaptive_title: 'Đăng nhập để xem trang này',
     notfound_adaptive:

@@ -1,6 +1,7 @@
 import { readStreamableValue } from 'ai/rsc';
 import React from 'react';
 import { assert } from 'ts-essentials';
+import { useEventCallback } from 'usehooks-ts';
 
 import { useTrackEvent } from '../Insights';
 import {
@@ -11,7 +12,7 @@ import {
 import { computeFilterSiteSpaceIds, getDisplayedSearchResults } from './filter';
 import { useRecentSearchQueries } from './recent-queries';
 import { computeRemoteSearchScope } from './remote-scope';
-import { SEARCH_FALLBACK_HEADER, type SearchPassStore } from './search-pass-store';
+import type { SearchPassStore } from './search-pass-store';
 import type {
     OrderedComputedResult,
     SearchResultSource,
@@ -93,6 +94,14 @@ export function useSearchResults(props: {
             ),
         [scope, siteSpaceId, siteSpaceIds, withSections, selectedSectionSiteSpaceIds]
     );
+
+    const trackSearchQuery = useEventCallback((query: string, results: RemoteSearchResult[]) => {
+        trackEvent({
+            type: 'search_type_query',
+            query,
+            resultsCount: getDisplayedSearchResults(results, filterSiteSpaceIds).length,
+        });
+    });
 
     const remoteScope = React.useMemo(
         () =>
@@ -236,7 +245,7 @@ export function useSearchResults(props: {
                         requestKey,
                         answer: { scopeKey, query, results },
                     });
-                    trackEvent({ type: 'search_type_query', query });
+                    trackSearchQuery(query, results);
                 };
                 const onError = () => {
                     if (cancelled) {
@@ -278,7 +287,7 @@ export function useSearchResults(props: {
         remoteScope,
         requestKey,
         scopeKey,
-        trackEvent,
+        trackSearchQuery,
         withAI,
         siteSpaceId,
         disabled,
@@ -396,7 +405,6 @@ async function fetchSearchResults(
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            ...(direct?.reason ? { [SEARCH_FALLBACK_HEADER]: direct.reason } : {}),
         },
         body: JSON.stringify({
             asEmbeddable,

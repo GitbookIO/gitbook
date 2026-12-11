@@ -56,7 +56,8 @@ async function main() {
 
             output[font].variants[weight] = {};
             Object.entries(normalVariant).forEach(([script, url]) => {
-                output[font].variants[weight][script] = url.url.woff;
+                // WOFF2 rather than WOFF: Takumi's WebAssembly build can't read WOFF
+                output[font].variants[weight][script] = url.url.woff2;
             });
         });
     }

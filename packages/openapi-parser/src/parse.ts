@@ -1,10 +1,14 @@
 import type { Plugin } from '@scalar/json-magic/bundle';
 import type { ErrorObject } from '@scalar/openapi-parser';
+import { parseDocument } from 'yaml';
 
 import { OpenAPIParseError } from './error';
 import type { AnyObject, Filesystem, OpenAPIV3xDocument } from './types';
 import { convertOpenAPIV2ToOpenAPIV3 } from './v2';
 import { parseOpenAPIV3 } from './v3';
+
+/** What Scalar's `validate` writes in place of a missing or non-string `info.version`. */
+const VALIDATION_DEFAULT_INFO_VERSION = '0.1.0';
 
 export interface ParseOpenAPIInput {
     /**
@@ -37,6 +41,11 @@ export interface ParseOpenAPIResult {
      * The parsed OpenAPI document.
      */
     filesystem: Filesystem<OpenAPIV3xDocument>;
+
+    /**
+     * The document's `info.version` as the source writes it (YAML `1.0` stays `"1.0"`), or `null` when missing.
+     */
+    infoVersion: string | null;
 }
 
 /**
@@ -44,13 +53,34 @@ export interface ParseOpenAPIResult {
  * It will also convert Swagger 2.0 to OpenAPI 3.0.
  * It can throw an `OpenAPIParseError` if the document is invalid.
  */
-export async function parseOpenAPI(input: ParseOpenAPIInput) {
-    try {
-        return await parseOpenAPIV3(input);
-    } catch (error) {
+export async function parseOpenAPI(input: ParseOpenAPIInput): Promise<ParseOpenAPIResult> {
+    const { filesystem, errors } = await parseOpenAPIV3(input).catch((error) => {
         if (error instanceof OpenAPIParseError && error.code === 'parse-v2-in-v3') {
             return convertOpenAPIV2ToOpenAPIV3(input);
         }
         throw error;
+    });
+    return { filesystem, errors, infoVersion: getInfoVersion({ filesystem, value: input.value }) };
+}
+
+function getInfoVersion({
+    filesystem,
+    value,
+}: {
+    filesystem: Filesystem<OpenAPIV3xDocument>;
+    value: ParseOpenAPIInput['value'];
+}): string | null {
+    const version = filesystem[0]?.specification.info?.version ?? null;
+    if (version !== VALIDATION_DEFAULT_INFO_VERSION) {
+        return version;
     }
+    // `0.1.0` comes from the file or from validation: only the source text can tell.
+    if (typeof value !== 'string') {
+        return version;
+    }
+    const written = parseDocument(value, { schema: 'failsafe', uniqueKeys: false }).getIn([
+        'info',
+        'version',
+    ]);
+    return typeof written === 'string' ? written : null;
 }

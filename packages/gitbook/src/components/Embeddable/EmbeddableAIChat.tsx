@@ -8,7 +8,6 @@ import { useTrackEvent } from '../Insights';
 import { LinkContext } from '../primitives';
 import { useIsVisible } from '../VisibilityContext';
 import {
-    EmbeddableFrame,
     EmbeddableFrameBody,
     EmbeddableFrameButtons,
     EmbeddableFrameHeader,
@@ -20,6 +19,7 @@ import {
 import {
     EmbeddableIframeButtons,
     EmbeddableIframeCloseButton,
+    EmbeddableIframeFrame,
     EmbeddableIframeTabs,
     useEmbeddableLinkContext,
 } from './EmbeddableIframeAPI';
@@ -74,7 +74,7 @@ export function EmbeddableAIChat(props: EmbeddableAIChatProps) {
     const { linkContext } = useEmbeddableLinkContext();
 
     return (
-        <EmbeddableFrame>
+        <EmbeddableIframeFrame>
             <EmbeddableFrameSidebar>
                 <EmbeddableIframeTabs
                     ref={tabsRef}
@@ -113,6 +113,6 @@ export function EmbeddableAIChat(props: EmbeddableAIChatProps) {
                     </LinkContext>
                 </EmbeddableFrameBody>
             </EmbeddableFrameMain>
-        </EmbeddableFrame>
+        </EmbeddableIframeFrame>
     );
 }

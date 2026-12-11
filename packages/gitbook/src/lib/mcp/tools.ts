@@ -1,7 +1,7 @@
 import type { McpServer, ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
-import type { ZodRawShape } from 'zod';
 import { z } from 'zod';
+import type { ZodRawShape } from 'zod';
 
 import {
     AgentFeedbackSource,
@@ -100,7 +100,6 @@ export function createSiteMcpTools(
                         organizationId: context.organizationId,
                         siteId: site.id,
                         query,
-                        routeReason: 'mcp',
                         scope: getLanguageSearchScope(context.structure, searchLanguage),
                     })
                 );
@@ -113,21 +112,6 @@ export function createSiteMcpTools(
                     };
                     getLogger().subLogger('mcp', { labels }).info('searchDocumentation language');
                 }
-
-                trackMcpEvent({
-                    organizationId: context.organizationId,
-                    siteId: site.id,
-                    events: [
-                        {
-                            type: 'search_type_query',
-                            query,
-                            location: {
-                                displayContext: SiteInsightsDisplayContext.Mcp,
-                            },
-                        },
-                    ],
-                    request,
-                });
 
                 const groups: SearchResultGroup<{ type: 'text'; text: string }>[] = results.map(
                     (result) => {
@@ -190,9 +174,25 @@ export function createSiteMcpTools(
                     }
                 );
 
-                return {
-                    content: orderSearchResultGroups(groups),
-                };
+                const content = orderSearchResultGroups(groups);
+
+                trackMcpEvent({
+                    organizationId: context.organizationId,
+                    siteId: site.id,
+                    events: [
+                        {
+                            type: 'search_type_query',
+                            query,
+                            resultsCount: content.length,
+                            location: {
+                                displayContext: SiteInsightsDisplayContext.Mcp,
+                            },
+                        },
+                    ],
+                    request,
+                });
+
+                return { content };
             },
         }),
 

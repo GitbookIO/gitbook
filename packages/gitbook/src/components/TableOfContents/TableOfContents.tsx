@@ -59,7 +59,8 @@ export async function TableOfContents(props: {
                     'lg:z-0',
 
                     'layout-wide:no-sidebar:lg:fixed',
-                    'layout-wide:no-sidebar:lg:max-3xl:w-12',
+                    // Wide content spans the header, so the full trademark only fits beside it from 132rem.
+                    'layout-wide:no-sidebar:lg:max-[132rem]:w-12',
                     'layout-wide:no-sidebar:lg:left-5',
                     'layout-wide:no-sidebar:lg:z-29',
 
@@ -122,32 +123,43 @@ export async function TableOfContents(props: {
                         '[html.sidebar-filled.circular-corners_&]:layout-wide:rounded-4xl'
                     )}
                 >
-                    <BackToSpaceButton
-                        spaceId={context.space.id}
-                        // Use the section/variant title as shown in the site navigation,
-                        // falling back to the site title for the default space.
-                        spaceTitle={getSiteStructureTitle(context) || context.site.title}
-                    />
-                    {innerHeader}
-                    <ScrollContainer
-                        data-testid="toc-scroll-container"
-                        orientation="vertical"
-                        contentClassName="flex flex-col p-2 gutter-stable"
-                        active="[data-active=true]"
-                        followActive
-                        leading={{
-                            fade: true,
-                            button: {
-                                className: '-mt-4',
-                            },
-                        }}
+                    {/* When the footer pushes the sidebar up, the list sticks where it was and is cut off above the trademark.
+                    Sticky, not a transform: a transformed ancestor breaks the fixed backgrounds of group titles.
+                    `-mt-4` keeps the clip off the scroll-back button; `-mb-[100vh]` lets the list stick past its parent's end. */}
+                    <div
+                        data-gb-toc-list-clip
+                        className="-mt-4 flex min-h-0 grow flex-col overflow-y-clip pt-4"
                     >
-                        <PagesList
-                            pages={pages}
-                            isRoot={true}
-                            style="grow border-tint-subtle sidebar-list-line:border-l page-no-toc:hidden"
-                        />
-                    </ScrollContainer>
+                        <div className="lg:has-sidebar:top-(--toc-list-top) flex min-h-0 grow flex-col lg:has-sidebar:sticky lg:has-sidebar:-mb-[100vh] lg:has-sidebar:h-full lg:has-sidebar:flex-none">
+                            <BackToSpaceButton
+                                spaceId={context.space.id}
+                                // Use the section/variant title as shown in the site navigation,
+                                // falling back to the site title for the default space.
+                                spaceTitle={getSiteStructureTitle(context) || context.site.title}
+                            />
+                            {innerHeader}
+                            <ScrollContainer
+                                data-testid="toc-scroll-container"
+                                orientation="vertical"
+                                className="lg:has-sidebar:animate-footer-counter-space"
+                                contentClassName="flex flex-col p-2 gutter-stable"
+                                active="[data-active=true]"
+                                followActive
+                                leading={{
+                                    fade: true,
+                                    button: {
+                                        className: '-mt-4',
+                                    },
+                                }}
+                            >
+                                <PagesList
+                                    pages={pages}
+                                    isRoot={true}
+                                    style="grow border-tint-subtle sidebar-list-line:border-l page-no-toc:hidden"
+                                />
+                            </ScrollContainer>
+                        </div>
+                    </div>
                     {withTrademark && customization.trademark.enabled ? (
                         <>
                             {/* Normal trademark shown when there's a TOC */}
@@ -155,7 +167,7 @@ export async function TableOfContents(props: {
                                 context={context}
                                 placement={SiteInsightsTrademarkPlacement.Sidebar}
                                 className={tcls(
-                                    'm-2 mt-auto px-4 py-3.5 layout-wide:no-sidebar:lg:max-3xl:hidden layout-default:no-sidebar:lg:max-xl:hidden'
+                                    'm-2 mt-auto px-4 py-3.5 layout-wide:no-sidebar:lg:max-[132rem]:hidden layout-default:no-sidebar:lg:max-xl:hidden'
                                 )}
                                 truncate={false}
                             />
@@ -165,7 +177,7 @@ export async function TableOfContents(props: {
                                 context={context}
                                 placement={SiteInsightsTrademarkPlacement.Sidebar}
                                 className={tcls(
-                                    'mb-2 3xl:hidden layout-default:hidden self-start bg-tint-base depth-flat:bg-tint-base has-sidebar:hidden layout-default:no-sidebar:lg:max-xl:flex'
+                                    'mb-2 min-[132rem]:hidden layout-default:hidden self-start bg-tint-base depth-flat:bg-tint-base has-sidebar:hidden layout-default:no-sidebar:lg:max-xl:flex'
                                 )}
                                 iconOnly={true}
                             />

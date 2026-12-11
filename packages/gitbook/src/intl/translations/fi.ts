@@ -79,7 +79,9 @@ export const fi: TranslationLanguage = {
     edit_on_git: 'Muokkaa palvelussa ${1}',
     edit: 'Muokkaa',
     notfound_title: 'Sivua ei löytynyt',
-    notfound_link: 'Tämä linkki osoittaa sivulle, joka on poistettu tai jota ei enää ole.',
+    notfound_link_title: 'Sivu ei ole käytettävissä',
+    notfound_link:
+        'Sinun on ehkä kirjauduttava sisään nähdäksesi tämän sivun, tai sivua ei ehkä enää ole.',
     notfound: 'Etsimääsi sivua ei ole olemassa.',
     notfound_adaptive_title: 'Kirjaudu sisään nähdäksesi tämän sivun',
     notfound_adaptive:

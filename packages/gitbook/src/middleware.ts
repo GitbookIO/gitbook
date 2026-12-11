@@ -1,8 +1,8 @@
 import { isAIAgent } from '@vercel/agent-readability';
 import Negotiator from 'negotiator';
 import { cookies } from 'next/headers';
-import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
 import rison from 'rison';
 import { getDomain } from 'tldts';
 
@@ -96,6 +96,7 @@ import {
     getVisitorCountryData,
     getVisitorCountryResponseCookie,
     getVisitorData,
+    getVisitorTokenFromCookies,
     getVisitorType,
     isRevalidationRequest,
     normalizeVisitorURL,
@@ -328,14 +329,6 @@ async function serveDirectSearch(request: NextRequest, organizationId = '', site
             const value = upstream.headers.get(name);
             if (value !== null) responseHeaders.set(name, value);
         }
-        const fallback = request.headers.get('x-gitbook-search-fallback');
-        if (upstream.ok && (fallback === 'network' || fallback === 'timeout')) {
-            getLogger().subLogger('directSiteSearch').info('Direct search recovered via proxy', {
-                reason: fallback,
-                organizationId,
-                siteId,
-            });
-        }
         return new Response(responseBody, { status: upstream.status, headers: responseHeaders });
     } catch {
         responseHeaders.set(
@@ -400,7 +393,12 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         if (GITBOOK_DISABLE_INSIGHTS) {
             return new Response(null, { status: 204 });
         }
-        return await serveProxyAnalyticsEvent(request);
+        // The token cookie is httpOnly: only this request can read it for the events.
+        const visitorToken = getVisitorTokenFromCookies({
+            cookies: request.cookies.getAll(),
+            url: siteRequestURL,
+        });
+        return await serveProxyAnalyticsEvent({ request, visitorToken: visitorToken?.token });
     }
 
     // We want to filter hostnames that contains a port here as this is likely a malicious request.

@@ -1,11 +1,14 @@
 import React from 'react';
 
+import type { GitBookEmbeddableConfiguration } from '@gitbook/embed';
+
 import { CONTAINER_STYLE } from '../layout';
 import { Button } from '../primitives';
 import { type ClassValue, tcls } from '@/lib/tailwind';
 
 export type EmbeddableFrameProps = React.ComponentProps<'div'> & {
     children: React.ReactNode;
+    background?: GitBookEmbeddableConfiguration['background'];
 };
 
 /**
@@ -14,13 +17,15 @@ export type EmbeddableFrameProps = React.ComponentProps<'div'> & {
  */
 export const EmbeddableFrame = React.forwardRef<HTMLDivElement, EmbeddableFrameProps>(
     (props, ref) => {
-        const { children, ...divProps } = props;
+        const { children, background, ...divProps } = props;
 
         return (
             <div
                 {...divProps}
                 className={tcls(
-                    'flex h-full grow overflow-hidden bg-radial-[circle_at_bottom] from-primary to-50% to-transparent text-sm text-tint',
+                    'flex h-full grow overflow-hidden text-sm text-tint',
+                    background !== 'plain' &&
+                        'bg-radial-[circle_at_bottom] from-primary to-50% to-transparent',
                     divProps.className
                 )}
                 ref={ref}

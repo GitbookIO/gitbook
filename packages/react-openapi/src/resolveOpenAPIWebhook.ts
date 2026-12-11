@@ -7,7 +7,7 @@ import type {
 
 import { dereferenceFilesystem } from './dereference';
 import type { OpenAPIWebhookData } from './types';
-import { readMcpUrl } from './utils';
+import { isHttpMethod, readMcpUrl } from './utils';
 
 export { fromJSON, toJSON } from 'flatted';
 
@@ -106,8 +106,12 @@ function getWebhookByNameAndMethod(
         return null;
     }
     const normalizedMethod = method.toLowerCase();
-    if (!pathObject[normalizedMethod]) {
+    if (!isHttpMethod(normalizedMethod)) {
         return null;
     }
-    return pathObject[normalizedMethod];
+    const operation = pathObject[normalizedMethod];
+    if (!operation || typeof operation !== 'object' || Array.isArray(operation)) {
+        return null;
+    }
+    return operation;
 }

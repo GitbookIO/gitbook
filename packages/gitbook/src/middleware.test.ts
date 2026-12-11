@@ -84,7 +84,6 @@ describe('direct site search middleware', () => {
                 'content-type': 'text/plain',
                 'user-agent': 'Mozilla/5.0',
                 [PASS_HEADER]: SEARCH_PASS,
-                'x-gitbook-search-fallback': 'network',
                 cookie: 'session=1',
                 authorization: 'Bearer incoming-token',
             },

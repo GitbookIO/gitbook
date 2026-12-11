@@ -1,6 +1,6 @@
 {
     "name": "gitbook",
-    "version": "0.29.0",
+    "version": "0.30.0",
     "private": true,
     "dependencies": {
         "@base-ui/react": "catalog:",
@@ -31,7 +31,6 @@
         "assert-never": "catalog:",
         "bidc": "catalog:",
         "classnames": "catalog:",
-        "direction": "^2.0.1",
         "event-iterator": "^2.0.0",
         "feed": "^5.1.0",
         "flexsearch": "^0.8.212",
@@ -76,6 +75,7 @@
         "shiki": "^3.21.0",
         "tailwind-merge": "^2.2.0",
         "tailwind-shades": "^1.1.2",
+        "takumi-js": "2.22.1",
         "tldts": "^7.0.30",
         "unified": "^11.0.5",
         "unist-util-remove": "^4.0.0",
@@ -115,7 +115,7 @@
         "ts-essentials": "^10.0.1",
         "typescript": "catalog:",
         "vercel": "50.37.3",
-        "wrangler": "^4.79.0",
+        "wrangler": "^4.172.1",
         "rss-parser": "^3.13.0"
     },
     "scripts": {
@@ -134,7 +134,7 @@
         "dev:cf:middleware": "wrangler dev --port 8771 --inspector-port 9230 --env dev --config ./openNext/customWorkers/middlewareWrangler.jsonc",
         "dev:cf:server": "wrangler dev --port 8772 --env dev --config ./openNext/customWorkers/defaultWrangler.jsonc",
         "profile:cf:memory": "bun run build:cloudflare && bun ./scripts/profile-opennext-memory.ts",
-        "e2e": "playwright test e2e/internal.spec.ts e2e/cookie-banner.spec.ts e2e/pdf.spec.ts e2e/select.spec.ts e2e/tabs-overflow.spec.ts --project=chromium",
+        "e2e": "playwright test e2e/internal.spec.ts e2e/cookie-banner.spec.ts e2e/pdf.spec.ts e2e/select.spec.ts e2e/tabs-overflow.spec.ts e2e/webframe-isolation.spec.ts --project=chromium",
         "e2e-customers": "playwright test e2e/customers.spec.ts --project=chromium",
         "e2e-style-perf": "playwright test e2e/style-perf.spec.ts --project=chromium --reporter=list",
         "unit": "bun run generate:assets && bun test {src,packages,openNext,scripts} --preload ./tests/preload-bun.ts",

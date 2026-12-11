@@ -128,9 +128,15 @@ const TabPanel = memo(function TabPanel(props: {
             role="tabpanel"
             id={tab.id}
             aria-labelledby={getTabButtonId(tab.id)}
-            className="scroll-mt-[calc(var(--content-scroll-margin)+var(--spacing)*20)]"
+            // Tab from the tablist lands on the shown panel, even when its content has nothing focusable.
+            tabIndex={0}
+            className={tcls(
+                'scroll-mt-[calc(var(--content-scroll-margin)+var(--spacing)*20)]',
+                'rounded-b-lg straight-corners:rounded-b-xs',
+                'focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2'
+            )}
         >
-            <div className="px-8 py-6">{tab.body}</div>
+            <div className="px-4 py-3">{tab.body}</div>
         </div>
     );
 });
@@ -159,7 +165,12 @@ const TabItemList = memo(function TabItemList(props: {
         <div
             ref={containerRef}
             role="tablist"
-            onKeyDown={moveFocusBetweenTabs}
+            onKeyDown={(event) => {
+                const tab = moveFocusBetweenTabs(event);
+                if (tab) {
+                    onSelect(getTabIdFromButtonId(tab.id));
+                }
+            }}
             className={tcls(
                 'group/tabs',
                 'overflow-hidden',
@@ -344,6 +355,8 @@ function TabButton(
                 type="button"
                 className={tcls(
                     'relative inline-flex min-w-0 max-w-full items-center gap-1.5 px-4 py-2.5 font-medium text-sm transition-[color]',
+                    // Inset, as the wrapper and the tablist clip an outline drawn outside the button.
+                    'focus-visible:-outline-offset-2',
                     props.className
                 )}
             />
@@ -352,12 +365,13 @@ function TabButton(
 }
 
 /**
- * Arrow keys, Home and End move focus between the tabs of a tablist; Enter or Space then selects.
+ * Arrow keys, Home and End move focus to another tab of the tablist and return it for the caller to
+ * select: the panels are already rendered, so tabs activate on focus (WAI-ARIA automatic activation).
  */
-function moveFocusBetweenTabs(event: React.KeyboardEvent<HTMLElement>) {
+function moveFocusBetweenTabs(event: React.KeyboardEvent<HTMLElement>): HTMLElement | null {
     const current = event.target instanceof HTMLElement ? event.target : null;
     if (current?.getAttribute('role') !== 'tab') {
-        return;
+        return null;
     }
     const tabs = Array.from(
         event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]:not([disabled])')
@@ -365,11 +379,13 @@ function moveFocusBetweenTabs(event: React.KeyboardEvent<HTMLElement>) {
     const index = tabs.indexOf(current);
     const isRTL = getComputedStyle(event.currentTarget).direction === 'rtl';
     const next = getNextTabIndex(event.key, index, tabs.length, isRTL);
-    if (next === null) {
-        return;
+    const nextTab = next === null ? undefined : tabs[next];
+    if (!nextTab) {
+        return null;
     }
     event.preventDefault();
-    tabs[next]?.focus();
+    nextTab.focus();
+    return nextTab;
 }
 
 /**
