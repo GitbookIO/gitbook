@@ -120,6 +120,9 @@ export function createSiteMcpTools(
                             if (result.description) {
                                 lines.push(`Content: ${result.description}`);
                             }
+                            if (result.excerpt) {
+                                lines.push(`Excerpt: ${result.excerpt}`);
+                            }
                             return {
                                 type: 'context',
                                 results: [{ type: 'text', text: lines.join('\n') }],
@@ -146,7 +149,9 @@ export function createSiteMcpTools(
                                     (entry) => entry.body
                                 );
 
-                                const lines = [`Title: ${pageResult.title}`];
+                                const lines = [
+                                    `Title: ${joinTitles([...pageResult.ancestors, pageResult])}`,
+                                ];
                                 if (sections.length === 0) {
                                     lines.push(`Link: ${toURL(pageResult.path)}`);
                                 }
@@ -154,7 +159,11 @@ export function createSiteMcpTools(
                                     // A page-level match comes with an arbitrary section: link the page.
                                     const isPageMatch = section.resultType === 'page';
                                     if (!isPageMatch && section.title) {
-                                        lines.push(`Section: ${section.title}`);
+                                        const headings = joinTitles([
+                                            ...(section.ancestors ?? []),
+                                            { title: section.title },
+                                        ]);
+                                        lines.push(`Section: ${headings}`);
                                     }
                                     lines.push(
                                         `Link: ${toURL(isPageMatch ? pageResult.path : section.path)}`
@@ -527,6 +536,10 @@ function getVariantsInLanguage(variants: SiteSpace[], language: string): SiteSpa
 
 function getLanguage(siteSpace: SiteSpace): string {
     return normalizeLanguage(siteSpace.space.language);
+}
+
+function joinTitles(items: { title: string }[]): string {
+    return items.map(({ title }) => title).join(' › ');
 }
 
 /**
