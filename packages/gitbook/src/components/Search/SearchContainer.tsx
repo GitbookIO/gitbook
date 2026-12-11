@@ -279,16 +279,30 @@ export function SearchContainer({
                     aria-controls={resultsId}
                     onChange={setQuery}
                     onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === 'ArrowDown') {
+                        if (
+                            event.key === 'Enter' ||
+                            event.key === 'ArrowDown' ||
+                            event.key === ' '
+                        ) {
                             event.preventDefault();
                             open();
+                        } else if (
+                            event.key.length === 1 &&
+                            !event.metaKey &&
+                            !event.ctrlKey &&
+                            !event.altKey
+                        ) {
+                            // A character typed here goes on with the query in the full-screen search.
+                            event.preventDefault();
+                            setQuery(searchValue + event.key);
                         }
                     }}
                     {...inputHandlers}
                     value={searchValue}
+                    readOnly
                     withAI={withSearchAI}
-                    // The full-screen search has its own input: this one opens it, on a click or
-                    // when typed in, but not on focus, so tabbing through the page doesn't.
+                    // The full-screen search has its own input: this one only opens it, on a click
+                    // or a key, but not on focus, so tabbing through the page doesn't.
                     isOpen={false}
                     onFocus={preloadSearchFullScreen}
                     onClick={open}
