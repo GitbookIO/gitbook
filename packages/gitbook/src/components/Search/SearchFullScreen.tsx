@@ -8,26 +8,22 @@ import { Button } from '../primitives';
 import { SearchAskAnswer } from './SearchAskAnswer';
 import { SearchAskBar } from './SearchAskBar';
 import { SearchAskProvider, useSearchAskState } from './SearchAskContext';
-import { SearchFullScreenSidebar } from './SearchFullScreenSidebar';
-import { SearchFullScreenTabs } from './SearchFullScreenTabs';
+import {
+    SearchFiltersButton,
+    type SearchFiltersScope,
+    SearchFullScreenSidebar,
+} from './SearchFullScreenSidebar';
 import { SearchResults, type SearchResultsRef } from './SearchResults';
-import type { SearchScopeControlProps } from './SearchScopeControl';
 import type { ResultType } from './useSearchResults';
 import { tString, useLanguage } from '@/intl/client';
 import { tcls } from '@/lib/tailwind';
 
 /** The header and the results line up on the same width. */
 const CONTAINER_CLASSNAME = 'mx-auto flex w-full max-w-4xl px-4 sm:px-6';
-/**
- * On wide screens, the results stay centered between two columns as wide as the margins: the
- * languages and variants fill the left one without moving the results as they come and go.
- */
+/** On wide screens, the results stay centered between two columns as wide as the margins. */
 const WITH_SIDEBAR_CLASSNAME = 'xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,56rem)_minmax(0,1fr)]';
 
-/**
- * Search that takes over the screen: the query and the sections to search on top, and the results
- * below, with the languages and variants beside them on wide screens.
- */
+/** Search that takes over the screen, with its filters beside the results on wide screens. */
 export function SearchFullScreen(props: {
     open: boolean;
     query: string;
@@ -47,8 +43,8 @@ export function SearchFullScreen(props: {
     error: boolean;
     onResultSelect: () => void;
     onResultHover: (index: number) => void;
-    /** Without sections or variants to pick, there is no scope to filter. */
-    scope: SearchScopeControlProps | null;
+    /** Without sections or variants to pick, there is nothing to filter. */
+    scope: SearchFiltersScope | null;
 }) {
     const {
         open,
@@ -71,9 +67,6 @@ export function SearchFullScreen(props: {
     const language = useLanguage();
     const { assistants } = useAI();
     const searchAsk = useSearchAskState();
-    const withTabs = Boolean(scope) && !showAsk;
-    // Without sections, the tabs only hold the languages and variants, which wide screens show beside the results.
-    const tabsBelowXl = withTabs && !scope?.withSections;
 
     const listRef = React.useRef<HTMLDivElement>(null);
     const highlightRef = React.useRef<HTMLDivElement>(null);
@@ -100,15 +93,11 @@ export function SearchFullScreen(props: {
                         className="outline-hidden data-ending-style:opacity-0 data-starting-style:opacity-0 data-ending-style:duration-150 data-ending-style:ease-in fixed inset-0 z-50 flex flex-col bg-tint-base transition-opacity duration-200 ease-out"
                     >
                         <div className="relative shrink-0 border-b border-tint-subtle">
-                            <div
-                                className={tcls(
-                                    CONTAINER_CLASSNAME,
-                                    'items-center gap-2',
-                                    withTabs ? 'pt-3' : 'py-3',
-                                    tabsBelowXl ? 'xl:pb-3' : null
-                                )}
-                            >
+                            <div className={tcls(CONTAINER_CLASSNAME, 'items-center gap-2 py-3')}>
                                 {input}
+                                {scope && !showAsk ? (
+                                    <SearchFiltersButton scope={scope} className="xl:hidden" />
+                                ) : null}
                                 <Button
                                     variant="blank"
                                     size="medium"
@@ -119,16 +108,6 @@ export function SearchFullScreen(props: {
                                     onClick={onClose}
                                 />
                             </div>
-                            {scope && withTabs ? (
-                                <SearchFullScreenTabs
-                                    scope={scope}
-                                    className={tcls(
-                                        CONTAINER_CLASSNAME,
-                                        'mt-2 animate-blur-in',
-                                        tabsBelowXl ? 'xl:hidden' : null
-                                    )}
-                                />
-                            ) : null}
                             <div
                                 aria-hidden
                                 className={tcls(
@@ -139,8 +118,8 @@ export function SearchFullScreen(props: {
                                 <div className="h-full w-full origin-left animate-crawl bg-primary-solid" />
                             </div>
                         </div>
-                        {/* Sized as a container, so the sticky sidebar fits its height. */}
-                        <div className="min-h-0 flex-1 overflow-y-auto [container-type:size]">
+                        {/* Sized as a container, so the sticky sidebar fits its height. Gutters on both edges keep the results under the input whether a scrollbar shows or not. */}
+                        <div className="min-h-0 flex-1 overflow-y-auto [container-type:size] [scrollbar-gutter:stable_both-edges]">
                             {showAsk ? (
                                 <div className={tcls(CONTAINER_CLASSNAME, 'flex-col py-4')}>
                                     <SearchAskAnswer query={askQuery} fullScreen />

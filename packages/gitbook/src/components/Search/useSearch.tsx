@@ -1,6 +1,12 @@
 'use client';
 
-import { type Values, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
+import {
+    type Values,
+    parseAsArrayOf,
+    parseAsString,
+    parseAsStringLiteral,
+    useQueryStates,
+} from 'nuqs';
 import React from 'react';
 
 import type { LinkProps } from '../primitives';
@@ -26,10 +32,12 @@ export interface SearchState {
     scope: SearchScope;
     /** A section or section group selected independently from the page currently being viewed. */
     section?: string | null;
-    /** A variant of the section searched, picked in the full-screen search's filters. */
-    variant?: string | null;
-    /** A language whose variants of the section searched are all searched, when no variant is picked. */
-    lang?: string | null;
+    /** Sections checked in the full-screen search's filters. */
+    sections?: string[] | null;
+    /** Variants of the versions checked in the full-screen search's filters. */
+    variants?: string[] | null;
+    /** Languages checked in the full-screen search's filters. */
+    langs?: string[] | null;
 
     // Local UI state
     open: boolean;
@@ -41,8 +49,9 @@ const keyMap = {
     ask: parseAsString,
     scope: parseAsStringLiteral(SEARCH_SCOPES).withDefault('default'),
     section: parseAsString,
-    variant: parseAsString,
-    lang: parseAsString,
+    sections: parseAsArrayOf(parseAsString),
+    variants: parseAsArrayOf(parseAsString),
+    langs: parseAsArrayOf(parseAsString),
 };
 
 export type UpdateSearchState = (
@@ -101,8 +110,9 @@ export function SearchContextProvider(
             ask: normalized.ask,
             scope: normalized.scope,
             section: normalized.section,
-            variant: normalized.variant,
-            lang: normalized.lang,
+            sections: normalized.sections,
+            variants: normalized.variants,
+            langs: normalized.langs,
             open,
         };
     }, [rawState, open]);
@@ -177,8 +187,9 @@ export function SearchContextProvider(
                         ask: null,
                         scope: 'default',
                         section: null,
-                        variant: null,
-                        lang: null,
+                        sections: null,
+                        variants: null,
+                        langs: null,
                     },
                     options
                 );
@@ -194,12 +205,18 @@ export function SearchContextProvider(
                         update.section === undefined
                             ? (stateRef.current?.section ?? null)
                             : update.section,
-                    variant:
-                        update.variant === undefined
-                            ? (stateRef.current?.variant ?? null)
-                            : update.variant,
-                    lang:
-                        update.lang === undefined ? (stateRef.current?.lang ?? null) : update.lang,
+                    sections: keepIfUndefined({
+                        value: update.sections,
+                        previous: stateRef.current?.sections,
+                    }),
+                    variants: keepIfUndefined({
+                        value: update.variants,
+                        previous: stateRef.current?.variants,
+                    }),
+                    langs: keepIfUndefined({
+                        value: update.langs,
+                        previous: stateRef.current?.langs,
+                    }),
                 },
                 options
             );
@@ -281,4 +298,14 @@ export function useSearchLink(): (
         },
         [setSearchState]
     );
+}
+
+/** A list left out of an update keeps its value; an empty one leaves the URL. */
+function keepIfUndefined(input: {
+    value: string[] | null | undefined;
+    previous: string[] | null | undefined;
+}): string[] | null {
+    const { value, previous } = input;
+    const list = value === undefined ? previous : value;
+    return list && list.length > 0 ? list : null;
 }

@@ -33,10 +33,6 @@ const COLUMN_GAP = '2rem';
 const COLUMN_PADDING = '1.5rem'; // the p-3 on the lists holding the columns
 const MAX_MASONRY_COLUMNS = 4;
 
-/** The underline under the selected section tab, shared with the full-screen search's tabs. */
-export const SECTION_TAB_ACTIVE_CLASSNAME =
-    'after:contents-[] after:-bottom-1.5 bg-transparent text-primary-subtle after:absolute after:inset-x-3 after:h-0.5 after:bg-primary-9';
-
 /**
  * A set of navigational links representing site sections for multi-section sites
  */
@@ -220,7 +216,9 @@ const SectionTab = React.forwardRef(function SectionTab(
             active={isActive}
             className={tcls(
                 'group/dropdown relative my-1.5 overflow-visible',
-                isActive ? SECTION_TAB_ACTIVE_CLASSNAME : ''
+                isActive
+                    ? 'after:contents-[] after:-bottom-1.5 bg-transparent text-primary-subtle after:absolute after:inset-x-3 after:h-0.5 after:bg-primary-9'
+                    : ''
             )}
             href={url}
         />

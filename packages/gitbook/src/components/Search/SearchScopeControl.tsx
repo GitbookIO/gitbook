@@ -9,23 +9,13 @@ import {
     ToggleChevron,
 } from '../primitives';
 import { setLastSearchScope } from './last-scope';
-import {
-    findSearchSectionItem,
-    type SearchSection,
-    type SearchSectionGroup,
-    type SearchSectionItem,
-    type SearchVariant,
-} from './search-props';
-import type { SearchVariantPick } from './search-variants';
+import { findSearchSectionItem, type SearchSection, type SearchSectionItem } from './search-props';
 import { type SearchScope, useSearchState, useSetSearchState } from './useSearch';
 import { useCurrentContent } from '@/components/hooks';
 import { t, tString, useLanguage } from '@/intl/client';
 
-export interface SearchScopeControlProps {
+interface SearchScopeControlProps {
     spaceTitle: string;
-    siteSpaceId: string;
-    /** Variants of the section being read, for the full-screen search's filters. */
-    variants: SearchVariant[];
     section?: SearchSection;
     sections: SearchSectionItem[];
     withVariants: boolean;
@@ -39,93 +29,54 @@ export interface SearchScopeControlProps {
  * Only visible when the space is in a collection.
  */
 export function SearchScopeControl(props: SearchScopeControlProps) {
-    const { withSections } = props;
+    const { section, sections, withVariants, withSections, onNonDefaultVersion } = props;
 
     const state = useSearchState();
-    const selection = useSearchScopeSelection(props);
 
     if (!state?.open) {
         return null;
     }
 
-    return (
-        <div className="flex items-center">
-            <SearchScopeTitle />
-            {withSections ? <SearchScopeSectionControl selection={selection} {...props} /> : null}
-            {selection.withVariantControl ? (
-                <SearchScopeVariantControl selection={selection} {...props} />
-            ) : null}
-        </div>
-    );
-}
-
-/**
- * The scope of the search as its controls show it, shared by the toolbar and the full-screen
- * search's filters.
- */
-export function useSearchScopeSelection(props: SearchScopeControlProps) {
-    const { section, sections, withVariants, withSections, onNonDefaultVersion } = props;
-    const state = useSearchState();
-    const scope = state?.scope ?? 'default';
-
     // Whether to include all variants in the search
-    const sectionScopeIsExtended = ['default', 'all'].includes(scope);
-    const variantScopeIsExtended = ['extended', 'all'].includes(scope);
-    const independentlySelectedSection = state?.section
+    const sectionScopeIsExtended = ['default', 'all'].includes(state.scope);
+    const variantScopeIsExtended = ['extended', 'all'].includes(state.scope);
+    const independentlySelectedSection = state.section
         ? findSearchSectionItem(sections, state.section)
         : undefined;
     // A selected section group spans several sections, so the variant control doesn't apply.
     const hasIndependentlySelectedSection = Boolean(
         independentlySelectedSection && independentlySelectedSection.id !== section?.id
     );
-    const searchesAllSections = sectionScopeIsExtended && !independentlySelectedSection;
-    // Picking the current version keeps searching every section when it already does.
-    const currentVariantScope: SearchScope =
-        withSections && scope !== 'default' ? 'current' : 'default';
 
-    const selectedSection = independentlySelectedSection ?? section;
+    return (
+        <div className="flex items-center">
+            <SearchScopeTitle />
+            {withSections ? (
+                <SearchScopeSectionControl isExtended={sectionScopeIsExtended} {...props} />
+            ) : null}
 
-    return {
-        searchesAllSections,
-        selectedSection,
-        /** The section picked in the search, if any: none while it searches every section. */
-        selectedSectionId: searchesAllSections ? undefined : selectedSection?.id,
-        variantScopeIsExtended,
-        // Readers on an older version see it even across sections, and can widen the search.
-        withVariantControl:
-            withVariants &&
+            {/* Readers on an older version see it even across sections, and can widen the search. */}
+            {withVariants &&
             !hasIndependentlySelectedSection &&
-            (!withSections || !sectionScopeIsExtended || onNonDefaultVersion),
-        currentVariantScope,
-    };
-}
-
-/**
- * Scope that searches a section or section group picked in the search: the current section is
- * searched in its current variant only.
- */
-export function getSearchSectionScope(
-    item: SearchSectionItem,
-    currentSectionId: string | undefined
-): [scope: SearchScope, section: string | null] {
-    return item.object === 'site-section' && item.id === currentSectionId
-        ? ['current', null]
-        : ['extended', item.id];
+            (!withSections || !sectionScopeIsExtended || onNonDefaultVersion) ? (
+                <SearchScopeVariantControl isExtended={variantScopeIsExtended} {...props} />
+            ) : null}
+        </div>
+    );
 }
 
 /**
  * Set the scope picked in the search, and remember it for the next searches on the site.
- * Without a `section`, the selected section is kept; a variant or language picked is not.
+ * Without a `section`, the selected section is kept.
  */
-export function useSetSearchScope() {
+function useSetSearchScope() {
     const { siteId } = useCurrentContent();
     const state = useSearchState();
     const setSearchState = useSetSearchState();
 
-    return (scope: SearchScope, section = state?.section ?? null, pick: SearchVariantPick = {}) => {
-        const value = { scope, section, variant: pick.variant ?? null, lang: pick.lang ?? null };
-        setLastSearchScope(siteId, value);
-        setSearchState((prev) => (prev ? { ...prev, ...value } : null));
+    return (scope: SearchScope, section = state?.section ?? null) => {
+        setLastSearchScope(siteId, { scope, section });
+        setSearchState((prev) => (prev ? { ...prev, scope, section } : null));
     };
 }
 
@@ -134,16 +85,17 @@ function SearchScopeTitle() {
     return <span className="mr-1">{t(language, 'search_scope_title')}</span>;
 }
 
-export type SearchScopeSelection = ReturnType<typeof useSearchScopeSelection>;
-
-function SearchScopeSectionControl(
-    props: SearchScopeControlProps & { selection: SearchScopeSelection }
-) {
-    const { selection, section, sections } = props;
-    const { searchesAllSections, selectedSection, selectedSectionId } = selection;
+function SearchScopeSectionControl(props: SearchScopeControlProps & { isExtended: boolean }) {
+    const { isExtended, section, sections } = props;
 
     const language = useLanguage();
     const setSearchScope = useSetSearchScope();
+    const state = useSearchState();
+    const independentlySelectedSection = state?.section
+        ? findSearchSectionItem(sections, state.section)
+        : undefined;
+    const selectedSection = independentlySelectedSection ?? section;
+    const searchesAllSections = isExtended && !independentlySelectedSection;
 
     return (
         <DropdownMenu
@@ -185,22 +137,20 @@ function SearchScopeSectionControl(
                     key={item.id}
                     item={item}
                     currentSectionId={section?.id}
-                    selectedSectionId={selectedSectionId}
+                    selectedSectionId={searchesAllSections ? undefined : selectedSection?.id}
                 />
             ))}
         </DropdownMenu>
     );
 }
 
-/** A section in the scope menus, or a section group as a submenu of its sections. */
-export function SearchSectionMenuItem(props: {
+function SearchSectionMenuItem(props: {
     item: SearchSectionItem;
     currentSectionId?: string;
     selectedSectionId?: string;
-    /** The variant or language to pick with the item. */
-    pickFor?: (item: SearchSectionItem) => SearchVariantPick;
 }) {
-    const { item, currentSectionId, selectedSectionId, pickFor } = props;
+    const { item, currentSectionId, selectedSectionId } = props;
+    const language = useLanguage();
     const setSearchScope = useSetSearchScope();
 
     if (item.object === 'site-section-group') {
@@ -212,12 +162,24 @@ export function SearchSectionMenuItem(props: {
                     selectedSectionId && findSearchSectionItem([item], selectedSectionId)
                 )}
             >
-                <SearchSectionGroupMenuItems
-                    group={item}
-                    currentSectionId={currentSectionId}
-                    selectedSectionId={selectedSectionId}
-                    pickFor={pickFor}
-                />
+                <DropdownMenuItem
+                    leadingIcon={item.icon ?? 'layer-group'}
+                    active={item.id === selectedSectionId}
+                    onClick={() => setSearchScope('extended', item.id)}
+                >
+                    <span className="text-tint-strong">
+                        {t(language, 'search_scope_section_group_all', item.title)}
+                    </span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {item.children.map((child) => (
+                    <SearchSectionMenuItem
+                        key={child.id}
+                        item={child}
+                        currentSectionId={currentSectionId}
+                        selectedSectionId={selectedSectionId}
+                    />
+                ))}
             </DropdownSubMenu>
         );
     }
@@ -227,7 +189,9 @@ export function SearchSectionMenuItem(props: {
             leadingIcon={item.icon ?? 'crosshairs'}
             active={item.id === selectedSectionId}
             onClick={() =>
-                setSearchScope(...getSearchSectionScope(item, currentSectionId), pickFor?.(item))
+                item.id === currentSectionId
+                    ? setSearchScope('current', null)
+                    : setSearchScope('extended', item.id)
             }
         >
             <span className="text-tint-strong">{item.title}</span>
@@ -235,57 +199,14 @@ export function SearchSectionMenuItem(props: {
     );
 }
 
-/** The items of a section group's menu: the whole group, then each of its sections. */
-export function SearchSectionGroupMenuItems(props: {
-    group: SearchSectionGroup;
-    currentSectionId?: string;
-    selectedSectionId?: string;
-    /** The variant or language to pick with an item. */
-    pickFor?: (item: SearchSectionItem) => SearchVariantPick;
-}) {
-    const { group, currentSectionId, selectedSectionId, pickFor } = props;
-    const language = useLanguage();
-    const setSearchScope = useSetSearchScope();
-
-    return (
-        <>
-            <DropdownMenuItem
-                leadingIcon={group.icon ?? 'layer-group'}
-                active={group.id === selectedSectionId}
-                onClick={() =>
-                    setSearchScope(
-                        ...getSearchSectionScope(group, currentSectionId),
-                        pickFor?.(group)
-                    )
-                }
-            >
-                <span className="text-tint-strong">
-                    {t(language, 'search_scope_section_group_all', group.title)}
-                </span>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {group.children.map((child) => (
-                <SearchSectionMenuItem
-                    key={child.id}
-                    item={child}
-                    currentSectionId={currentSectionId}
-                    selectedSectionId={selectedSectionId}
-                    pickFor={pickFor}
-                />
-            ))}
-        </>
-    );
-}
-
-/** Menu to search the current variant only, or every variant. */
-export function SearchScopeVariantControl(
-    props: SearchScopeControlProps & { selection: SearchScopeSelection }
-) {
-    const { selection, spaceTitle } = props;
-    const { variantScopeIsExtended: isExtended, currentVariantScope } = selection;
+function SearchScopeVariantControl(props: SearchScopeControlProps & { isExtended: boolean }) {
+    const { isExtended, spaceTitle, withSections } = props;
 
     const language = useLanguage();
     const setSearchScope = useSetSearchScope();
+    const state = useSearchState();
+    // Picking the current version keeps searching every section when it already does.
+    const currentVariantScope = withSections && state?.scope !== 'default' ? 'current' : 'default';
 
     return (
         <DropdownMenu

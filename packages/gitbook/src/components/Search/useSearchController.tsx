@@ -15,12 +15,12 @@ import {
 } from './last-query';
 import { getLastSearchScope, isCustomSearchScope, setLastSearchScope } from './last-scope';
 import { addRecentSearchQuery } from './recent-queries';
+import { getSearchFilterSections, getSearchFilterSiteSpaceIds } from './search-filters';
 import {
     findSearchSectionItem,
     getSearchSectionItemSiteSpaceIds,
     type SearchBaseProps,
 } from './search-props';
-import { getSearchLanguageSiteSpaceIds, getSearchVariantFilter } from './search-variants';
 import type { SearchResultsRef } from './SearchResults';
 import {
     type SearchState,
@@ -28,6 +28,7 @@ import {
     useSearchState,
     useSetSearchState,
 } from './useSearch';
+import { useSearchFilters } from './useSearchFilters';
 import { useSearchResults } from './useSearchResults';
 import { useSearchResultsCursor } from './useSearchResultsCursor';
 import { useCurrentContent } from '@/components/hooks';
@@ -93,16 +94,18 @@ function getOpeningScope(prev: SearchState | null, siteId: string) {
         return {
             scope: prev.scope,
             section: prev.section ?? null,
-            variant: prev.variant ?? null,
-            lang: prev.lang ?? null,
+            sections: prev.sections ?? null,
+            variants: prev.variants ?? null,
+            langs: prev.langs ?? null,
         };
     }
     return (
         getLastSearchScope(siteId) ?? {
             scope: 'default' as const,
             section: null,
-            variant: null,
-            lang: null,
+            sections: null,
+            variants: null,
+            langs: null,
         }
     );
 }
@@ -113,14 +116,15 @@ function getOpeningScope(prev: SearchState | null, siteId: string) {
 function useSaveURLSearchScope(state: SearchState | null, siteId: string) {
     const scope = state?.scope;
     const section = state?.section ?? null;
-    const variant = state?.variant ?? null;
-    const lang = state?.lang ?? null;
+    const sections = state?.sections ?? null;
+    const variants = state?.variants ?? null;
+    const langs = state?.langs ?? null;
     React.useEffect(() => {
-        const value = { section, variant, lang };
+        const value = { section, sections, variants, langs };
         if (scope && isCustomSearchScope({ scope, ...value })) {
             setLastSearchScope(siteId, { scope, ...value });
         }
-    }, [siteId, scope, section, variant, lang]);
+    }, [siteId, scope, section, sections, variants, langs]);
 }
 
 /** Edits that complete a query rather than continue typing it. */
@@ -455,41 +459,21 @@ export function useSearchController(
         language: siteSpace.space.language,
     });
     const scope = state?.scope ?? 'default';
-    const pickedSection = state?.section ?? null;
-    const pickedVariant = state?.variant ?? null;
-    const pickedLang = state?.lang ?? null;
+    const filters = useSearchFilters();
     const selectedSectionSiteSpaceIds = React.useMemo(() => {
-        const picked = getSearchVariantFilter({
-            state: { scope, section: pickedSection, variant: pickedVariant, lang: pickedLang },
-            siteSpaceId: siteSpace.id,
-            section,
-            sections,
-            variants,
-        })?.siteSpaceIds;
-        if (picked) {
-            return picked;
+        if (withFullScreen) {
+            return getSearchFilterSiteSpaceIds({
+                filters,
+                sections: getSearchFilterSections({
+                    sections,
+                    siteSpaceId: siteSpace.id,
+                    variants,
+                }),
+            });
         }
-        const item = pickedSection ? findSearchSectionItem(sections, pickedSection) : undefined;
-        // A language picked for every section, or a group's: each section in it, if translated.
-        if (
-            pickedLang &&
-            withSections &&
-            (item ? item.object === 'site-section-group' : scope === 'default')
-        ) {
-            return getSearchLanguageSiteSpaceIds(item ? [item] : sections, pickedLang);
-        }
+        const item = state?.section ? findSearchSectionItem(sections, state.section) : undefined;
         return item ? getSearchSectionItemSiteSpaceIds(item) : undefined;
-    }, [
-        scope,
-        pickedSection,
-        pickedVariant,
-        pickedLang,
-        siteSpace.id,
-        section,
-        sections,
-        variants,
-        withSections,
-    ]);
+    }, [withFullScreen, filters, sections, siteSpace.id, variants, state?.section]);
 
     const { consumeImmediate, flushRef, inputHandlers } = useSearchInputIntent();
     const { results, resultsQuery, fetching, error, requestKey, flush, abort } = useSearchResults({

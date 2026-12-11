@@ -4,8 +4,10 @@ import { getLocalStorageItem, setLocalStorageItem } from '@/lib/browser';
 type LastSearchScope = {
     scope: SearchScope;
     section: string | null;
-    variant: string | null;
-    lang: string | null;
+    /** Filters of the full-screen search, which the popover leaves out. */
+    sections?: string[] | null;
+    variants?: string[] | null;
+    langs?: string[] | null;
 };
 
 function getStorageKey(siteId: string) {
@@ -20,14 +22,16 @@ function isSearchScope(value: unknown): value is SearchScope {
 export function isCustomSearchScope(value: {
     scope: SearchScope;
     section?: string | null;
-    variant?: string | null;
-    lang?: string | null;
+    sections?: string[] | null;
+    variants?: string[] | null;
+    langs?: string[] | null;
 }): boolean {
     return (
         value.scope !== 'default' ||
         Boolean(value.section) ||
-        Boolean(value.variant) ||
-        Boolean(value.lang)
+        Boolean(value.sections?.length) ||
+        Boolean(value.variants?.length) ||
+        Boolean(value.langs?.length)
     );
 }
 
@@ -42,11 +46,16 @@ export function getLastSearchScope(siteId: string): LastSearchScope | null {
     return {
         scope: value.scope,
         section: typeof value.section === 'string' ? value.section : null,
-        variant: typeof value.variant === 'string' ? value.variant : null,
-        lang: typeof value.lang === 'string' ? value.lang : null,
+        sections: toStringList(value.sections),
+        variants: toStringList(value.variants),
+        langs: toStringList(value.langs),
     };
 }
 
 export function setLastSearchScope(siteId: string, value: LastSearchScope): void {
     setLocalStorageItem(getStorageKey(siteId), value);
+}
+
+function toStringList(value: unknown): string[] | null {
+    return Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : null;
 }
