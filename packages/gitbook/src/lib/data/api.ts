@@ -1097,12 +1097,16 @@ async function searchSiteContent(
         return trace(
             `searchSiteContent(${params.organizationId}, ${params.siteId}, ${params.query})`,
             async () => {
-                const { organizationId, siteId, query, scope, searchId } = params;
+                const { organizationId, siteId, query, scope, searchId, expandSections } = params;
                 const api = apiClient(input);
                 const res = await api.orgs.searchSiteContent(
                     organizationId,
                     siteId,
-                    toSearchSiteContentBody(query, scope, searchId),
+                    {
+                        ...toSearchSiteContentBody(query, scope, searchId),
+                        // @ts-expect-error -- `expandSections` isn't in the pinned @gitbook/api yet; remove when bumping it.
+                        expandSections,
+                    },
                     {},
                     noCacheFetchOptions
                 );
