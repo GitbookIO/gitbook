@@ -131,7 +131,7 @@ export async function PageHeader(props: {
             },
         });
     }
-    const showBreadcrumbs = hasAncestors || contextCrumbs.length > 0;
+    const hasBreadcrumbTrail = hasAncestors || contextCrumbs.length > 0;
     const tags = page.layout.tags
         ? resolveBlockTags(
               page.tags?.map(({ tag }) => tag),
@@ -139,8 +139,6 @@ export async function PageHeader(props: {
           )
         : [];
     const description = page.layout.description ? page.description : undefined;
-    const hasHeaderContent =
-        showBreadcrumbs || page.layout.title || Boolean(description) || tags.length > 0;
     const withOutlineToggle = !asEmbeddable && page.layout.outline;
 
     const pageActionsEnabled = page.layout.actions !== false;
@@ -150,6 +148,14 @@ export async function PageHeader(props: {
     // configured `items` list, so it is checked separately.
     const withPageActionsMenu =
         pageActionsEnabled && (hasConfiguredPageActions(context) || withRSSFeed);
+
+    // Crumbs alone never open the header: wide pages without a TOC hide them with CSS.
+    const hasHeaderContent =
+        page.layout.title ||
+        Boolean(description) ||
+        tags.length > 0 ||
+        (withPageActionsMenu && hasBreadcrumbTrail);
+    const showBreadcrumbs = hasHeaderContent && hasBreadcrumbTrail;
 
     if (!hasHeaderContent && !withPageActionsMenu && !withOutlineToggle) {
         return null;
@@ -162,7 +168,7 @@ export async function PageHeader(props: {
                 // Without text to wrap, keep the controls in flow and space only visible buttons.
                 hasHeaderContent
                     ? ['float-right ml-4', showBreadcrumbs ? '-mb-1 -mt-1.5' : '-mt-3 xs:mt-2']
-                    : 'ml-auto w-fit -mt-3 xs:mt-2 *:mb-6',
+                    : ['ml-auto w-fit *:mb-6', withPageActionsMenu && '-mt-3 xs:mt-2'],
                 // Pin controls below the site header on API pages, clear of an open outline drawer.
                 hasAPIBlocks && [
                     'page-api-block:lg:sticky',
