@@ -145,7 +145,8 @@ export type GitBookBaseContext = {
     imageResizer?: ImageResizer;
 
     /**
-     * Translation language of the space.
+     * Translation language of the space, if set.
+     * Format dates and numbers with `getContentLocale`, which falls back to the site language.
      */
     locale?: TranslationLanguage;
 
