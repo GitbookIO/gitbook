@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it } from 'bun:test';
 import { createHmac } from 'node:crypto';
 
-import { getGitBookURLSignatureStatus } from './gitbook-url-signature';
+import { getGitBookURLSignatureStatus, isUnsignedGitBookURLAllowed } from './gitbook-url-signature';
 
 const SECRET = 'test-secret';
 const URL_VALUE = 'https://docs.example.com/page?q=1';
@@ -43,5 +43,23 @@ describe('getGitBookURLSignatureStatus', () => {
         ['an empty secret', URL_VALUE, SIGNATURE, '', 'no-secret'],
     ] as const)('returns the status for %s', async (_name, url, signature, secret, status) => {
         expect(await getGitBookURLSignatureStatus({ url, signature, secret })).toBe(status);
+    });
+});
+
+describe('isUnsignedGitBookURLAllowed', () => {
+    const env = process.env as Record<string, string | undefined>;
+    const nodeEnv = env.NODE_ENV;
+
+    afterEach(() => {
+        env.NODE_ENV = nodeEnv;
+    });
+
+    it.each([
+        ['development', true],
+        ['production', false],
+        ['test', false],
+    ] as const)('in %s returns %p', (nodeEnvValue, allowed) => {
+        env.NODE_ENV = nodeEnvValue;
+        expect(isUnsignedGitBookURLAllowed()).toBe(allowed);
     });
 });

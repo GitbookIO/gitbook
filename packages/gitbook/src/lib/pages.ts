@@ -191,6 +191,17 @@ export function hasPageVisibleDescendant(page: RevisionPageGroup | RevisionPageD
 }
 
 /**
+ * The sub-pages of a page that the navigation shows: hidden ones are left out.
+ */
+export function getVisibleSubPages(page: RevisionPage): RevisionPage[] {
+    if (page.type !== RevisionPageType.Document && page.type !== RevisionPageType.Group) {
+        return [];
+    }
+
+    return page.pages.filter((child) => child.type === RevisionPageType.Computed || !child.hidden);
+}
+
+/**
  * Resolve the first page document in a list of pages.
  */
 export function resolveFirstDocument(
