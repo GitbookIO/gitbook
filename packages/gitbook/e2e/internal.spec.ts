@@ -1456,7 +1456,7 @@ const testCases: TestsCase[] = [
         contentBaseURL: 'https://gitbook-open-e2e-sites.gitbook.io/multi-variants/',
         tests: [
             {
-                name: 'Search - Full screen - Picking a variant searches only that variant',
+                name: 'Search - Full screen - Checking a variant searches only that variant',
                 url: FULL_SCREEN_SEARCH_URL,
                 screenshot: false,
                 run: async (page) => {
@@ -1472,7 +1472,7 @@ const testCases: TestsCase[] = [
 
                     const rfcs = fullScreen
                         .getByRole('group', { name: 'Variants' })
-                        .getByRole('button', { name: 'RFCs', exact: true });
+                        .getByRole('checkbox', { name: 'RFCs', exact: true });
                     await rfcs.click();
                     const rfcsSearch = await heldSearch('page');
                     const { scope } = rfcsSearch.request().postDataJSON();
@@ -1481,8 +1481,8 @@ const testCases: TestsCase[] = [
                     expect(scope.mode).toBe('specific');
                     expect(scope.siteSpaceIds).toHaveLength(1);
                     expect(scope.siteSpaceIds).not.toContain(siteSpaceId);
-                    await expect(rfcs).toHaveAttribute('aria-pressed', 'true');
-                    await expect(page).toHaveURL(/[?&]variant=/);
+                    await expect(rfcs).toBeChecked();
+                    await expect(page).toHaveURL(/[?&]variants=/);
                 },
             },
             {

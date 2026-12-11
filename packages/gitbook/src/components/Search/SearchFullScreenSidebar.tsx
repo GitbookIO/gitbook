@@ -2,11 +2,10 @@
 
 import React from 'react';
 
-import type { IconName } from '@gitbook/icons';
+import { Icon, type IconName } from '@gitbook/icons';
 
-import { Button, Checkbox, Popover, Tooltip } from '../primitives';
+import { Button, Popover, Tooltip } from '../primitives';
 import { SectionIcon } from '../SiteSections/SectionIcon';
-import { ToCLinkItemStyles } from '../TableOfContents/styles';
 import {
     NO_SEARCH_FILTERS,
     type SearchFilters,
@@ -67,8 +66,24 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
           );
     const notInLanguages = tString(language, 'search_filter_unavailable_in_languages');
 
+    const hasFilters = hasSearchFilters(filters);
+
     return (
-        <div className={tcls('flex flex-col gap-6', className)}>
+        <div className={tcls('flex flex-col gap-5', className)}>
+            <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-tint-strong">
+                    {tString(language, 'search_filters')}
+                </span>
+                {/* Always there, so checking the first filter moves nothing. */}
+                <Button
+                    variant="blank"
+                    size="xsmall"
+                    label={tString(language, 'clear')}
+                    disabled={!hasFilters}
+                    className="-my-1 text-tint-subtle disabled:bg-transparent disabled:text-tint-subtle/6"
+                    onClick={() => setFilters(NO_SEARCH_FILTERS)}
+                />
+            </div>
             {scope.withSections ? (
                 <FilterGroup label={tString(language, 'search_filter_sections')}>
                     <SectionFilters
@@ -83,7 +98,7 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
             {versions.length > 0 ? (
                 <FilterGroup label={tString(language, 'search_filter_variants')}>
                     {versions.map((option) => (
-                        <FilterCheckbox
+                        <FilterRow
                             key={option.title}
                             label={option.title}
                             checked={isSearchVersionChecked({ option, filters })}
@@ -99,35 +114,27 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
             ) : null}
             {siteLanguages.length > 0 ? (
                 <FilterGroup label={tString(language, 'search_filter_languages')}>
-                    {siteLanguages.map(({ lang, title }) => (
-                        <FilterCheckbox
-                            key={lang}
-                            label={
-                                title ??
-                                translations[lang as keyof typeof translations]?.language ??
-                                lang
-                            }
-                            checked={filters.langs.includes(lang)}
-                            unavailableReason={
-                                availability.language(lang)
-                                    ? undefined
-                                    : tString(language, 'search_filter_unavailable_in_sections')
-                            }
-                            onCheckedChange={(checked) =>
-                                setFilters(toggleSearchLanguage({ filters, lang, checked }))
-                            }
-                        />
-                    ))}
+                    {siteLanguages.map(({ lang, title }) => {
+                        const { flag, label } = getLanguageLabel({ lang, title });
+                        return (
+                            <FilterRow
+                                key={lang}
+                                label={label}
+                                leading={flag}
+                                checked={filters.langs.includes(lang)}
+                                unavailableReason={
+                                    availability.language(lang)
+                                        ? undefined
+                                        : tString(language, 'search_filter_unavailable_in_sections')
+                                }
+                                onCheckedChange={(checked) =>
+                                    setFilters(toggleSearchLanguage({ filters, lang, checked }))
+                                }
+                            />
+                        );
+                    })}
                 </FilterGroup>
             ) : null}
-            <Button
-                variant="blank"
-                size="small"
-                label={tString(language, 'clear')}
-                // Hidden rather than removed, so checking the first filter moves nothing.
-                className={tcls('self-start', hasSearchFilters(filters) ? null : 'invisible')}
-                onClick={() => setFilters(NO_SEARCH_FILTERS)}
-            />
         </div>
     );
 });
@@ -177,7 +184,7 @@ export function SearchFiltersButton(props: { scope: SearchFiltersScope; classNam
                     },
                 }}
                 positionerProps={{ align: 'end' }}
-                popupProps={{ className: 'w-72 p-2' }}
+                popupProps={{ className: 'w-72 p-3' }}
             />
         </div>
     );
@@ -200,23 +207,33 @@ function SectionFilters(props: {
 
         return (
             <React.Fragment key={item.id}>
-                <FilterCheckbox
+                <FilterRow
                     label={item.title}
-                    icon={item.icon}
-                    checked={checked === true}
-                    indeterminate={checked === 'mixed'}
+                    leading={
+                        <SectionIcon
+                            icon={
+                                (item.icon ??
+                                    (item.object === 'site-section-group'
+                                        ? 'layer-group'
+                                        : 'crosshairs')) as IconName
+                            }
+                            className="size-3"
+                        />
+                    }
+                    checked={checked}
                     unavailableReason={availability.section(item) ? undefined : unavailableReason}
                     onCheckedChange={(next) =>
                         onChange(toggleSearchSection({ filters, item, checked: next }))
                     }
                 />
                 {item.object === 'site-section-group' || versions.length > 0 ? (
-                    <div className="ml-5 flex flex-col gap-y-0.5 border-l border-tint-subtle pl-1.5">
+                    // The line runs under the middle of the parent's icon tile.
+                    <div className="ml-[11px] flex flex-col gap-y-0.5 border-l border-tint-subtle pl-3">
                         {item.object === 'site-section-group' ? (
                             <SectionFilters {...props} items={item.children} />
                         ) : (
                             versions.map((option) => (
-                                <FilterCheckbox
+                                <FilterRow
                                     key={option.title}
                                     label={option.title}
                                     checked={isSearchVersionChecked({ option, filters })}
@@ -244,10 +261,7 @@ function FilterGroup(props: React.PropsWithChildren<{ label: string }>) {
 
     return (
         <div role="group" aria-labelledby={labelId} className="flex flex-col gap-y-0.5">
-            <div
-                id={labelId}
-                className="px-3 pb-1 font-heading text-xs font-semibold uppercase tracking-wide text-tint-subtle"
-            >
+            <div id={labelId} className="pb-1 text-sm font-medium text-tint-strong">
                 {label}
             </div>
             {children}
@@ -255,44 +269,75 @@ function FilterGroup(props: React.PropsWithChildren<{ label: string }>) {
     );
 }
 
-function FilterCheckbox(props: {
+/** A filter value as a row of the site's navigation: checked, it takes the primary tint and a check. */
+function FilterRow(props: {
     label: string;
-    icon?: string;
-    checked: boolean;
-    indeterminate?: boolean;
+    /** An icon or a flag, in a small tile before the label. */
+    leading?: React.ReactNode;
+    checked: boolean | 'mixed';
     /** Why it can't be checked, shown on hover; it is enabled without one. */
     unavailableReason?: string;
     onCheckedChange: (checked: boolean) => void;
 }) {
-    const {
-        label,
-        icon,
-        checked,
-        indeterminate = false,
-        unavailableReason,
-        onCheckedChange,
-    } = props;
+    const { label, leading, checked, unavailableReason, onCheckedChange } = props;
     const disabled = Boolean(unavailableReason);
 
     return (
         <Tooltip label={unavailableReason} disabled={!disabled} side="right">
-            <label
+            <button
+                type="button"
+                role="checkbox"
+                aria-checked={checked}
+                // Not `disabled`, so it still takes the hover that shows why.
+                aria-disabled={disabled || undefined}
+                onClick={() => {
+                    if (!disabled) {
+                        onCheckedChange(checked !== true);
+                    }
+                }}
                 className={tcls(
-                    ToCLinkItemStyles,
-                    'w-full gap-2',
-                    disabled ? 'cursor-not-allowed opacity-7' : 'cursor-pointer'
+                    '-mx-2 flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors',
+                    checked === true ? 'bg-primary font-medium text-primary-strong' : 'text-tint',
+                    disabled
+                        ? 'cursor-not-allowed opacity-7'
+                        : checked === true
+                          ? 'hover:bg-primary-hover'
+                          : 'hover:bg-tint-hover hover:text-tint-strong'
                 )}
             >
-                <Checkbox
-                    size="small"
-                    checked={checked}
-                    indeterminate={indeterminate}
-                    disabled={disabled}
-                    onCheckedChange={(next) => onCheckedChange(next)}
+                {leading ? (
+                    <span
+                        className={tcls(
+                            'flex size-5.5 shrink-0 items-center justify-center rounded-md text-xs',
+                            checked === true
+                                ? 'bg-primary-active text-primary-strong'
+                                : 'bg-tint-subtle text-tint-subtle'
+                        )}
+                    >
+                        {leading}
+                    </span>
+                ) : null}
+                <span className="min-w-0 flex-1">{label}</span>
+                <Icon
+                    icon={checked === 'mixed' ? 'minus' : 'check'}
+                    className={tcls(
+                        'size-3 shrink-0 text-primary-subtle',
+                        checked ? null : 'invisible'
+                    )}
                 />
-                {icon ? <SectionIcon icon={icon as IconName} /> : null}
-                <span className="min-w-0 flex-1 truncate">{label}</span>
-            </label>
+            </button>
         </Tooltip>
     );
+}
+
+/** A language's flag, and its label without the flag a variant's title may start with. */
+function getLanguageLabel(input: { lang: string; title: string | undefined }) {
+    const { lang, title } = input;
+    const metadata = translations[lang as keyof typeof translations];
+    const withFlag = title?.match(/^(\p{Regional_Indicator}{2})\s*(.+)$/u);
+
+    return {
+        flag: withFlag?.[1] ?? metadata?.flag,
+        label: withFlag?.[2] ?? title ?? metadata?.language ?? lang,
+    };
 }

@@ -131,7 +131,7 @@ export function SearchFullScreen(props: {
                                     {scope ? (
                                         <SearchFullScreenSidebar
                                             scope={scope}
-                                            className="sticky top-4 hidden max-h-[calc(100cqh-2rem)] w-full max-w-56 self-start justify-self-end overflow-y-auto pl-4 pr-6 xl:flex"
+                                            className="sticky top-4 hidden max-h-[calc(100cqh-2rem)] w-full max-w-64 self-start justify-self-end overflow-y-auto pl-4 pr-8 xl:flex"
                                         />
                                     ) : null}
                                     <div
