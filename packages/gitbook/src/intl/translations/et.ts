@@ -36,6 +36,13 @@ export const et: TranslationLanguage = {
     search_scope_variant_current_description: 'Ainult praegune variant',
     search_scope_variant_all: 'Kogu sisu',
     search_scope_variant_all_description: 'Iga saadaolev variant',
+    search_filter_sections: 'Jaotised',
+    search_filter_variants: 'Variandid',
+    search_filter_languages: 'Keeled',
+    search_filters: 'Filtrid',
+    search_filter_unchecks_languages:
+        'Pole valitud keeltes saadaval. Selle valimine tühistab nende valiku.',
+    search_filter_unavailable_in_sections: 'Pole valitud jaotistes saadaval',
     ask: 'Küsi',
     reply: 'Vasta',
     search_ask: 'Küsi "${1}"',

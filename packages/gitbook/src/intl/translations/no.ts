@@ -36,6 +36,13 @@ export const no: TranslationLanguage = {
     search_scope_variant_current_description: 'Kun den nåværende varianten',
     search_scope_variant_all: 'Alt innhold',
     search_scope_variant_all_description: 'Hver tilgjengelig variant',
+    search_filter_sections: 'Seksjoner',
+    search_filter_variants: 'Varianter',
+    search_filter_languages: 'Språk',
+    search_filters: 'Filtre',
+    search_filter_unchecks_languages:
+        'Ikke tilgjengelig på de valgte språkene. Hvis den velges, fjernes valget av dem.',
+    search_filter_unavailable_in_sections: 'Ikke tilgjengelig i de valgte seksjonene',
     ask: 'Spør',
     reply: 'Svar',
     ai_chat_ask_query: 'Spør ${1} "${2}"',

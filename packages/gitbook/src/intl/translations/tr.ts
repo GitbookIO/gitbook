@@ -36,6 +36,13 @@ export const tr: TranslationLanguage = {
     search_scope_variant_current_description: 'Yalnızca geçerli varyant',
     search_scope_variant_all: 'Tüm içerik',
     search_scope_variant_all_description: 'Kullanılabilir her varyant',
+    search_filter_sections: 'Bölümler',
+    search_filter_variants: 'Varyantlar',
+    search_filter_languages: 'Diller',
+    search_filters: 'Filtreler',
+    search_filter_unchecks_languages:
+        'Seçilen dillerde kullanılamıyor. İşaretlemek dillerin seçimini kaldırır.',
+    search_filter_unavailable_in_sections: 'Seçilen bölümlerde kullanılamıyor',
     ask: 'Sor',
     reply: 'Yanıtla',
     search_ask: '"${1}" sor',

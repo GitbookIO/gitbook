@@ -36,6 +36,13 @@ export const id: TranslationLanguage = {
     search_scope_variant_current_description: 'Hanya varian saat ini',
     search_scope_variant_all: 'Semua konten',
     search_scope_variant_all_description: 'Setiap varian yang tersedia',
+    search_filter_sections: 'Bagian',
+    search_filter_variants: 'Varian',
+    search_filter_languages: 'Bahasa',
+    search_filters: 'Filter',
+    search_filter_unchecks_languages:
+        'Tidak tersedia dalam bahasa yang dipilih. Memilihnya akan membatalkan pilihan bahasa tersebut.',
+    search_filter_unavailable_in_sections: 'Tidak tersedia di bagian yang dipilih',
     ask: 'Tanya',
     reply: 'Balas',
     search_ask: 'Tanya "${1}"',

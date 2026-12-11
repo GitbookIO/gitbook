@@ -36,6 +36,13 @@ export const hu: TranslationLanguage = {
     search_scope_variant_current_description: 'Csak az aktuális változat',
     search_scope_variant_all: 'Minden tartalom',
     search_scope_variant_all_description: 'Minden elérhető változat',
+    search_filter_sections: 'Szakaszok',
+    search_filter_variants: 'Változatok',
+    search_filter_languages: 'Nyelvek',
+    search_filters: 'Szűrők',
+    search_filter_unchecks_languages:
+        'A kiválasztott nyelveken nem érhető el. Kijelölése megszünteti azok kijelölését.',
+    search_filter_unavailable_in_sections: 'A kiválasztott szakaszokban nem érhető el',
     ask: 'Kérdezés',
     reply: 'Válasz',
     search_ask: '"${1}" kérdezése',

@@ -36,6 +36,13 @@ export const fi: TranslationLanguage = {
     search_scope_variant_current_description: 'Vain nykyinen variantti',
     search_scope_variant_all: 'Kaikki sisältö',
     search_scope_variant_all_description: 'Kaikki saatavilla olevat variantit',
+    search_filter_sections: 'Osiot',
+    search_filter_variants: 'Variantit',
+    search_filter_languages: 'Kielet',
+    search_filters: 'Suodattimet',
+    search_filter_unchecks_languages:
+        'Ei saatavilla valituilla kielillä. Sen valitseminen poistaa niiden valinnan.',
+    search_filter_unavailable_in_sections: 'Ei saatavilla valituissa osioissa',
     ask: 'Kysy',
     reply: 'Vastaa',
     search_ask: 'Kysy "${1}"',

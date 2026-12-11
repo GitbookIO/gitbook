@@ -36,6 +36,13 @@ export const es: TranslationLanguage = {
     search_scope_variant_current_description: 'Solo la variante actual',
     search_scope_variant_all: 'Todo el contenido',
     search_scope_variant_all_description: 'Cada variante disponible',
+    search_filter_sections: 'Secciones',
+    search_filter_variants: 'Variantes',
+    search_filter_languages: 'Idiomas',
+    search_filters: 'Filtros',
+    search_filter_unchecks_languages:
+        'No disponible en los idiomas seleccionados. Al marcarlo, se desmarcan.',
+    search_filter_unavailable_in_sections: 'No disponible en las secciones seleccionadas',
     ask: 'Preguntar',
     reply: 'Responder',
     ai_chat_ask_query: 'Preguntar a ${1} "${2}"',

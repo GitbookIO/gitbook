@@ -4,6 +4,10 @@ import { getLocalStorageItem, setLocalStorageItem } from '@/lib/browser';
 type LastSearchScope = {
     scope: SearchScope;
     section: string | null;
+    /** Filters of the full-screen search, which the popover leaves out. */
+    sections?: string[] | null;
+    variants?: string[] | null;
+    langs?: string[] | null;
 };
 
 function getStorageKey(siteId: string) {
@@ -18,8 +22,15 @@ function isSearchScope(value: unknown): value is SearchScope {
 export function isCustomSearchScope(value: {
     scope: SearchScope;
     section?: string | null;
+    sections?: string[] | null;
+    variants?: string[] | null;
+    langs?: string[] | null;
 }): boolean {
-    return value.scope !== 'default' || Boolean(value.section);
+    return (
+        value.scope !== 'default' ||
+        Boolean(value.section) ||
+        [value.sections, value.variants, value.langs].some((list) => Boolean(list?.length))
+    );
 }
 
 /**
@@ -33,9 +44,16 @@ export function getLastSearchScope(siteId: string): LastSearchScope | null {
     return {
         scope: value.scope,
         section: typeof value.section === 'string' ? value.section : null,
+        sections: toStringList(value.sections),
+        variants: toStringList(value.variants),
+        langs: toStringList(value.langs),
     };
 }
 
 export function setLastSearchScope(siteId: string, value: LastSearchScope): void {
     setLocalStorageItem(getStorageKey(siteId), value);
+}
+
+function toStringList(value: unknown): string[] | null {
+    return Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : null;
 }

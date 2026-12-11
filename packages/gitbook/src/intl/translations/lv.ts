@@ -36,6 +36,13 @@ export const lv: TranslationLanguage = {
     search_scope_variant_current_description: 'Tikai pašreizējais variants',
     search_scope_variant_all: 'Viss saturs',
     search_scope_variant_all_description: 'Katrs pieejamais variants',
+    search_filter_sections: 'Sadaļas',
+    search_filter_variants: 'Varianti',
+    search_filter_languages: 'Valodas',
+    search_filters: 'Filtri',
+    search_filter_unchecks_languages:
+        'Nav pieejams atlasītajās valodās. Atzīmējot to, valodu atlase tiek noņemta.',
+    search_filter_unavailable_in_sections: 'Nav pieejams atlasītajās sadaļās',
     ask: 'Jautāt',
     reply: 'Atbildēt',
     search_ask: 'Jautāt "${1}"',

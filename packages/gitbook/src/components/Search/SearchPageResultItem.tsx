@@ -6,7 +6,7 @@ import { useResizeObserver } from '../hooks';
 import { Tooltip } from '../primitives';
 import { getPageResultPresentation } from './getPageResultHref';
 import { HighlightQuery } from './HighlightQuery';
-import type { ComputedPageResult, SearchResultSource } from './search-types';
+import type { ComputedPageResult, SearchResultSource, SearchResultsLayout } from './search-types';
 import { SearchResultItem } from './SearchResultItem';
 import { tString, useLanguage } from '@/intl/client';
 import { tcls } from '@/lib/tailwind';
@@ -19,16 +19,30 @@ export const SearchPageResultItem = React.forwardRef(function SearchPageResultIt
         resultsCount: number;
         active: boolean;
         style?: React.CSSProperties;
+        /** In the full-screen search, the title leads and the path follows the description. */
+        layout?: SearchResultsLayout;
     },
     ref: React.Ref<HTMLAnchorElement>
 ) {
-    const { query, item, active, position, resultsCount, style, ...rest } = props;
+    const {
+        query,
+        item,
+        active,
+        position,
+        resultsCount,
+        style,
+        layout = 'popover',
+        ...rest
+    } = props;
     const language = useLanguage();
+    const fullScreen = layout === 'full-screen';
 
     const { preview: bestSection, description, href } = getPageResultPresentation(item);
     const preview = bestSection
         ? [bestSection.title, bestSection.body].filter(Boolean).join(' · ')
         : undefined;
+    // Spans several lines, where the page's own line breaks would leave gaps.
+    const excerpt = (preview || description)?.replace(/\s+/g, ' ');
 
     const insights = {
         type: 'search_open_result' as const,
@@ -53,40 +67,50 @@ export const SearchPageResultItem = React.forwardRef(function SearchPageResultIt
             style={{
                 ...style,
             }}
+            withChevron={!fullScreen}
             {...rest}
         >
-            <Breadcrumbs breadcrumbs={item.breadcrumbs} />
+            {fullScreen ? null : <Breadcrumbs breadcrumbs={item.breadcrumbs} />}
             <p className="line-clamp-1 font-heading text-base font-semibold leading-snug text-tint-strong">
                 <HighlightQuery query={query} text={item.title} />
             </p>
-            <div
-                className={tcls(
-                    'relative h-5 w-full transition-[height] duration-300',
-                    !preview && !description ? 'h-0' : ''
-                )}
-                style={{ transitionDelay: style?.animationDelay }}
-            >
-                {preview ? (
-                    <p
-                        className="animate-blur-in absolute inset-0 line-clamp-1 origin-left text-sm"
-                        style={{ animationDelay: style?.animationDelay }}
-                    >
-                        <HighlightQuery query={query} text={preview} />
+            {fullScreen ? (
+                excerpt ? (
+                    <p className="mt-0.5 line-clamp-3 text-sm">
+                        <HighlightQuery query={query} text={excerpt} />
                     </p>
-                ) : null}
+                ) : null
+            ) : (
+                <div
+                    className={tcls(
+                        'relative h-5 w-full transition-[height] duration-300',
+                        !preview && !description ? 'h-0' : ''
+                    )}
+                    style={{ transitionDelay: style?.animationDelay }}
+                >
+                    {preview ? (
+                        <p
+                            className="animate-blur-in absolute inset-0 line-clamp-1 origin-left text-sm"
+                            style={{ animationDelay: style?.animationDelay }}
+                        >
+                            <HighlightQuery query={query} text={preview} />
+                        </p>
+                    ) : null}
 
-                {description ? (
-                    <p
-                        className={tcls(
-                            'absolute inset-0 line-clamp-1 origin-left text-sm',
-                            preview ? 'hidden animate-blur-out' : ''
-                        )}
-                        style={{ animationDelay: style?.animationDelay }}
-                    >
-                        <HighlightQuery query={query} text={description} />
-                    </p>
-                ) : null}
-            </div>
+                    {description ? (
+                        <p
+                            className={tcls(
+                                'absolute inset-0 line-clamp-1 origin-left text-sm',
+                                preview ? 'hidden animate-blur-out' : ''
+                            )}
+                            style={{ animationDelay: style?.animationDelay }}
+                        >
+                            <HighlightQuery query={query} text={description} />
+                        </p>
+                    ) : null}
+                </div>
+            )}
+            {fullScreen ? <Breadcrumbs breadcrumbs={item.breadcrumbs} className="mt-1" /> : null}
         </SearchResultItem>
     );
 });
@@ -100,8 +124,11 @@ const CRUMB_MAX_WIDTH = 200;
  * last crumb is cut short only once everything between is folded. The folded levels show on a
  * deliberate hover only, so moving the mouse across results doesn't pop them up.
  */
-const Breadcrumbs = (props: { breadcrumbs: ComputedPageResult['breadcrumbs'] }) => {
-    const { breadcrumbs = [] } = props;
+const Breadcrumbs = (props: {
+    breadcrumbs: ComputedPageResult['breadcrumbs'];
+    className?: string;
+}) => {
+    const { breadcrumbs = [], className } = props;
     const containerRef = React.useRef<HTMLDivElement>(null);
     const measureRef = React.useRef<HTMLDivElement>(null);
     const [folded, setFolded] = React.useState(0);
@@ -137,7 +164,8 @@ const Breadcrumbs = (props: { breadcrumbs: ComputedPageResult['breadcrumbs'] }) 
             ref={containerRef}
             className={tcls(
                 'relative flex min-w-0 items-center gap-x-2 overflow-hidden text-tint/7 transition-colors group-[.is-active]:text-tint contrast-more:text-tint',
-                textClassName
+                textClassName,
+                className
             )}
         >
             <div

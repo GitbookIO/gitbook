@@ -36,6 +36,13 @@ export const bg: TranslationLanguage = {
     search_scope_variant_current_description: 'Само текущият вариант',
     search_scope_variant_all: 'Цялото съдържание',
     search_scope_variant_all_description: 'Всеки наличен вариант',
+    search_filter_sections: 'Раздели',
+    search_filter_variants: 'Варианти',
+    search_filter_languages: 'Езици',
+    search_filters: 'Филтри',
+    search_filter_unchecks_languages:
+        'Не е налично на избраните езици. Избирането му ще ги отмени.',
+    search_filter_unavailable_in_sections: 'Не е налично в избраните раздели',
     ask: 'Попитайте',
     reply: 'Отговор',
     search_ask: 'Попитайте "${1}"',

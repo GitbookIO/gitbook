@@ -36,6 +36,13 @@ export const lt: TranslationLanguage = {
     search_scope_variant_current_description: 'Tik dabartinis variantas',
     search_scope_variant_all: 'Visas turinys',
     search_scope_variant_all_description: 'Kiekvienas galimas variantas',
+    search_filter_sections: 'Skyriai',
+    search_filter_variants: 'Variantai',
+    search_filter_languages: 'Kalbos',
+    search_filters: 'Filtrai',
+    search_filter_unchecks_languages:
+        'Nepasiekiama pasirinktomis kalbomis. Pažymėjus, jų žymėjimas panaikinamas.',
+    search_filter_unavailable_in_sections: 'Nepasiekiama pasirinktuose skyriuose',
     ask: 'Klausti',
     reply: 'Atsakyti',
     search_ask: 'Klausti "${1}"',

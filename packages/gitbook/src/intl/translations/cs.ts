@@ -36,6 +36,13 @@ export const cs: TranslationLanguage = {
     search_scope_variant_current_description: 'Pouze aktuální varianta',
     search_scope_variant_all: 'Veškerý obsah',
     search_scope_variant_all_description: 'Každá dostupná varianta',
+    search_filter_sections: 'Oddíly',
+    search_filter_variants: 'Varianty',
+    search_filter_languages: 'Jazyky',
+    search_filters: 'Filtry',
+    search_filter_unchecks_languages:
+        'Není k dispozici ve vybraných jazycích. Jeho zaškrtnutím se zruší jejich výběr.',
+    search_filter_unavailable_in_sections: 'Není k dispozici ve vybraných oddílech',
     ask: 'Zeptat se',
     reply: 'Odpovědět',
     search_ask: 'Zeptat se "${1}"',

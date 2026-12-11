@@ -6,6 +6,7 @@ import { Icon } from '@gitbook/icons';
 import { AISearchIcon } from '../AIChat';
 import { Input } from '../primitives';
 import { t, tString, useLanguage } from '@/intl/client';
+import { tcls } from '@/lib/tailwind';
 
 interface SearchInputProps {
     'aria-activedescendant'?: string;
@@ -13,9 +14,13 @@ interface SearchInputProps {
     onChange: (value: string) => void;
     onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void;
     onFocus?: () => void;
+    onClick?: () => void;
     onInput?: (event: React.FormEvent<HTMLInputElement>) => void;
     onCompositionEnd?: (event: React.CompositionEvent<HTMLInputElement>) => void;
+    onPaste?: (event: React.ClipboardEvent<HTMLInputElement>) => void;
     value: string;
+    /** Only opens a search with its own input: it can't be edited or cleared. */
+    readOnly?: boolean;
     withAI: boolean;
     isOpen: boolean;
     className?: string;
@@ -36,6 +41,7 @@ export const SearchInput = React.forwardRef<HTMLDivElement, SearchInputProps>(
             onKeyDown,
             onFocus,
             value,
+            readOnly = false,
             withAI,
             isOpen,
             className,
@@ -84,11 +90,19 @@ export const SearchInput = React.forwardRef<HTMLDivElement, SearchInputProps>(
             return () => window.clearTimeout(timeout);
         }, [isFrame, isOpen, value.length, onFocus]);
 
+        const clearButton = readOnly
+            ? false
+            : isFrame || {
+                  className:
+                      'site-header:theme-bold:text-header-link site-header:theme-bold:hover:bg-header-link/3',
+              };
+
         return (
             <div
-                className={
-                    isFrame ? 'relative flex w-full grow' : '@max-2xl:size-9.5 relative flex grow'
-                }
+                className={tcls(
+                    isFrame ? 'relative flex w-full grow' : '@max-2xl:size-9.5 relative flex grow',
+                    readOnly ? '[&_input]:cursor-pointer' : null
+                )}
             >
                 <Input
                     data-testid="search-input"
@@ -99,7 +113,8 @@ export const SearchInput = React.forwardRef<HTMLDivElement, SearchInputProps>(
                     label={tString(language, withAI ? 'search_or_ask' : 'search')}
                     className={
                         isFrame
-                            ? 'grow bg-tint-base [&_input]:text-sm'
+                            ? // As tall as the clear button and results count, so the input keeps its height as they appear.
+                              'grow bg-tint-base [&_input]:text-sm [&_input]:leading-6'
                             : '@max-2xl:absolute @max-2xl:max-w-9.5 @max-2xl:px-2.5 site-header:theme-bold:shadow-none! @max-2xl:focus-within:w-56 @max-2xl:focus-within:max-w-[calc(100vw-5rem)] site-header:theme-bold:hover:not-focus-within:bg-header-link/2 @max-2xl:has-[input[aria-expanded=true]]:w-56 @max-2xl:has-[input[aria-expanded=true]]:max-w-[calc(100vw-5rem)] @max-2xl:[&_input]:opacity-0 @max-2xl:focus-within:[&_input]:opacity-11 @max-2xl:has-[input[aria-expanded=true]]:[&_input]:opacity-11 inset-y-0 right-0 z-30 grow site-header:theme-bold:border-header-link/4 site-header:theme-bold:bg-header-link/1 site-header:theme-bold:text-header-link site-header:theme-bold:backdrop-blur-xl site-header:theme-bold:[--input-placeholder:color-mix(in_oklab,rgb(var(--header-link))_72%,transparent)] site-header:theme-bold:focus-within:border-header-link/6 site-header:theme-bold:focus-within:ring-header-link/5 site-header:theme-bold:hover:border-header-link/5'
                     }
                     placeholder={`${tString(language, withAI ? 'search_or_ask' : 'search')}…`}
@@ -126,14 +141,8 @@ export const SearchInput = React.forwardRef<HTMLDivElement, SearchInputProps>(
                     aria-autocomplete="list"
                     aria-haspopup="listbox"
                     aria-expanded={value && isOpen ? 'true' : 'false'}
-                    clearButton={
-                        isFrame
-                            ? true
-                            : {
-                                  className:
-                                      'site-header:theme-bold:text-header-link site-header:theme-bold:hover:bg-header-link/3',
-                              }
-                    }
+                    readOnly={readOnly}
+                    clearButton={clearButton}
                     trailing={
                         !showAsk && !fetching && value && resultsCount > 0 ? (
                             <div className="animate-blur-in mr-2 text-sm text-tint-subtle">

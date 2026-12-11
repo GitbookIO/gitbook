@@ -36,6 +36,13 @@ export const is: TranslationLanguage = {
     search_scope_variant_current_description: 'Aðeins núverandi útgáfa',
     search_scope_variant_all: 'Allt efni',
     search_scope_variant_all_description: 'Allar tiltækar útgáfur',
+    search_filter_sections: 'Kaflar',
+    search_filter_variants: 'Útgáfur',
+    search_filter_languages: 'Tungumál',
+    search_filters: 'Síur',
+    search_filter_unchecks_languages:
+        'Ekki í boði á völdum tungumálum. Ef þetta er valið er val þeirra afturkallað.',
+    search_filter_unavailable_in_sections: 'Ekki í boði í völdum köflum',
     ask: 'Spyrja',
     reply: 'Svara',
     search_ask: 'Spyrja "${1}"',

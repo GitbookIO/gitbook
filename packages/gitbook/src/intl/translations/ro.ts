@@ -36,6 +36,13 @@ export const ro: TranslationLanguage = {
     search_scope_variant_current_description: 'Doar varianta curentă',
     search_scope_variant_all: 'Tot conținutul',
     search_scope_variant_all_description: 'Fiecare variantă disponibilă',
+    search_filter_sections: 'Secțiuni',
+    search_filter_variants: 'Variante',
+    search_filter_languages: 'Limbi',
+    search_filters: 'Filtre',
+    search_filter_unchecks_languages:
+        'Nu este disponibil în limbile selectate. Bifarea lui le debifează.',
+    search_filter_unavailable_in_sections: 'Nu este disponibil în secțiunile selectate',
     ask: 'Întreabă',
     reply: 'Răspunde',
     search_ask: 'Întreabă "${1}"',

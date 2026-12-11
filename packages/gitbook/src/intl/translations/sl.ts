@@ -36,6 +36,13 @@ export const sl: TranslationLanguage = {
     search_scope_variant_current_description: 'Samo trenutna različica',
     search_scope_variant_all: 'Vsa vsebina',
     search_scope_variant_all_description: 'Vsaka razpoložljiva različica',
+    search_filter_sections: 'Razdelki',
+    search_filter_variants: 'Različice',
+    search_filter_languages: 'Jeziki',
+    search_filters: 'Filtri',
+    search_filter_unchecks_languages:
+        'Ni na voljo v izbranih jezikih. Če ga izberete, se izbira jezikov odstrani.',
+    search_filter_unavailable_in_sections: 'Ni na voljo v izbranih razdelkih',
     ask: 'Vprašaj',
     reply: 'Odgovori',
     search_ask: 'Vprašaj "${1}"',

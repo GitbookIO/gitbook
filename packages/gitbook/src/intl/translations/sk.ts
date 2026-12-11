@@ -36,6 +36,13 @@ export const sk: TranslationLanguage = {
     search_scope_variant_current_description: 'Iba aktuálny variant',
     search_scope_variant_all: 'Všetok obsah',
     search_scope_variant_all_description: 'Každý dostupný variant',
+    search_filter_sections: 'Sekcie',
+    search_filter_variants: 'Varianty',
+    search_filter_languages: 'Jazyky',
+    search_filters: 'Filtre',
+    search_filter_unchecks_languages:
+        'Nie je k dispozícii vo vybraných jazykoch. Jeho označením sa zruší ich výber.',
+    search_filter_unavailable_in_sections: 'Nie je k dispozícii vo vybraných sekciách',
     ask: 'Opýtať sa',
     reply: 'Odpovedať',
     search_ask: 'Opýtať sa "${1}"',

@@ -36,6 +36,13 @@ export const ru: TranslationLanguage = {
     search_scope_variant_current_description: 'Только текущий вариант',
     search_scope_variant_all: 'Весь контент',
     search_scope_variant_all_description: 'Каждый доступный вариант',
+    search_filter_sections: 'Разделы',
+    search_filter_variants: 'Варианты',
+    search_filter_languages: 'Языки',
+    search_filters: 'Фильтры',
+    search_filter_unchecks_languages:
+        'Недоступно на выбранных языках. Если отметить, выбор языков будет снят.',
+    search_filter_unavailable_in_sections: 'Недоступно в выбранных разделах',
     ask: 'Спросить',
     reply: 'Ответить',
     ai_chat_ask_query: 'Спросить у ${1} "${2}"',

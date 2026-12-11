@@ -30,6 +30,11 @@ export interface AskAnswerSource {
     id: string;
     title: string;
     href: string;
+    description?: string;
+    /** Titles of the site section and parent pages that lead to the page. */
+    breadcrumbs: string[];
+    emoji?: string;
+    icon?: string;
 }
 
 export interface AskAnswerResult {
@@ -249,6 +254,13 @@ async function transformAnswer(
                     id: source.page,
                     title: page.page.title,
                     href,
+                    description: page.page.description,
+                    breadcrumbs: [
+                        ...(found?.siteSection ? [found.siteSection.title] : []),
+                        ...page.ancestors.map((ancestor) => ancestor.title),
+                    ],
+                    emoji: page.page.emoji,
+                    icon: page.page.icon,
                 };
             })
         )

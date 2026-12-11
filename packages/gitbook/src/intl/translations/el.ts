@@ -36,6 +36,13 @@ export const el: TranslationLanguage = {
     search_scope_variant_current_description: 'Μόνο η τρέχουσα παραλλαγή',
     search_scope_variant_all: 'Όλο το περιεχόμενο',
     search_scope_variant_all_description: 'Κάθε διαθέσιμη παραλλαγή',
+    search_filter_sections: 'Ενότητες',
+    search_filter_variants: 'Παραλλαγές',
+    search_filter_languages: 'Γλώσσες',
+    search_filters: 'Φίλτρα',
+    search_filter_unchecks_languages:
+        'Δεν είναι διαθέσιμο στις επιλεγμένες γλώσσες. Η επιλογή του τις αποεπιλέγει.',
+    search_filter_unavailable_in_sections: 'Δεν είναι διαθέσιμο στις επιλεγμένες ενότητες',
     ask: 'Ρωτήστε',
     reply: 'Απάντηση',
     search_ask: 'Ρωτήστε "${1}"',

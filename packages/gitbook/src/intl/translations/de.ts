@@ -36,6 +36,13 @@ export const de: TranslationLanguage = {
     search_scope_variant_current_description: 'Nur die aktuelle Variante',
     search_scope_variant_all: 'Alle Inhalte',
     search_scope_variant_all_description: 'Jede verfügbare Variante',
+    search_filter_sections: 'Abschnitte',
+    search_filter_variants: 'Varianten',
+    search_filter_languages: 'Sprachen',
+    search_filters: 'Filter',
+    search_filter_unchecks_languages:
+        'In den ausgewählten Sprachen nicht verfügbar. Beim Auswählen wird ihre Auswahl aufgehoben.',
+    search_filter_unavailable_in_sections: 'In den ausgewählten Abschnitten nicht verfügbar',
     ask: 'Fragen',
     reply: 'Antworten',
     ai_chat_ask_query: 'An ${1} fragen: "${2}"',

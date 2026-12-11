@@ -18,6 +18,8 @@ export const SearchResultItem = React.forwardRef(function SearchResultItem(
         disabled?: boolean;
         /** Called when the mouse moves over the item, to make it the selected one. */
         onHover?: () => void;
+        /** Show a chevron on the item while it isn't active; the active one always shows its action. */
+        withChevron?: boolean;
     } & LinkInsightsProps &
         Omit<React.ComponentProps<typeof Link>, keyof LinkInsightsProps>,
     ref: React.Ref<HTMLAnchorElement>
@@ -32,6 +34,7 @@ export const SearchResultItem = React.forwardRef(function SearchResultItem(
         action,
         disabled,
         onHover,
+        withChevron = true,
         ...rest
     } = props;
 
@@ -88,10 +91,13 @@ export const SearchResultItem = React.forwardRef(function SearchResultItem(
                     icon="arrow-turn-down-left"
                     className="size-7"
                 />
-            ) : (
+            ) : withChevron ? (
                 <div className="flex size-7 shrink-0 items-center justify-center text-tint-subtle">
                     <Icon icon="chevron-right" className="size-3" />
                 </div>
+            ) : (
+                // Keeps the room of the active result's action, so titles don't reflow.
+                <div className="size-7 shrink-0" />
             )}
         </Link>
     );

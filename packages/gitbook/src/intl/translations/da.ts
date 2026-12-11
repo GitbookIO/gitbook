@@ -36,6 +36,13 @@ export const da: TranslationLanguage = {
     search_scope_variant_current_description: 'Kun den aktuelle variant',
     search_scope_variant_all: 'Alt indhold',
     search_scope_variant_all_description: 'Alle tilgængelige varianter',
+    search_filter_sections: 'Afsnit',
+    search_filter_variants: 'Varianter',
+    search_filter_languages: 'Sprog',
+    search_filters: 'Filtre',
+    search_filter_unchecks_languages:
+        'Ikke tilgængelig på de valgte sprog. Hvis den vælges, fravælges de.',
+    search_filter_unavailable_in_sections: 'Ikke tilgængelig i de valgte afsnit',
     ask: 'Spørg',
     reply: 'Svar',
     search_ask: 'Spørg "${1}"',

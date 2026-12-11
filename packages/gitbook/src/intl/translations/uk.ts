@@ -36,6 +36,13 @@ export const uk: TranslationLanguage = {
     search_scope_variant_current_description: 'Лише поточний варіант',
     search_scope_variant_all: 'Увесь вміст',
     search_scope_variant_all_description: 'Кожен доступний варіант',
+    search_filter_sections: 'Розділи',
+    search_filter_variants: 'Варіанти',
+    search_filter_languages: 'Мови',
+    search_filters: 'Фільтри',
+    search_filter_unchecks_languages:
+        'Недоступно вибраними мовами. Якщо позначити, вибір мов буде знято.',
+    search_filter_unavailable_in_sections: 'Недоступно у вибраних розділах',
     ask: 'Запитати',
     reply: 'Відповісти',
     search_ask: 'Запитати "${1}"',
