@@ -1,5 +1,33 @@
 # gitbook
 
+## 0.31.0
+
+### Minor Changes
+
+- 4229dee: Show an annotation its author marked as a note behind an info icon after its text, instead of underlining the text as a definition.
+- 6ec1565: Show a card's cover image as a small icon above its fields when the cards view uses the icon cover style.
+- 9fd6486: Use the site's description, when it has one, as the summary at the top of llms.txt and as the meta description of pages that don't have their own.
+- 663b4af: Render the pages block, which lists the sub-pages of the page it is on as links or cards, optionally with nested sub-pages. An empty page's list of sub-pages now also leaves out hidden groups and links, like the navigation.
+
+### Patch Changes
+
+- 8c102d3: Serve the published-docs MCP endpoint independently of the Connect with MCP page action.
+- 0603e63: Add a `background` option to the Docs Embed. Set it to `plain` to remove the radial gradient at the bottom of the frame. It works with the standalone script's `configure`, `frame.configure` and `<GitBookFrame>` props.
+- 79a7183: Reject requests whose `x-gitbook-url` header is not signed by the GitBook proxy.
+- 86b170f: Resolve links stored as Git page references to the page of the site they point to.
+- 3fb4da4: Switch content tabs with the arrow keys, Home and End, show which tab has keyboard focus, and move Tab from the tabs to the shown panel.
+- 17e33e0: Fix heading hash links not showing on OpenAPI operation titles.
+- 2977b1d: Add automatic Article JSON-LD structured data to indexable published pages.
+- 5e9a802: Show the claims of the previewed visitor in expressions on site previews.
+- 8ab1625: Render social preview images and site icons with Takumi instead of `next/og`, and show right-to-left page titles in social preview images.
+- 6e67824: Fix sidebar group titles showing their own gradient box with the gradient theme.
+- a4ee710: Send the claims of the visitor's token with site insights events, so insights can break visitors down by any of their attributes.
+- 83276bc: Let content on wide pages without a sidebar span the header's width.
+- Updated dependencies [0603e63]
+- Updated dependencies [8ab1625]
+  - @gitbook/embed@0.9.0
+  - @gitbook/fonts@0.2.0
+
 ## 0.30.0
 
 ### Minor Changes
