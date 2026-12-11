@@ -20,7 +20,7 @@ import {
     getSearchSectionItemSiteSpaceIds,
     type SearchBaseProps,
 } from './search-props';
-import { getSearchVariantFilter } from './search-variants';
+import { getSearchLanguageSiteSpaceIds, getSearchVariantFilter } from './search-variants';
 import type { SearchResultsRef } from './SearchResults';
 import {
     type SearchState,
@@ -470,6 +470,14 @@ export function useSearchController(
             return picked;
         }
         const item = pickedSection ? findSearchSectionItem(sections, pickedSection) : undefined;
+        // A language picked for every section, or a group's: each section in it, if translated.
+        if (
+            pickedLang &&
+            withSections &&
+            (item ? item.object === 'site-section-group' : scope === 'default')
+        ) {
+            return getSearchLanguageSiteSpaceIds(item ? [item] : sections, pickedLang);
+        }
         return item ? getSearchSectionItemSiteSpaceIds(item) : undefined;
     }, [
         scope,
@@ -480,6 +488,7 @@ export function useSearchController(
         section,
         sections,
         variants,
+        withSections,
     ]);
 
     const { consumeImmediate, flushRef, inputHandlers } = useSearchInputIntent();

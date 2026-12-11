@@ -5,7 +5,12 @@ import React from 'react';
 import { Button, DropdownMenu, DropdownMenuItem, ToggleChevron } from '../primitives';
 import { ScrollContainer } from '../primitives/ScrollContainer';
 import { SECTION_TAB_ACTIVE_CLASSNAME } from '../SiteSections/SiteSectionTabs';
-import { findSearchSectionItem, type SearchSectionGroup } from './search-props';
+import {
+    findSearchSectionItem,
+    type SearchSectionGroup,
+    type SearchSectionItem,
+} from './search-props';
+import type { SearchVariantPick } from './search-variants';
 import {
     type SearchScopeControlProps,
     SearchSectionGroupMenuItems,
@@ -47,7 +52,9 @@ export const SearchFullScreenTabs = React.memo(function SearchFullScreenTabs(pro
                     <SearchTab
                         label={tString(language, 'search_scope_section_all')}
                         active={selection.searchesAllSections}
-                        onClick={() => setSearchScope('default', null)}
+                        onClick={() =>
+                            setSearchScope('default', null, variantFilter?.pickFor(null))
+                        }
                     />
                     {scope.sections.map((item) =>
                         item.object === 'site-section-group' ? (
@@ -56,6 +63,7 @@ export const SearchFullScreenTabs = React.memo(function SearchFullScreenTabs(pro
                                 group={item}
                                 currentSectionId={scope.section?.id}
                                 selectedSectionId={selectedSectionId}
+                                pickFor={variantFilter?.pickFor}
                             />
                         ) : (
                             <SearchTab
@@ -65,7 +73,8 @@ export const SearchFullScreenTabs = React.memo(function SearchFullScreenTabs(pro
                                 active={item.id === selectedSectionId}
                                 onClick={() =>
                                     setSearchScope(
-                                        ...getSearchSectionScope(item, scope.section?.id)
+                                        ...getSearchSectionScope(item, scope.section?.id),
+                                        variantFilter?.pickFor(item)
                                     )
                                 }
                             />
@@ -92,10 +101,11 @@ export const SearchFullScreenTabs = React.memo(function SearchFullScreenTabs(pro
                                 />
                             }
                         >
-                            {variantFilter.languages.map(({ lang, label }) => (
+                            {variantFilter.languages.map(({ lang, label, disabled }) => (
                                 <DropdownMenuItem
                                     key={lang}
                                     active={lang === variantFilter.language}
+                                    disabled={disabled}
                                     onClick={() => variantFilter.pickLanguage(lang)}
                                 >
                                     <span className="text-tint-strong">{label}</span>
@@ -151,8 +161,9 @@ function SearchGroupTab(props: {
     group: SearchSectionGroup;
     currentSectionId: string | undefined;
     selectedSectionId: string | undefined;
+    pickFor: ((item: SearchSectionItem) => SearchVariantPick) | undefined;
 }) {
-    const { group, currentSectionId, selectedSectionId } = props;
+    const { group, currentSectionId, selectedSectionId, pickFor } = props;
     const selectedItem = selectedSectionId
         ? findSearchSectionItem([group], selectedSectionId)
         : undefined;
@@ -172,6 +183,7 @@ function SearchGroupTab(props: {
                 group={group}
                 currentSectionId={currentSectionId}
                 selectedSectionId={selectedSectionId}
+                pickFor={pickFor}
             />
         </DropdownMenu>
     );

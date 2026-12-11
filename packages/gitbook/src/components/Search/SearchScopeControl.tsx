@@ -197,8 +197,10 @@ export function SearchSectionMenuItem(props: {
     item: SearchSectionItem;
     currentSectionId?: string;
     selectedSectionId?: string;
+    /** The variant or language to pick with the item. */
+    pickFor?: (item: SearchSectionItem) => SearchVariantPick;
 }) {
-    const { item, currentSectionId, selectedSectionId } = props;
+    const { item, currentSectionId, selectedSectionId, pickFor } = props;
     const setSearchScope = useSetSearchScope();
 
     if (item.object === 'site-section-group') {
@@ -214,6 +216,7 @@ export function SearchSectionMenuItem(props: {
                     group={item}
                     currentSectionId={currentSectionId}
                     selectedSectionId={selectedSectionId}
+                    pickFor={pickFor}
                 />
             </DropdownSubMenu>
         );
@@ -223,7 +226,9 @@ export function SearchSectionMenuItem(props: {
         <DropdownMenuItem
             leadingIcon={item.icon ?? 'crosshairs'}
             active={item.id === selectedSectionId}
-            onClick={() => setSearchScope(...getSearchSectionScope(item, currentSectionId))}
+            onClick={() =>
+                setSearchScope(...getSearchSectionScope(item, currentSectionId), pickFor?.(item))
+            }
         >
             <span className="text-tint-strong">{item.title}</span>
         </DropdownMenuItem>
@@ -235,8 +240,10 @@ export function SearchSectionGroupMenuItems(props: {
     group: SearchSectionGroup;
     currentSectionId?: string;
     selectedSectionId?: string;
+    /** The variant or language to pick with an item. */
+    pickFor?: (item: SearchSectionItem) => SearchVariantPick;
 }) {
-    const { group, currentSectionId, selectedSectionId } = props;
+    const { group, currentSectionId, selectedSectionId, pickFor } = props;
     const language = useLanguage();
     const setSearchScope = useSetSearchScope();
 
@@ -245,7 +252,12 @@ export function SearchSectionGroupMenuItems(props: {
             <DropdownMenuItem
                 leadingIcon={group.icon ?? 'layer-group'}
                 active={group.id === selectedSectionId}
-                onClick={() => setSearchScope(...getSearchSectionScope(group, currentSectionId))}
+                onClick={() =>
+                    setSearchScope(
+                        ...getSearchSectionScope(group, currentSectionId),
+                        pickFor?.(group)
+                    )
+                }
             >
                 <span className="text-tint-strong">
                     {t(language, 'search_scope_section_group_all', group.title)}
@@ -258,6 +270,7 @@ export function SearchSectionGroupMenuItems(props: {
                     item={child}
                     currentSectionId={currentSectionId}
                     selectedSectionId={selectedSectionId}
+                    pickFor={pickFor}
                 />
             ))}
         </>

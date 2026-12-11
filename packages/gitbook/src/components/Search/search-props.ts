@@ -78,8 +78,8 @@ export function getSearchBaseProps(context: GitBookSiteContext): SearchBaseProps
 }
 
 /**
- * Variants of a section that visitors can see, plus the one being read: none when there is only
- * one, since there is nothing to pick.
+ * Variants of a section that visitors can see, plus the one being read. A section with one still
+ * lists it, for the language it is in.
  */
 export function getSearchVariants(
     context: Pick<GitBookSiteContext, 'siteSpace' | 'locale'>,
@@ -88,9 +88,6 @@ export function getSearchVariants(
     const visible = siteSpaces.filter(
         (siteSpace) => !siteSpace.hidden || siteSpace.id === context.siteSpace.id
     );
-    if (visible.length < 2) {
-        return [];
-    }
 
     return visible.map((siteSpace) => ({
         id: siteSpace.id,

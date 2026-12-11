@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 
 import type { SearchSection, SearchSectionItem, SearchVariant } from './search-props';
-import { findVariantInLanguage, getSearchVariantFilter } from './search-variants';
+import {
+    findVariantInLanguage,
+    getSearchLanguagePick,
+    getSearchLanguageSiteSpaceIds,
+    getSearchLanguages,
+    getSearchVariantFilter,
+} from './search-variants';
 
 function variant(id: string, language: string, rest: Partial<SearchVariant> = {}): SearchVariant {
     return { id, title: id, language, default: false, ...rest };
@@ -97,5 +103,49 @@ describe('findVariantInLanguage', () => {
 
         const withoutMatch = filterFor({ scope: 'current', variant: 'en-v1' });
         expect(withoutMatch && findVariantInLanguage(withoutMatch, 'fr')?.id).toBe('fr-v2');
+    });
+});
+
+// A section only in English.
+const guides: SearchSection = {
+    id: 'guides',
+    object: 'site-section',
+    title: 'Guides',
+    siteSpaceIds: ['guides-en'],
+    variants: [variant('guides-en', 'en')],
+};
+const site: SearchSectionItem[] = [...sections, guides];
+const apiGroup: SearchSectionItem = {
+    id: 'group',
+    object: 'site-section-group',
+    title: 'Group',
+    children: [api],
+};
+
+describe('getSearchLanguages', () => {
+    it("lists the site's languages, titled after a section with one variant per language", () => {
+        expect(getSearchLanguages({ sections: site, variants: [] })).toEqual([
+            { lang: 'en', title: 'api-en' },
+            { lang: 'fr', title: 'api-fr' },
+        ]);
+    });
+
+    it('lists none for a site in one language', () => {
+        expect(getSearchLanguages({ sections: [guides], variants: [] })).toEqual([]);
+    });
+});
+
+describe('getSearchLanguageSiteSpaceIds', () => {
+    it('searches each section in the language, and a section not translated in its own', () => {
+        expect(getSearchLanguageSiteSpaceIds(site, 'fr')).toEqual(['fr-v2', 'api-fr', 'guides-en']);
+        expect(getSearchLanguageSiteSpaceIds([apiGroup], 'fr')).toEqual(['api-fr']);
+    });
+});
+
+describe('getSearchLanguagePick', () => {
+    it("keeps the language: a section's variant in it, a group's language, nothing for a section without it", () => {
+        expect(getSearchLanguagePick(api, 'fr')).toEqual({ variant: 'api-fr' });
+        expect(getSearchLanguagePick(apiGroup, 'fr')).toEqual({ lang: 'fr' });
+        expect(getSearchLanguagePick(guides, 'fr')).toEqual({});
     });
 });

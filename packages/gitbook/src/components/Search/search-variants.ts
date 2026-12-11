@@ -109,3 +109,93 @@ export function findVariantInLanguage(
         inLanguage[0]
     );
 }
+
+/**
+ * The languages of the site's sections, in order, with the title of the variant to label each with
+ * when a section has one variant per language, as the page's language picker does. Empty with fewer
+ * than two languages.
+ */
+export function getSearchLanguages(input: {
+    sections: SearchSectionItem[];
+    /** Variants of the section being read, for a site without sections. */
+    variants: SearchVariant[];
+}): { lang: string; title: string | undefined }[] {
+    const sections = flattenSearchSections(input.sections);
+    const variantLists =
+        sections.length > 0 ? sections.map((section) => section.variants ?? []) : [input.variants];
+
+    const titles = new Map<string, string | undefined>();
+    for (const variants of variantLists) {
+        const sectionLanguages = new Set(variants.map((variant) => variant.language));
+        const oneVariantPerLanguage =
+            sectionLanguages.size > 1 && sectionLanguages.size === variants.length;
+        for (const variant of variants) {
+            if (!titles.get(variant.language)) {
+                titles.set(variant.language, oneVariantPerLanguage ? variant.title : undefined);
+            }
+        }
+    }
+    if (titles.size < 2) {
+        return [];
+    }
+
+    return [...titles].map(([lang, title]) => ({ lang, title }));
+}
+
+/** The languages a section or a section group can be searched in. */
+export function getSearchItemLanguages(item: SearchSectionItem): Set<string> {
+    return new Set(
+        flattenSearchSections([item]).flatMap((section) =>
+            (section.variants ?? []).map((variant) => variant.language)
+        )
+    );
+}
+
+/**
+ * Variants to search in a language across sections: each section's variant in it, titled like the
+ * one it searches by default, else what it searches by default, for a section not translated.
+ */
+export function getSearchLanguageSiteSpaceIds(
+    items: SearchSectionItem[],
+    language: string
+): string[] {
+    return flattenSearchSections(items).flatMap(
+        (section) => findSectionVariantInLanguage(section, language)?.id ?? section.siteSpaceIds
+    );
+}
+
+/**
+ * What to pick when switching to a section or a group in the language picked before: the
+ * section's variant in it, or the language for a group, whose sections are searched in it.
+ */
+export function getSearchLanguagePick(
+    item: SearchSectionItem,
+    language: string
+): SearchVariantPick {
+    if (item.object === 'site-section-group') {
+        return { lang: language };
+    }
+    const variant = findSectionVariantInLanguage(item, language);
+    return variant ? { variant: variant.id } : {};
+}
+
+function findSectionVariantInLanguage(
+    section: SearchSection,
+    language: string
+): SearchVariant | undefined {
+    const variants = section.variants ?? [];
+    const searched = variants.find((candidate) => candidate.id === section.siteSpaceIds[0]);
+    const inLanguage = variants.filter((candidate) => candidate.language === language);
+
+    return (
+        inLanguage.find((candidate) => searched && candidate.title === searched.title) ??
+        inLanguage.find((candidate) => candidate.default) ??
+        inLanguage[0]
+    );
+}
+
+function flattenSearchSections(items: SearchSectionItem[]): SearchSection[] {
+    return items.flatMap((item) =>
+        item.object === 'site-section-group' ? flattenSearchSections(item.children) : [item]
+    );
+}

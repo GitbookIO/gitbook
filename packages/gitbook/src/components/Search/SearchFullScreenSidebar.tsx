@@ -9,8 +9,9 @@ import { tString, useLanguage } from '@/intl/client';
 import { type ClassValue, tcls } from '@/lib/tailwind';
 
 /**
- * The languages and variants of the section searched, beside the full-screen search's results on
- * wide screens. Styled like the site's table of contents; nothing while there is none to pick.
+ * The site's languages and the variants of the section searched, beside the full-screen search's
+ * results on wide screens. Styled like the site's table of contents; nothing while there is none to
+ * pick.
  */
 export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSidebar(props: {
     scope: SearchScopeControlProps;
@@ -28,11 +29,12 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
         <div className={tcls('flex animate-fade-in flex-col gap-6', className)}>
             {variantFilter.languages.length > 0 ? (
                 <SidebarGroup label={tString(language, 'search_filter_languages')}>
-                    {variantFilter.languages.map(({ lang, label }) => (
+                    {variantFilter.languages.map(({ lang, label, disabled }) => (
                         <SidebarItem
                             key={lang}
                             label={label}
                             active={lang === variantFilter.language}
+                            disabled={disabled}
                             onClick={() => variantFilter.pickLanguage(lang)}
                         />
                     ))}
@@ -76,18 +78,25 @@ function SidebarGroup(props: React.PropsWithChildren<{ label: string }>) {
     );
 }
 
-function SidebarItem(props: { label: string; active: boolean; onClick: () => void }) {
-    const { label, active, onClick } = props;
+function SidebarItem(props: {
+    label: string;
+    active: boolean;
+    disabled?: boolean;
+    onClick: () => void;
+}) {
+    const { label, active, disabled = false, onClick } = props;
 
     return (
         <button
             type="button"
             aria-pressed={active}
+            disabled={disabled}
             onClick={onClick}
             className={tcls(
                 ToCLinkItemStyles,
                 'w-full text-left',
-                active ? ToCLinkItemActiveStyles : null
+                active ? ToCLinkItemActiveStyles : null,
+                disabled ? 'pointer-events-none opacity-6' : null
             )}
         >
             <span className="min-w-0 flex-1">{label}</span>
