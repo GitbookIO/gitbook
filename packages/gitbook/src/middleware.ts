@@ -45,6 +45,7 @@ import {
     isGitBookAssetsHostURL,
     isGitBookHostURL,
 } from '@/lib/env';
+import { getFileProxyToken } from '@/lib/file-proxy';
 import {
     GITBOOK_URL_HEADER,
     GITBOOK_URL_SIGNATURE_HEADER,
@@ -106,6 +107,7 @@ import {
     serveVisitorCountryRequest,
 } from '@/lib/visitors';
 import { waitUntil } from '@/lib/waitUntil';
+import { serveProxiedFile } from '@/routes/file-proxy';
 import { serveResizedImage } from '@/routes/image';
 export const config = {
     matcher: [
@@ -636,6 +638,14 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
             return await serveSearchPass(request, siteURLData, visitorToken?.token);
         }
 
+        const fileProxyToken = getFileProxyToken(siteURLData.pathname);
+        if (fileProxyToken) {
+            return await serveProxiedFile(request, {
+                siteId: siteURLData.site,
+                token: fileProxyToken,
+            });
+        }
+
         //
         // Render and serve the content
         //
@@ -1003,7 +1013,7 @@ async function serveWithQueryAPIToken(input: {
     scopePath: string;
     requestURL: URL;
     requestCookies: NextRequest['cookies'];
-    serve: (apiToken: string | null) => Promise<NextResponse>;
+    serve: (apiToken: string | null) => Promise<Response>;
 }) {
     const { scopePath, requestURL, requestCookies, serve } = input;
     // We store the API token in a cookie that is scoped to the specific route

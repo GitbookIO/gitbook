@@ -140,6 +140,12 @@ export type GitBookBaseContext = {
     linker: GitBookLinker;
 
     /**
+     * Linker of the site the request is served on. Content from another site swaps `linker` for
+     * one of that site, while some URLs, like those of files, must stay on this one.
+     */
+    siteLinker?: GitBookLinker;
+
+    /**
      * Image resizer to resize images.
      */
     imageResizer?: ImageResizer;
@@ -307,6 +313,7 @@ export function getBaseContext(input: {
     return {
         dataFetcher,
         linker,
+        siteLinker: linker,
         imageResizer,
         directSearch,
     };

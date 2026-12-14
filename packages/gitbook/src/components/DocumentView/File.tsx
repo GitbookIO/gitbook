@@ -23,11 +23,10 @@ export async function File(props: BlockProps<DocumentBlockFile>) {
         block.data.ref,
         context.contentContext
     );
-    const file = contentRef?.file;
-
-    if (!file) {
+    if (!contentRef?.file) {
         return null;
     }
+    const { file } = contentRef;
 
     const language = await getSpaceLanguage(context.contentContext);
     const contentType = getSimplifiedContentType(file.contentType);
@@ -64,7 +63,7 @@ export async function File(props: BlockProps<DocumentBlockFile>) {
                 <div className="min-w-24 flex-1">
                     <div className="text-base">
                         <Link
-                            href={file.downloadURL}
+                            href={contentRef.href}
                             target="_blank"
                             insights={insights}
                             className="hover:underline"
@@ -83,7 +82,7 @@ export async function File(props: BlockProps<DocumentBlockFile>) {
                         icon="download"
                         size="xsmall"
                         variant="secondary"
-                        downloadUrl={file.downloadURL}
+                        downloadUrl={contentRef.href}
                         filename={file.name}
                         insights={insights}
                     >
@@ -93,7 +92,7 @@ export async function File(props: BlockProps<DocumentBlockFile>) {
                         icon="arrow-up-right-from-square"
                         size="xsmall"
                         variant="secondary"
-                        href={file.downloadURL}
+                        href={contentRef.href}
                         target="_blank"
                         insights={insights}
                     >

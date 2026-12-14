@@ -18,6 +18,7 @@ import type { Filesystem } from '@gitbook/openapi-parser';
 
 import { getGitBookAppHref } from './app';
 import { getBlockById, getBlockTitle } from './document';
+import { getFileURL } from './file-proxy';
 import {
     findGitPageSpace,
     formatGitPageRef,
@@ -209,7 +210,7 @@ export async function resolveContentRef(
             const file = getRevisionFile({ revision, fileId: contentRef.file });
             if (file) {
                 return {
-                    href: file.downloadURL,
+                    href: await getFileURL(context, file),
                     text: file.name,
                     active: false,
                     file,

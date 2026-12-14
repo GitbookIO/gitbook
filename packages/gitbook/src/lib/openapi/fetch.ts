@@ -47,7 +47,8 @@ export async function fetchOpenAPIFilesystem(
             );
         }
         // For legacy blocks ("swagger"), we need to fetch the file system.
-        return fetchFilesystem(resolved.href, context.space.id);
+        // A file's link can require signing in to the site, so fetch it from its storage.
+        return fetchFilesystem(resolved.file?.downloadURL ?? resolved.href, context.space.id);
     })();
 
     if ('error' in result) {
@@ -60,7 +61,7 @@ export async function fetchOpenAPIFilesystem(
             return resolved.openapi.publicURL;
         }
 
-        // For legacy "swagger" refs, the href is the public spec URL itself.
+        // For legacy "swagger" refs, the href is the spec URL visitors open.
         return resolved.href;
     })();
 
