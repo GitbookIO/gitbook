@@ -8,7 +8,7 @@ import { NextRequest } from 'next/server';
 import { createHmac } from 'node:crypto';
 
 import { middleware } from './middleware';
-import { getSiteURLDataFromParams } from '@/app/utils';
+import { getPagePathFromParams, getSiteURLDataFromParams } from '@/app/utils';
 import { getVisitorAuthBasePath } from '@/lib/data/visitor';
 import * as env from '@/lib/env';
 import { GITBOOK_API_URL } from '@/lib/env';
@@ -246,6 +246,94 @@ describe('Updates page middleware', () => {
             expect(destination.search).toBe(search);
         }
     );
+});
+
+describe('Site preview sign-in', () => {
+    it('preserves the requested page through sign-in and forwards the selected site revision', async () => {
+        const requested = new URL(
+            'site_foo/api/getting%20started?view=compact&next=%2Fguide%3Ftab%3Dfirst',
+            env.GITBOOK_PREVIEW_BASE_URL
+        );
+        const cookieName = getPathScopedCookieName('gitbook-api-token', 'preview/site_foo');
+        const request = new NextRequest(requested, {
+            headers: { 'x-forwarded-host': requested.host },
+        });
+        request.cookies.set(cookieName, 'existing-preview-token');
+
+        const authURL = new URL('https://app.gitbook.com/o/org_foo/sites/site_foo/preview/auth');
+        authURL.searchParams.set('redirect', requested.origin + requested.pathname);
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({ target: 'application', redirect: authURL.toString() })
+        );
+
+        const redirect = await middleware(request);
+
+        expect(redirect.status).toBe(307);
+        expect(new URL(redirect.headers.get('location')!).searchParams.get('redirect')).toBe(
+            requested.toString()
+        );
+        expect(new Headers(fetchSpy.mock.calls[0]?.[1]?.headers).get('authorization')).toBe(
+            'Bearer existing-preview-token'
+        );
+
+        const pinnedURL = new URL(
+            'site_foo/~/revisions/rev_preview/api/getting%20started',
+            env.GITBOOK_PREVIEW_BASE_URL
+        );
+        pinnedURL.search = requested.search;
+        const pinnedRequest = new NextRequest(pinnedURL, {
+            headers: { 'x-forwarded-host': pinnedURL.host },
+        });
+        pinnedRequest.cookies.set(cookieName, 'fresh-preview-token');
+
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({
+                site: 'site_foo',
+                siteSpace: 'variant',
+                space: 'space',
+                organization: 'org_foo',
+                apiToken: 'content-token',
+                siteRevision: 'rev_preview',
+                pathname: '/getting%20started',
+                basePath: new URL('./', pinnedURL).pathname,
+                siteBasePath: new URL(
+                    'site_foo/~/revisions/rev_preview/',
+                    env.GITBOOK_PREVIEW_BASE_URL
+                ).pathname,
+                canonicalUrl: pinnedURL.origin + pinnedURL.pathname,
+                preview: true,
+                complete: true,
+            })
+        );
+        const cookiesSpy = spyOn(nextHeaders, 'cookies').mockResolvedValue(
+            RequestCookiesAdapter.seal(pinnedRequest.cookies)
+        );
+        let response;
+        try {
+            response = await middleware(pinnedRequest);
+        } finally {
+            cookiesSpy.mockRestore();
+        }
+
+        expect(new Headers(fetchSpy.mock.calls[1]?.[1]?.headers).get('authorization')).toBe(
+            'Bearer fresh-preview-token'
+        );
+        const rewrite = new URL(response.headers.get('x-middleware-rewrite')!);
+        const segments = rewrite.pathname.split('/');
+        const params = {
+            mode: segments[3]!,
+            siteURL: segments[4]!,
+            siteData: segments[5]!,
+            pagePath: decodeURIComponent(segments[6]!),
+        };
+        expect(getPagePathFromParams(params)).toBe('getting started');
+        expect(rewrite.searchParams.get('view')).toBe('compact');
+        expect(rewrite.searchParams.get('next')).toBe('/guide?tab=first');
+        expect(getSiteURLDataFromParams(params)).toMatchObject({
+            siteRevision: 'rev_preview',
+            preview: true,
+        });
+    });
 });
 
 describe('Site OAuth consent middleware', () => {
