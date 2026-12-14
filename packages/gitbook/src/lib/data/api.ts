@@ -1104,7 +1104,6 @@ async function searchSiteContent(
                     siteId,
                     {
                         ...toSearchSiteContentBody(query, scope, searchId),
-                        // @ts-expect-error -- `expandSections` isn't in the pinned @gitbook/api yet; remove when bumping it.
                         expandSections,
                     },
                     {},
