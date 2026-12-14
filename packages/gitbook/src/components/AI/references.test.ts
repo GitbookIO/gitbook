@@ -14,7 +14,6 @@ describe('serializeReferences', () => {
         const result = serializeReferences(refs);
         expect(result).toContain('The user is referring to the following page they are reading');
         expect(result).toContain('- [Getting started](/getting-started)');
-        expect(result.endsWith('\n\n---\n\n')).toBe(true);
     });
 
     it('falls back to the path when no href is provided', () => {

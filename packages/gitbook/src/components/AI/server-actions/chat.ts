@@ -24,6 +24,7 @@ import { traceErrorOnly } from '@/lib/tracing';
  */
 export async function* streamAIChatResponse({
     message,
+    references,
     messageContext,
     previousResponseId,
     toolCall,
@@ -32,6 +33,7 @@ export async function* streamAIChatResponse({
     options,
 }: {
     message?: string;
+    references?: string;
     messageContext: AIMessageContext;
     previousResponseId?: string;
     toolCall?: AIToolCallResult;
@@ -58,6 +60,10 @@ export async function* streamAIChatResponse({
             {
                 input: message
                     ? [
+                          // Its own message, so the latest user message stays the question itself.
+                          ...(references
+                              ? [{ role: AIMessageRole.User, content: references }]
+                              : []),
                           {
                               role: AIMessageRole.User,
                               content: message,
