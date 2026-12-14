@@ -4,7 +4,6 @@ import { type SurfaceColors, onBrand, shiftColor } from './colors';
 import {
     Description,
     Eyebrow,
-    SiteHost,
     SiteMark,
     type StyledOGImageProps,
     Title,
@@ -79,7 +78,6 @@ export function WindowTemplate(props: StyledOGImageProps) {
                     lines={props.title.length > 40 ? 2 : 3}
                 />
                 <div style={{ flex: 1 }} />
-                <SiteHost host={props.siteHost} color={canvas.muted} maxWidth={520} />
             </div>
             {/* A glass bezel around the window, open past the right and bottom edges */}
             <div
@@ -216,21 +214,24 @@ function Sidebar(props: { page: SurfaceColors; accent: string }) {
 
 function Content(props: { page: SurfaceColors; primary: string; dark: boolean; radius: number }) {
     const { page, primary } = props;
-    const codeBackground = props.dark ? hexToRgba('#000000', 0.35) : '#0f1117';
+    // Tinted rather than in the text color, so the skeleton doesn't compete with the title beside it
+    const heading = hexToRgba(primary, props.dark ? 0.5 : 0.32);
+    const plain = hexToRgba(page.text, 0.18);
+    const token = (hue: number) => shiftColor(primary, { hue, alpha: 0.55 });
     // Lines of code, as the width and color of each token
     const code: [number, string][][] = [
         [
-            [60, shiftColor(primary, { lightness: 0.2, hue: 40 })],
-            [140, '#d1d5db'],
+            [60, token(40)],
+            [140, plain],
         ],
         [
-            [36, '#6b7280'],
-            [96, shiftColor(primary, { lightness: 0.25 })],
-            [70, '#d1d5db'],
+            [36, page.line],
+            [96, token(0)],
+            [70, plain],
         ],
         [
-            [36, '#6b7280'],
-            [120, shiftColor(primary, { lightness: 0.2, hue: -50 })],
+            [36, page.line],
+            [120, token(-50)],
         ],
     ];
     return (
@@ -244,8 +245,8 @@ function Content(props: { page: SurfaceColors; primary: string; dark: boolean; r
             }}
         >
             <Bar width={96} height={9} color={page.accent} />
-            <Bar width={300} height={22} color={hexToRgba(page.text, 0.85)} marginTop={6} />
-            <Bar width={190} height={22} color={hexToRgba(page.text, 0.85)} />
+            <Bar width={300} height={22} color={heading} marginTop={6} />
+            <Bar width={190} height={22} color={heading} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 14 }}>
                 {[340, 320, 352, 210].map((width, index) => (
                     <Bar key={index} width={width} height={9} color={page.line} />
@@ -285,7 +286,7 @@ function Content(props: { page: SurfaceColors; primary: string; dark: boolean; r
                     marginTop: 6,
                     padding: '18px 20px',
                     borderRadius: Math.min(props.radius, 14),
-                    background: codeBackground,
+                    background: hexToRgba(page.tint, 0.6),
                 }}
             >
                 {code.map((tokens, index) => (

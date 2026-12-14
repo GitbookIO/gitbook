@@ -6,8 +6,6 @@ export type OGImageLogo = { src: string; width?: number; height?: number };
 
 export type StyledOGImageProps = {
     siteTitle: string;
-    /** Host and base path of the site, e.g. `docs.example.com/guides`. */
-    siteHost: string;
     title: string;
     description: string;
     /** Titles of the closest parent pages and groups. */
@@ -15,6 +13,8 @@ export type StyledOGImageProps = {
     emoji: string | null;
     logo: OGImageLogo | null;
     renderIcon: (size: number) => React.ReactNode;
+    /** The emoji or letter of the site's default icon, or null when the site has an icon image. */
+    iconGlyph: string | null;
     /** Corner radius matching the site's corner style, for a 48px element. */
     radius: number;
     fontFamily: string;
@@ -36,14 +36,12 @@ export function Eyebrow(props: { breadcrumb: string[]; color: string; marginBott
         return null;
     }
 
+    // In the titles' own case, like the breadcrumbs on the site
     return (
         <div
             style={{
-                marginBottom: props.marginBottom ?? 22,
-                fontSize: 22,
-                fontWeight: 700,
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
+                marginBottom: props.marginBottom ?? 20,
+                fontSize: 26,
                 color: props.color,
                 lineClamp: 1,
             }}
@@ -172,26 +170,6 @@ export function SiteMark(props: {
             >
                 {props.siteTitle}
             </div>
-        </div>
-    );
-}
-
-/**
- * The site's address on one line, cut with an ellipsis when it doesn't fit.
- */
-export function SiteHost(props: { host: string; color: string; maxWidth: number }) {
-    return (
-        <div
-            style={{
-                maxWidth: props.maxWidth,
-                fontSize: 22,
-                letterSpacing: '0.01em',
-                color: props.color,
-                lineClamp: 1,
-                wordBreak: 'break-all',
-            }}
-        >
-            {props.host}
         </div>
     );
 }

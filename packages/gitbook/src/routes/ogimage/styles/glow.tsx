@@ -2,7 +2,6 @@ import { shiftColor } from './colors';
 import {
     Description,
     Eyebrow,
-    SiteHost,
     SiteMark,
     type StyledOGImageProps,
     Title,
@@ -89,7 +88,6 @@ export function GlowTemplate(props: StyledOGImageProps) {
                     />
                 </div>
                 <div style={{ flex: 1, minHeight: 36 }} />
-                <SiteHost host={props.siteHost} color={page.muted} maxWidth={720} />
             </div>
         </div>
     );

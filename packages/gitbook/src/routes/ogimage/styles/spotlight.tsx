@@ -1,14 +1,7 @@
 import { hexToRgba } from '@gitbook/colors';
 
-import { shiftColor } from './colors';
-import {
-    Description,
-    SiteHost,
-    SiteMark,
-    type StyledOGImageProps,
-    Title,
-    getTitleSize,
-} from './parts';
+import { onBrand, shiftColor } from './colors';
+import { Description, SiteMark, type StyledOGImageProps, Title, getTitleSize } from './parts';
 
 const TILE = 156;
 const TILE_TOP = 84;
@@ -95,14 +88,7 @@ export function SpotlightTemplate(props: StyledOGImageProps) {
                 />
             </div>
             <div style={{ flex: 1 }} />
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 20,
-                    marginBottom: 52,
-                }}
-            >
+            <div style={{ display: 'flex', marginBottom: 52 }}>
                 <SiteMark
                     siteTitle={props.siteTitle}
                     logo={props.logo}
@@ -111,15 +97,6 @@ export function SpotlightTemplate(props: StyledOGImageProps) {
                     header={colors.header}
                     size={36}
                 />
-                <div
-                    style={{
-                        width: 5,
-                        height: 5,
-                        borderRadius: 3,
-                        background: hexToRgba(surface.text, 0.35),
-                    }}
-                />
-                <SiteHost host={props.siteHost} color={surface.muted} maxWidth={480} />
             </div>
         </div>
     );
@@ -128,6 +105,8 @@ export function SpotlightTemplate(props: StyledOGImageProps) {
 function Tile(props: StyledOGImageProps) {
     const { colors } = props;
     const { primary } = colors;
+    // Drawn on the tile itself rather than as an icon on it, which would show a square in a square
+    const glyph = props.emoji ?? props.iconGlyph;
     const box = {
         display: 'flex',
         alignItems: 'center',
@@ -158,16 +137,18 @@ function Tile(props: StyledOGImageProps) {
                         'inset 0 2px 1px rgba(255, 255, 255, 0.5)',
                         '0 28px 56px -18px rgba(0, 0, 0, 0.35)',
                     ].join(', '),
+                    color: colors.header.text,
                     fontSize: 88,
+                    fontWeight: 700,
                     lineHeight: 1,
                 }}
             >
-                {props.emoji ?? props.renderIcon(88)}
+                {glyph ?? props.renderIcon(88)}
             </div>
         );
     }
 
-    if (props.emoji) {
+    if (glyph) {
         return (
             <div
                 style={{
@@ -175,7 +156,9 @@ function Tile(props: StyledOGImageProps) {
                     position: 'relative',
                     backgroundImage: `linear-gradient(160deg, ${shiftColor(primary, { lightness: 0.14, hue: -14 })}, ${primary} 55%, ${shiftColor(primary, { lightness: -0.12, hue: 12 })})`,
                     boxShadow: [...bevel, drop(0.75)].join(', '),
+                    color: onBrand(primary).text,
                     fontSize: 84,
+                    fontWeight: 700,
                     lineHeight: 1,
                 }}
             >
@@ -198,12 +181,13 @@ function Tile(props: StyledOGImageProps) {
                         filter: 'drop-shadow(0 6px 10px rgba(0, 0, 0, 0.25))',
                     }}
                 >
-                    {props.emoji}
+                    {glyph}
                 </div>
             </div>
         );
     }
 
+    // An icon image keeps its own colors, on a plain tile
     return (
         <div
             style={{

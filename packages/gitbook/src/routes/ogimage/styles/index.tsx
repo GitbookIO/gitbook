@@ -11,7 +11,6 @@ import type { fetchPageData } from '@/components/SitePage';
 import type { GitBookSiteContext } from '@/lib/context';
 import { getEmojiForCode } from '@/lib/emojis';
 import { computeImageFonts } from '@/lib/imageFonts';
-import { removeTrailingSlash } from '@/lib/paths';
 
 /**
  * Templates of the social preview styles a site can pick, by `socialPreview.style` value.
@@ -38,8 +37,8 @@ export async function renderStyledOGImage(
 
     const title = page?.title ?? 'Not found';
     const description = page?.description ?? '';
-    const breadcrumb = (pageTarget?.ancestors ?? []).map((ancestor) => ancestor.title).slice(-2);
-    const siteHost = getSiteHost(context);
+    const breadcrumb = getBreadcrumb(pageTarget);
+    const initial = site.title.slice(0, 1).toUpperCase();
 
     const [favicon, logo, { fontFamily, ...fontOptions }] = await Promise.all([
         'icon' in customization.favicon
@@ -49,11 +48,17 @@ export async function renderStyledOGImage(
             ? fetchImage(customization.header.logo[theme], { height: 112 })
             : null,
         computeImageFonts(customization, {
-            regularText: `${description} ${siteHost}`,
-            boldText: `${site.title} ${title} ${breadcrumb.join(' ').toUpperCase()}`,
+            regularText: `${description} ${breadcrumb.join(' ')}`,
+            boldText: `${site.title} ${initial} ${title}`,
         }),
     ]);
 
+    // What the default icon shows, also when the site's icon image couldn't be loaded
+    const iconGlyph = favicon
+        ? null
+        : 'emoji' in customization.favicon
+          ? getEmojiForCode(customization.favicon.emoji)
+          : initial;
     const radius = getCornerRadius(customization.styling.corners);
     const renderIcon = (size: number) =>
         favicon ? (
@@ -86,13 +91,13 @@ export async function renderStyledOGImage(
     const element = (
         <Template
             siteTitle={site.title}
-            siteHost={siteHost}
             title={title}
             description={description}
             breadcrumb={breadcrumb}
             emoji={page?.emoji ? getEmojiForCode(page.emoji) : null}
             logo={logo}
             renderIcon={renderIcon}
+            iconGlyph={iconGlyph}
             radius={radius}
             fontFamily={fontFamily}
             colors={getOGImageColors(customization, theme)}
@@ -102,12 +107,12 @@ export async function renderStyledOGImage(
     return { element, fontOptions };
 }
 
-function getSiteHost(context: GitBookSiteContext) {
-    // The published URL is the one people share; the linker follows the request, which can be a proxy
-    const url = new URL(
-        context.site.urls.published ?? context.linker.toAbsoluteURL(context.linker.toPathInSite(''))
-    );
-    return `${url.host}${removeTrailingSlash(url.pathname)}`;
+/**
+ * Titles of the closest parent pages, keeping only the closest one when both wouldn't fit on a line.
+ */
+function getBreadcrumb(pageTarget: PageTarget) {
+    const titles = (pageTarget?.ancestors ?? []).map((ancestor) => ancestor.title).slice(-2);
+    return titles.join('').length > 36 ? titles.slice(-1) : titles;
 }
 
 function getCornerRadius(corners: CustomizationCorners | undefined) {
