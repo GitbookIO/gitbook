@@ -868,7 +868,10 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         // noindex search/assistant deep links, kept crawlable so Google sees the directive.
         if (rewrittenURL.searchParams.has('ask') || rewrittenURL.searchParams.has('q')) {
             response.headers.set('x-robots-tag', 'none');
-        } else if (hasRevisionSelector(siteURLData.basePath)) {
+        } else if (
+            siteURLData.siteChangeRequestNumber ||
+            hasRevisionSelector(siteURLData.basePath)
+        ) {
             response.headers.set('x-robots-tag', REVISION_ROBOTS_TAG);
         } else if (rewrittenURL.searchParams.has(UPDATES_FILTER_SEARCH_PARAM)) {
             response.headers.set('x-robots-tag', 'noindex, follow');
@@ -898,7 +901,9 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
 
         // When we use adaptive content, we want to ensure that the cache is not used at all on the client side.
         // Vercel already set this header, this is needed in OpenNext.
-        if (pathname === '~gitbook/auth/logout') {
+        if (siteURLData.siteChangeRequestNumber) {
+            response.headers.set('cache-control', 'private, no-store');
+        } else if (pathname === '~gitbook/auth/logout') {
             response.headers.set('cache-control', 'no-store');
         } else if (
             siteURLData.contextId &&
@@ -1591,7 +1596,7 @@ function isPublishedContentRedirect(
  */
 function getPreviewedContent(
     content: PublishedSiteContent
-): Pick<SiteURLData, 'revision' | 'changeRequest' | 'siteRevision'> {
+): Pick<SiteURLData, 'revision' | 'changeRequest' | 'siteRevision' | 'siteChangeRequestNumber'> {
     if (Object.hasOwn(content, 'revision') && 'revision' in content) {
         return { revision: content.revision };
     }
@@ -1599,7 +1604,10 @@ function getPreviewedContent(
         return { changeRequest: content.changeRequest };
     }
     if (Object.hasOwn(content, 'siteRevision') && 'siteRevision' in content) {
-        return { siteRevision: content.siteRevision };
+        return {
+            siteRevision: content.siteRevision,
+            siteChangeRequestNumber: content.siteChangeRequestNumber,
+        };
     }
     return {};
 }

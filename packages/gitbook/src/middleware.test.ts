@@ -336,6 +336,82 @@ describe('Site preview sign-in', () => {
     });
 });
 
+describe('Numbered site previews', () => {
+    it.each([
+        ['published', new URL('https://docs.example.com/')],
+        ['authenticated', new URL('site_foo/', env.GITBOOK_PREVIEW_BASE_URL)],
+    ])('renders the latest revision at the same %s URL', async (kind, baseURL) => {
+        const requested = new URL('review/42/api/getting%20started?view=compact', baseURL);
+        const siteBasePath = new URL('review/42/', baseURL).pathname;
+        const basePath = new URL('./', requested).pathname;
+        const request = new NextRequest(requested, {
+            headers: { 'x-forwarded-host': requested.host },
+        });
+        if (kind === 'authenticated') {
+            const cookieName = getPathScopedCookieName('gitbook-api-token', 'preview/site_foo');
+            request.cookies.set(cookieName, 'preview-session');
+        }
+        const cookies = spyOn(nextHeaders, 'cookies').mockResolvedValue(
+            RequestCookiesAdapter.seal(request.cookies)
+        );
+
+        try {
+            for (const [visit, siteRevision] of ['rev_first', 'rev_second'].entries()) {
+                fetchSpy
+                    .mockResolvedValueOnce(
+                        Response.json({
+                            site: 'site_foo',
+                            siteSpace: 'variant',
+                            space: 'space',
+                            organization: 'org_foo',
+                            apiToken: 'scoped-content-token',
+                            siteChangeRequest: '42',
+                            pathname: '/getting%20started',
+                            basePath,
+                            siteBasePath,
+                            canonicalUrl: requested.origin + requested.pathname,
+                            preview: kind === 'authenticated',
+                            complete: true,
+                        })
+                    )
+                    .mockResolvedValueOnce(Response.json({ siteRevision }));
+
+                const response = await middleware(request);
+
+                expect(response.headers.get('location')).toBeNull();
+                expect(response.headers.get('cache-control')).toBe('private, no-store');
+                expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+                const rewrite = new URL(response.headers.get('x-middleware-rewrite')!);
+                const segments = rewrite.pathname.split('/');
+                const params = {
+                    mode: segments[3]!,
+                    siteURL: segments[4]!,
+                    siteData: segments[5]!,
+                    pagePath: decodeURIComponent(segments[6]!),
+                };
+                expect(getPagePathFromParams(params)).toBe('getting started');
+                expect(rewrite.searchParams.get('view')).toBe('compact');
+                expect(getSiteURLDataFromParams(params)).toMatchObject({
+                    siteRevision,
+                    siteChangeRequestNumber: '42',
+                    siteBasePath,
+                    basePath,
+                });
+
+                const [, revisionRequest] = fetchSpy.mock.calls[visit * 2 + 1]!;
+                expect(new Headers(revisionRequest?.headers).get('authorization')).toBe(
+                    'Bearer scoped-content-token'
+                );
+                expect(revisionRequest?.cache).toBe('no-store');
+            }
+        } finally {
+            cookies.mockRestore();
+        }
+
+        expect(fetchSpy).toHaveBeenCalledTimes(4);
+    });
+});
+
 describe('Site OAuth consent middleware', () => {
     it('should forward a request URL that finds the visitor cookie on a proxied site', async () => {
         const consentPath = '/~gitbook/oauth2/v1/site_1/authorize';

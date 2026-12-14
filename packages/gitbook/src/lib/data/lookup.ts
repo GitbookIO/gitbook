@@ -1,7 +1,7 @@
 import type * as API from '@gitbook/api';
 
 import { apiClient } from './api';
-import { getExposableError } from './errors';
+import { DataFetcherError, getExposableError, wrapDataFetcherError } from './errors';
 import type { DataFetcherResponse } from './types';
 import { getURLLookup, stripURLSearch } from './urls';
 import { tryCatch } from '@/lib/async';
@@ -11,7 +11,9 @@ import { trace } from '@/lib/tracing';
 type ResolveBody = Parameters<API.GitBookAPI['urls']['resolvePublishedContentByUrl']>[0];
 
 export type PublishedSiteContent = API.PublishedSiteContent &
-    Partial<API.PublishedSiteContentAtRevision & API.PublishedSiteContentInChangeRequest>;
+    Partial<API.PublishedSiteContentAtRevision & API.PublishedSiteContentInChangeRequest> & {
+        siteChangeRequestNumber?: string;
+    };
 
 interface LookupPublishedContentByUrlInput {
     url: string;
@@ -64,8 +66,30 @@ export async function lookupPublishedContentByUrl(
         data: { data },
     } = callResult;
 
-    if (!Object.hasOwn(data, 'redirect') || !('redirect' in data)) {
-        return { data };
+    if (!('redirect' in data)) {
+        // @ts-expect-error -- siteChangeRequest isn't in the pinned @gitbook/api yet; remove when bumping it.
+        const siteChangeRequestNumber = data.siteChangeRequest;
+        if (typeof siteChangeRequestNumber !== 'string') {
+            return { data };
+        }
+
+        return wrapDataFetcherError(async () => {
+            const revision = await trace('getSiteChangeRequestById', () =>
+                apiClient({ apiToken: data.apiToken }).orgs.getSiteChangeRequestById(
+                    data.organization,
+                    data.site,
+                    siteChangeRequestNumber,
+                    { cache: 'no-store' }
+                )
+            );
+            // @ts-expect-error -- siteRevision isn't in the pinned @gitbook/api yet; remove when bumping it.
+            const siteRevision = revision.data.siteRevision;
+            if (typeof siteRevision !== 'string' || !siteRevision) {
+                throw new DataFetcherError('Site preview revision not found', 404);
+            }
+
+            return { ...data, siteChangeRequestNumber, siteRevision };
+        });
     }
 
     if (data.target === 'application' && isPreviewRequest(lookupURL)) {

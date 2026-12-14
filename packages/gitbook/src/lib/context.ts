@@ -78,6 +78,7 @@ export type SiteURLData = Pick<
     revision?: string;
     changeRequest?: string;
     siteRevision?: string;
+    siteChangeRequestNumber?: string;
 
     /**
      * Whether this request is a fallback rendering.
@@ -295,7 +296,10 @@ export function getBaseContext(input: {
     });
 
     const directSearch: GitBookBaseContext['directSearch'] =
-        !siteURLData.revision && !siteURLData.changeRequest && !siteURLData.preview
+        !siteURLData.revision &&
+        !siteURLData.changeRequest &&
+        !siteURLData.siteChangeRequestNumber &&
+        !siteURLData.preview
             ? {
                   apiURL: GITBOOK_API_PUBLIC_URL,
                   organizationId: siteURLData.organization,
