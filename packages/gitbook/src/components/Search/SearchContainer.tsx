@@ -89,17 +89,33 @@ export function SearchContainer({
     const uiAssistants = assistants.filter((assistant) => assistant.ui === true);
 
     // ⌘K, or typing right after tabbing to the input, opens it before a focus could load it.
+    // Once loaded it mounts closed: a dialog mounted already open skips its fade-in.
+    const [fullScreenLoaded, setFullScreenLoaded] = React.useState(false);
     React.useEffect(() => {
         if (!fullScreen || !visible) {
             return;
         }
+        let cancelled = false;
+        const preload = () => {
+            void import('./SearchFullScreen').then(() => {
+                if (!cancelled) {
+                    setFullScreenLoaded(true);
+                }
+            });
+        };
         // Safari has no `requestIdleCallback`.
         if (typeof window.requestIdleCallback === 'function') {
-            const handle = window.requestIdleCallback(preloadSearchFullScreen, { timeout: 2000 });
-            return () => window.cancelIdleCallback(handle);
+            const handle = window.requestIdleCallback(preload, { timeout: 2000 });
+            return () => {
+                cancelled = true;
+                window.cancelIdleCallback(handle);
+            };
         }
-        const handle = window.setTimeout(preloadSearchFullScreen);
-        return () => window.clearTimeout(handle);
+        const handle = window.setTimeout(preload);
+        return () => {
+            cancelled = true;
+            window.clearTimeout(handle);
+        };
     }, [fullScreen, visible]);
 
     useHotkeys(
@@ -207,7 +223,7 @@ export function SearchContainer({
     );
 
     const searchFullScreen =
-        fullScreen && (isSearchOpen || wasSearchOpened) ? (
+        fullScreen && (fullScreenLoaded || isSearchOpen || wasSearchOpened) ? (
             <SearchFullScreen
                 open={isSearchOpen}
                 query={query}
