@@ -25,11 +25,12 @@ export function isPublishedPreviewAllowed(input: {
     publicChangeRequestPreviews?: boolean;
     preview: boolean;
     changeRequest?: string;
+    siteChangeRequest?: number;
     revision?: string;
 }): boolean {
     return (
         input.preview ||
-        (!input.changeRequest && !input.revision) ||
+        (!input.changeRequest && !input.siteChangeRequest && !input.revision) ||
         input.publicChangeRequestPreviews !== false
     );
 }

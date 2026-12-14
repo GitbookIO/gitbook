@@ -1,7 +1,7 @@
 import type * as API from '@gitbook/api';
 
 import { apiClient } from './api';
-import { DataFetcherError, getExposableError, wrapDataFetcherError } from './errors';
+import { getExposableError } from './errors';
 import type { DataFetcherResponse } from './types';
 import { getURLLookup, stripURLSearch } from './urls';
 import { tryCatch } from '@/lib/async';
@@ -77,23 +77,7 @@ export async function lookupPublishedContentByUrl(
             return { data };
         }
 
-        return wrapDataFetcherError(async () => {
-            const revision = await trace('getSiteChangeRequestById', () =>
-                apiClient({ apiToken: data.apiToken }).orgs.getSiteChangeRequestById(
-                    data.organization,
-                    data.site,
-                    String(siteChangeRequestNumber),
-                    { cache: 'no-store' }
-                )
-            );
-            // @ts-expect-error -- siteRevision isn't in the pinned @gitbook/api yet; remove when bumping it.
-            const siteRevision = revision.data.siteRevision;
-            if (typeof siteRevision !== 'string' || !siteRevision) {
-                throw new DataFetcherError('Site preview revision not found', 404);
-            }
-
-            return { ...data, siteChangeRequestNumber, siteRevision };
-        });
+        return { data: { ...data, siteChangeRequestNumber } };
     }
 
     if (data.target === 'application' && isPreviewRequest(lookupURL)) {

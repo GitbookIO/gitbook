@@ -181,6 +181,7 @@ export async function resolveMissingPagePath(
             const isPublicLiveContext =
                 !shareKey &&
                 !context.changeRequest &&
+                !context.siteChangeRequest &&
                 !context.preview &&
                 context.revisionId === context.space.revision &&
                 !context.isLoggedInVisitor;

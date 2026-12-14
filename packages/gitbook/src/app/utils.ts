@@ -59,7 +59,7 @@ async function resolveStaticSiteContext(params: RouteLayoutParams) {
     }
 
     const context = await fetchSiteContextByURLLookup(
-        getBaseContext({
+        await getBaseContext({
             siteURL,
             siteURLData,
             urlMode: getModeFromParams(params.mode),
@@ -91,7 +91,7 @@ async function resolveDynamicSiteContext(params: RouteLayoutParams) {
     assertSiteAPIToken(siteURLData);
 
     const context = await fetchSiteContextByURLLookup(
-        getBaseContext({
+        await getBaseContext({
             siteURL,
             siteURLData,
             urlMode: getModeFromParams(params.mode),

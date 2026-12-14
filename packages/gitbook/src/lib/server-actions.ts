@@ -16,7 +16,7 @@ export async function getServerActionBaseContext(options?: { isEmbeddable?: bool
     const siteURLData = await getSiteURLDataFromMiddleware();
     const urlMode = await getURLModeFromMiddleware();
 
-    const context = getBaseContext({
+    const context = await getBaseContext({
         siteURL,
         siteURLData,
         urlMode,

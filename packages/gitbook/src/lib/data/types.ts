@@ -19,6 +19,8 @@ export type DataFetcherResponse<T> =
           data?: undefined;
       };
 
+export type SiteChangeRequest = api.SiteChangeRequest & { siteRevision?: string };
+
 /**
  * Generic fetcher for GitBook data.
  * It is used between v1 and v2.
@@ -69,6 +71,15 @@ export interface GitBookDataFetcher {
         spaceId: string;
         changeRequestId: string;
     }): Promise<DataFetcherResponse<api.ChangeRequest>>;
+
+    /**
+     * Get a site change request by its number.
+     */
+    getSiteChangeRequest(params: {
+        organizationId: string;
+        siteId: string;
+        changeRequestNumber: number;
+    }): Promise<DataFetcherResponse<SiteChangeRequest>>;
 
     /**
      * Get the semantic changes for a change request.

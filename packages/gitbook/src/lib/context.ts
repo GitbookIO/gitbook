@@ -1,5 +1,5 @@
 import assertNever from 'assert-never';
-import { notFound } from 'next/navigation';
+import { forbidden, notFound, unauthorized } from 'next/navigation';
 import { assert } from 'ts-essentials';
 
 import type {
@@ -32,6 +32,7 @@ import type { AskVisitorAgent } from '@/lib/ask-visitor';
 import {
     type GitBookDataFetcher,
     type PublishedSiteContent,
+    type SiteChangeRequest,
     createDataFetcher,
     getDataOrNull,
     throwIfDataError,
@@ -72,8 +73,8 @@ export type SiteURLData = Pick<
     imagesContextId: string;
 
     /**
-     * Space revision, change request or site revision the URL previews: at most one is set. The
-     * middleware reads them from the resolved content, which types them as exclusive.
+     * The preview selected by the URL: a space revision, a space change request, a pinned site
+     * revision, or a numbered site change request.
      */
     revision?: string;
     changeRequest?: string;
@@ -155,6 +156,9 @@ export type GitBookBaseContext = {
      * Target for the browser to query the site search API directly with a search pass.
      */
     directSearch?: Omit<DirectSearchProps, 'spaces' | 'passURL' | 'proxyURL'>;
+
+    /** The site change request selected by the URL, with its current saved revision. */
+    siteChangeRequest?: SiteChangeRequest;
 };
 
 /**
@@ -256,7 +260,7 @@ export type GitBookPageContext = (GitBookSpaceContext | GitBookSiteContext) & {
 /**
  * Get the base context for a request on a site.
  */
-export function getBaseContext(input: {
+export async function getBaseContext(input: {
     siteURL: URL | string;
     siteURLData: SiteURLData;
     urlMode: 'url' | 'url-host';
@@ -268,16 +272,38 @@ export function getBaseContext(input: {
         throw new Error('Missing site API token');
     }
 
-    const dataFetcher = createDataFetcher({
-        apiToken: siteURLData.apiToken,
-        siteRevision: siteURLData.siteRevision
-            ? {
+    const baseDataFetcher = createDataFetcher({ apiToken: siteURLData.apiToken });
+    let siteChangeRequest: SiteChangeRequest | undefined;
+    if (siteURLData.siteChangeRequestNumber) {
+        const response = await baseDataFetcher.getSiteChangeRequest({
+            organizationId: siteURLData.organization,
+            siteId: siteURLData.site,
+            changeRequestNumber: siteURLData.siteChangeRequestNumber,
+        });
+        if (response.error?.code === 401) {
+            unauthorized();
+        }
+        if (response.error?.code === 403) {
+            forbidden();
+        }
+        const changeRequest = getDataOrNull(response);
+        if (!changeRequest?.siteRevision) {
+            notFound();
+        }
+        siteChangeRequest = changeRequest;
+    }
+
+    const siteRevisionId = siteChangeRequest?.siteRevision ?? siteURLData.siteRevision;
+    const dataFetcher = siteRevisionId
+        ? createDataFetcher({
+              apiToken: siteURLData.apiToken,
+              siteRevision: {
                   organizationId: siteURLData.organization,
                   siteId: siteURLData.site,
-                  siteRevisionId: siteURLData.siteRevision,
-              }
-            : undefined,
-    });
+                  siteRevisionId,
+              },
+          })
+        : baseDataFetcher;
 
     const linkerInput: SiteLinkerInput = {
         urlMode,
@@ -313,6 +339,7 @@ export function getBaseContext(input: {
         linker,
         imageResizer,
         directSearch,
+        siteChangeRequest,
     };
 }
 
@@ -389,12 +416,14 @@ export async function fetchSiteContextByIds(
             publicChangeRequestPreviews,
             preview: ids.preview,
             changeRequest: ids.changeRequest,
+            siteChangeRequest: baseContext.siteChangeRequest?.number,
             revision: ids.revision,
         })
     ) {
         getLogger().info('Refused disabled published preview', {
             site: ids.site,
-            selector: ids.changeRequest ? 'change-request' : 'revision',
+            selector:
+                ids.changeRequest || baseContext.siteChangeRequest ? 'change-request' : 'revision',
         });
         notFound();
     }
@@ -495,11 +524,12 @@ export async function fetchSiteContextByIds(
     return {
         ...spaceContext,
         // Only the site's own spaces are read at the site revision it previews.
-        dataFetcher: ids.siteRevision
-            ? spaceContext.dataFetcher.withSiteRevisionSpaces(
-                  listAllSiteSpaces(siteStructure).map((entry) => entry.space.id)
-              )
-            : spaceContext.dataFetcher,
+        dataFetcher:
+            ids.siteRevision || baseContext.siteChangeRequest
+                ? spaceContext.dataFetcher.withSiteRevisionSpaces(
+                      listAllSiteSpaces(siteStructure).map((entry) => entry.space.id)
+                  )
+                : spaceContext.dataFetcher,
         locale: siteSpace.space.language ?? spaceContext.locale,
         linker: getLinkerForSiteSpace(siteLinker, siteSpace, spaceContext.revision.pages),
         organizationId: ids.organization,

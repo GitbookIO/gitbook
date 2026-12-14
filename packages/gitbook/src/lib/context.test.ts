@@ -43,7 +43,7 @@ describe('filterSectionsAndGroupsWithHiddenSiteSpaces', () => {
 });
 
 describe('getBaseContext', () => {
-    it('throws when siteURLData.apiToken is missing', () => {
+    it('throws when siteURLData.apiToken is missing', async () => {
         const siteURLData = {
             organization: 'org_1',
             site: 'site_1',
@@ -55,12 +55,12 @@ describe('getBaseContext', () => {
             apiToken: '',
         } as unknown as SiteURLData;
 
-        expect(() =>
+        await expect(
             getBaseContext({
                 siteURL: 'https://docs.example.com/',
                 siteURLData,
                 urlMode: 'url-host',
             })
-        ).toThrow('Missing site API token');
+        ).rejects.toThrow('Missing site API token');
     });
 });

@@ -640,9 +640,9 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         // Render and serve the content
         //
 
-        // The route is static, except when using dynamic parameters from query params
-        // (customization override, theme, etc)
-        let routeType: 'dynamic' | 'static' = 'static';
+        // Numbered previews resolve their head during rendering and need a fresh response.
+        const isSiteChangeRequest = siteURLData.siteChangeRequestNumber !== undefined;
+        let routeType: 'dynamic' | 'static' = isSiteChangeRequest ? 'dynamic' : 'static';
 
         // We pick only stable data from the siteURL data to prevent re-rendering of
         // the root layout when changing pages..
@@ -766,7 +766,9 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
             askVisitorAgent,
             isPage,
         } = encodePathInSiteContent(siteURLData, request);
-        routeType = routeTypeFromPathname ?? routeType;
+        if (!isSiteChangeRequest) {
+            routeType = routeTypeFromPathname ?? routeType;
+        }
         // Only set for markdown routes, so it becomes part of their static cache key.
         stableSiteURLData.isAiAgent = isAiAgent;
         // Splits the cache of `?ask=` answers per user agent, so each asker is classified correctly.
@@ -1592,7 +1594,7 @@ function isPublishedContentRedirect(
 }
 
 /**
- * The revision, change request or site revision a URL previews: at most one of them.
+ * The preview selected by the URL.
  */
 function getPreviewedContent(
     content: PublishedSiteContent
@@ -1603,11 +1605,11 @@ function getPreviewedContent(
     if (Object.hasOwn(content, 'changeRequest') && 'changeRequest' in content) {
         return { changeRequest: content.changeRequest };
     }
+    if (content.siteChangeRequestNumber) {
+        return { siteChangeRequestNumber: content.siteChangeRequestNumber };
+    }
     if (Object.hasOwn(content, 'siteRevision') && 'siteRevision' in content) {
-        return {
-            siteRevision: content.siteRevision,
-            siteChangeRequestNumber: content.siteChangeRequestNumber,
-        };
+        return { siteRevision: content.siteRevision };
     }
     return {};
 }

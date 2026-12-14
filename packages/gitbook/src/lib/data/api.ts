@@ -11,7 +11,7 @@ import { getCacheTag, getComputedContentSourceCacheTags } from '@gitbook/cache-t
 
 import { cache } from '../cache';
 import { DataFetcherError, wrapDataFetcherError } from './errors';
-import type { DataFetcherResponse, GitBookDataFetcher } from './types';
+import type { DataFetcherResponse, GitBookDataFetcher, SiteChangeRequest } from './types';
 import { GITBOOK_API_TOKEN, GITBOOK_API_URL, GITBOOK_USER_AGENT } from '@/lib/env';
 import { toSearchSiteContentBody } from '@/lib/search-results';
 import { trace } from '@/lib/tracing';
@@ -230,6 +230,9 @@ export function createDataFetcher(
                 spaceId: params.spaceId,
                 changeRequestId: params.changeRequestId,
             });
+        },
+        getSiteChangeRequest(params) {
+            return getSiteChangeRequest(input.apiToken, params);
         },
         getChangeRequestChanges(params) {
             return getChangeRequestChanges(input, {
@@ -620,6 +623,27 @@ const getChangeRequest = cache(
             );
         });
     }
+);
+
+// Share the read within a render. The branch head can change between requests.
+const getSiteChangeRequest = cache(
+    async (
+        apiToken: string | null,
+        params: { organizationId: string; siteId: string; changeRequestNumber: number }
+    ): Promise<DataFetcherResponse<SiteChangeRequest>> =>
+        wrapDataFetcherError(() =>
+            trace('getSiteChangeRequestById', async () => {
+                const { data } = await apiClient({ apiToken }).orgs.getSiteChangeRequestById(
+                    params.organizationId,
+                    params.siteId,
+                    String(params.changeRequestNumber),
+                    { cache: 'no-store' }
+                );
+                // @ts-expect-error -- siteRevision isn't in the pinned @gitbook/api yet; remove when bumping it.
+                const siteRevision: unknown = data.siteRevision;
+                return typeof siteRevision === 'string' ? { ...data, siteRevision } : data;
+            })
+        )
 );
 
 // We don't use remote cache on vercel because of the 2Mb limit on cache size that makes some route crash

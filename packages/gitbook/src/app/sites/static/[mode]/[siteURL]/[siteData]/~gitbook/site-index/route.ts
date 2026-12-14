@@ -167,8 +167,9 @@ export async function GET(
     // We only cache the search index on the client if the site is public or unlisted, to avoid leaking information about private sites.
     // For private sites, we set `Cache-Control: no-store` to prevent caching at all.
     const shouldCacheOnClient =
-        context.site.visibility === SiteVisibility.Public ||
-        context.site.visibility === SiteVisibility.Unlisted;
+        !context.siteChangeRequest &&
+        (context.site.visibility === SiteVisibility.Public ||
+            context.site.visibility === SiteVisibility.Unlisted);
 
     return new Response(
         JSON.stringify({
