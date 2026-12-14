@@ -12,7 +12,7 @@ import { TryItBody } from './TryItBody';
 import { TryItCodePanel } from './TryItCode';
 import { TryItFormProvider } from './TryItFormContext';
 import { TryItHeader } from './TryItHeader';
-import { TryItParameterSection, TryItServerSection } from './TryItParameters';
+import { TryItParameterSection } from './TryItParameters';
 import { type TryItCheck, TryItResponsePanel } from './TryItResponse';
 import type { TryItSectionState } from './TryItSection';
 import type { TryItParameterLocation } from './types';
@@ -28,7 +28,7 @@ export interface OpenAPITryItDialogProps {
     onClose: () => void;
 }
 
-type SectionName = 'server' | 'auth' | TryItParameterLocation | 'body';
+type SectionName = 'auth' | TryItParameterLocation | 'body';
 
 const LOCATIONS: TryItParameterLocation[] = ['path', 'query', 'header', 'cookie'];
 
@@ -169,11 +169,6 @@ export function OpenAPITryItDialog(props: OpenAPITryItDialogProps) {
                                         )}
                                     </p>
                                 ) : null}
-                                <TryItServerSection
-                                    {...section('server')}
-                                    server={form.values.server}
-                                    values={form.values.serverVariables}
-                                />
                                 {operation.securityOptions.length > 0 ? (
                                     <TryItAuth
                                         {...section('auth')}
@@ -230,6 +225,7 @@ export function OpenAPITryItDialog(props: OpenAPITryItDialogProps) {
                                 checks={checks}
                                 host={form.serverURL.replace(/^https?:\/\//, '')}
                                 context={context}
+                                renderCodeBlock={renderCodeBlock}
                                 onCheck={reveal}
                                 onStop={response.stop}
                             />

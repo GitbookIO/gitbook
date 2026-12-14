@@ -98,7 +98,7 @@ export function TryItCodePanel(props: {
                         value={code}
                         label={tString(translation, 'copy_to_clipboard')}
                         context={context}
-                        className="openapi-tryit-action"
+                        className="openapi-tryit-icon-button"
                     >
                         {context.icons.copy}
                     </OpenAPICopyButton>

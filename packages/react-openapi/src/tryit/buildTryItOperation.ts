@@ -14,7 +14,11 @@ import { generateMediaTypeExamples, generateSchemaExample } from '../generateSch
 import { json2xml } from '../json2xml';
 import { stringifyOpenAPI } from '../stringifyOpenAPI';
 import type { OpenAPIOperationData } from '../types';
-import { getDisplayedResponses, getExamplesFromMediaTypeObject } from '../util/example';
+import {
+    getDisplayedResponses,
+    getExamplesFromMediaTypeObject,
+    getSyntaxFromMediaType,
+} from '../util/example';
 import { checkIsReference, resolveParameterSchema } from '../utils';
 import { asSchema, getFields } from './schema';
 import type {
@@ -219,7 +223,10 @@ function buildResponses(args: {
                 status,
                 ...(response.description ? { description: response.description } : {}),
                 ...(example !== undefined && mediaType
-                    ? { example: formatBodyExample(mediaType, example) }
+                    ? {
+                          example: formatBodyExample(mediaType, example),
+                          syntax: getSyntaxFromMediaType(mediaType),
+                      }
                     : {}),
             },
         ];

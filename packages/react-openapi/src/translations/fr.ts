@@ -73,7 +73,6 @@ export const fr = {
     tryit_cause_server: "Le serveur est indisponible, ou l'URL est incorrecte.",
     tryit_cause_offline: 'Vous êtes hors ligne.',
     tryit_error_details: "Détails de l'erreur",
-    tryit_sends: 'Envoie ${1}',
     tryit_deprecated: 'Cette opération est obsolète.',
     tryit_auth_set: 'Renseigné',
     tryit_show_value: 'Afficher la valeur',
@@ -98,7 +97,6 @@ export const fr = {
     tryit_form: 'Formulaire',
     tryit_example: 'Exemple',
     tryit_edited: 'Modifié',
-    tryit_format: 'Formater',
     tryit_invalid_json: 'JSON invalide. ${1}',
     tryit_form_invalid_json:
         "Le corps n'est pas un JSON valide : le formulaire ne peut pas l'afficher.",

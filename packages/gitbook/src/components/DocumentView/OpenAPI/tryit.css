@@ -48,7 +48,16 @@
 }
 
 .openapi-tryit-url-server {
-    @apply text-tint;
+    @apply inline-flex items-center text-tint;
+}
+
+/* Needs the extra class to win over `.openapi-path-variable`, which style.css loads later. */
+.openapi-tryit-url .openapi-tryit-url-variable {
+    @apply mx-px px-1 py-0.5 border-0 outline-none focus:ring-primary;
+}
+
+.openapi-tryit-url-servers .openapi-select-value {
+    @apply sr-only;
 }
 
 .openapi-tryit-url .openapi-path-variable {
@@ -123,12 +132,21 @@
 }
 
 .openapi-tryit-secret {
-    @apply flex items-center gap-1 min-w-0;
+    @apply flex items-center w-full min-w-0 overflow-hidden bg-tint-base border border-tint-subtle;
+    @apply rounded-md straight-corners:rounded-none circular-corners:rounded-lg;
+    @apply focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20;
 }
 
 .openapi-tryit-secret-prefix {
-    @apply shrink-0 px-2 py-1.5 font-mono text-[0.813rem] text-tint bg-tint border border-tint-subtle;
-    @apply rounded-md straight-corners:rounded-none circular-corners:rounded-lg;
+    @apply shrink-0 self-stretch flex items-center px-2.5 font-mono text-[0.813rem] text-tint bg-tint border-r border-tint-subtle;
+}
+
+.openapi-tryit-secret .openapi-tryit-input {
+    @apply border-0 rounded-none bg-transparent focus:ring-0;
+}
+
+.openapi-tryit-secret .openapi-tryit-icon-button {
+    @apply size-6 mr-1;
 }
 
 /* Response: the docs' response example panel */
@@ -260,6 +278,19 @@
 
 .openapi-tryit-field-label {
     @apply flex flex-col gap-1 min-w-0;
+}
+
+.openapi-tryit-info {
+    @apply inline-flex align-middle ml-1.5 cursor-help text-tint-subtle hover:text-tint-strong focus-visible:text-tint-strong;
+}
+
+.openapi-tryit-info svg {
+    @apply size-3.5;
+}
+
+/* style.css loads after this file, so the docs' tooltip rule needs the extra class to lose. */
+.openapi-tooltip.openapi-tryit-tooltip {
+    @apply block max-w-xs px-2.5 py-1.5 font-normal;
 }
 
 .openapi-tryit-field-control {
@@ -397,7 +428,15 @@ select.openapi-tryit-chips-input {
 
 /* Name, value and remove: headers and query parameters the reader adds, and map entries */
 .openapi-tryit-pair {
-    @apply grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] gap-2 items-start py-1.5;
+    @apply grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-x-4 items-start py-1.5;
+}
+
+.openapi-tryit-pair-value {
+    @apply flex items-center gap-1 min-w-0;
+}
+
+.openapi-tryit-pair-value > :first-child {
+    @apply flex-1 min-w-0;
 }
 
 .openapi-tryit-add {

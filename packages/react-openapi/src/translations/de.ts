@@ -73,7 +73,6 @@ export const de = {
     tryit_cause_server: 'Der Server ist nicht erreichbar, oder die URL ist falsch.',
     tryit_cause_offline: 'Sie sind offline.',
     tryit_error_details: 'Fehlerdetails',
-    tryit_sends: 'Sendet ${1}',
     tryit_deprecated: 'Diese Operation ist veraltet.',
     tryit_auth_set: 'Gesetzt',
     tryit_show_value: 'Wert anzeigen',
@@ -98,7 +97,6 @@ export const de = {
     tryit_form: 'Formular',
     tryit_example: 'Beispiel',
     tryit_edited: 'Bearbeitet',
-    tryit_format: 'Formatieren',
     tryit_invalid_json: 'Ungültiges JSON. ${1}',
     tryit_form_invalid_json:
         'Der Body ist kein gültiges JSON, daher kann das Formular ihn nicht anzeigen.',

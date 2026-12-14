@@ -73,7 +73,6 @@ export const es = {
     tryit_cause_server: 'El servidor no está disponible o la URL es incorrecta.',
     tryit_cause_offline: 'No tienes conexión.',
     tryit_error_details: 'Detalles del error',
-    tryit_sends: 'Envía ${1}',
     tryit_deprecated: 'Esta operación está obsoleta.',
     tryit_auth_set: 'Configurado',
     tryit_show_value: 'Mostrar valor',
@@ -98,7 +97,6 @@ export const es = {
     tryit_form: 'Formulario',
     tryit_example: 'Ejemplo',
     tryit_edited: 'Editado',
-    tryit_format: 'Formatear',
     tryit_invalid_json: 'JSON no válido. ${1}',
     tryit_form_invalid_json:
         'El cuerpo no es un JSON válido, así que el formulario no puede mostrarlo.',

@@ -185,27 +185,24 @@ function TryItBodyInput(props: {
             lineNumbers
             context={context}
             onChange={props.onTextChange}
+            onBlur={() => {
+                const formatted =
+                    mediaType.kind === 'json' && state.value !== undefined
+                        ? JSON.stringify(state.value, null, 2)
+                        : state.text;
+                if (formatted !== state.text) {
+                    props.onTextChange(formatted);
+                }
+            }}
             toolbar={
-                <>
-                    {mediaType.kind === 'json' ? (
-                        <button
-                            type="button"
-                            className="openapi-tryit-action"
-                            disabled={state.value === undefined}
-                            onClick={() => props.onTextChange(JSON.stringify(state.value, null, 2))}
-                        >
-                            {t(translation, 'tryit_format')}
-                        </button>
-                    ) : null}
-                    <OpenAPICopyButton
-                        value={state.text}
-                        label={tString(translation, 'copy_to_clipboard')}
-                        context={context}
-                        className="openapi-tryit-action"
-                    >
-                        {context.icons.copy}
-                    </OpenAPICopyButton>
-                </>
+                <OpenAPICopyButton
+                    value={state.text}
+                    label={tString(translation, 'copy_to_clipboard')}
+                    context={context}
+                    className="openapi-tryit-icon-button"
+                >
+                    {context.icons.copy}
+                </OpenAPICopyButton>
             }
         />
     );

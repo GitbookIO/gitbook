@@ -1,9 +1,5 @@
 'use client';
 
-import { useMemo } from 'react';
-
-import type { OpenAPIV3 } from '@gitbook/openapi-parser';
-
 import { t } from '../translate';
 import type { TranslationKey } from '../translations';
 import { type TryItExtraParameter, fieldKey } from './request';
@@ -37,20 +33,8 @@ export function TryItParameterSection(
     if (parameters.length === 0 && !extraLocation) {
         return null;
     }
-    const added = extras
-        .filter((item) => item.in === location && item.name.trim())
-        .map((item) => item.name.trim());
-
     return (
-        <TryItSection
-            {...section}
-            title={t(translation, SECTION_TITLES[location])}
-            status={
-                parameters.length === 0 && added.length > 0
-                    ? t(translation, 'tryit_sends', added.join(', '))
-                    : null
-            }
-        >
+        <TryItSection {...section} title={t(translation, SECTION_TITLES[location])}>
             {location === 'cookie' && !canSendCookies ? (
                 <p className="openapi-tryit-hint">{t(translation, 'tryit_cookies_need_proxy')}</p>
             ) : null}
@@ -82,49 +66,6 @@ export function TryItParameterSection(
                     onChange={onExtrasChange}
                 />
             ) : null}
-        </TryItSection>
-    );
-}
-
-/** The variables of the server in use, like the region in `https://{region}.example.com`. */
-export function TryItServerSection(
-    props: TryItSectionState & {
-        server: OpenAPIV3.ServerObject | undefined;
-        values: Record<string, string>;
-    }
-) {
-    const { server, values, ...section } = props;
-    // Stable schemas, so a variable's row only renders again when its own value changes.
-    const variables = useMemo(
-        () =>
-            Object.entries(server?.variables ?? {}).map(([name, variable]) => ({
-                name,
-                schema: {
-                    type: 'string',
-                    description: variable.description,
-                    default: variable.default,
-                    ...(variable.enum ? { enum: variable.enum.map(String) } : {}),
-                } satisfies OpenAPIV3.SchemaObject,
-            })),
-        [server]
-    );
-    if (variables.length === 0) {
-        return null;
-    }
-    return (
-        <TryItSection {...section} title={t(section.context.translation, 'server')}>
-            <TryItFieldList
-                location="server"
-                path={ROOT_PATH}
-                items={variables.map(({ name, schema }) => ({
-                    name,
-                    schema,
-                    required: true,
-                    value: values[name] ?? String(schema.default ?? ''),
-                }))}
-                depth={0}
-                ancestors={NO_ANCESTORS}
-            />
         </TryItSection>
     );
 }

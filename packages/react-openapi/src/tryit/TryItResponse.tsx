@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import type { OpenAPIClientContext } from '../context';
+import type { OpenAPIClientContext, OpenAPIContext } from '../context';
 import { OpenAPICopyButton } from '../OpenAPICopyButton';
 import { OpenAPIEmptyExample } from '../OpenAPIExample';
 import { OpenAPIResponseExampleContent } from '../OpenAPIResponseExampleContent';
@@ -11,6 +11,7 @@ import { OpenAPIStatusCode } from '../OpenAPIStatusCode';
 import { StaticSection } from '../StaticSection';
 import { t, tString } from '../translate';
 import type { TranslationKey } from '../translations';
+import { getSyntaxFromMediaType } from '../util/example';
 import { getStatusCodeDefaultLabel } from '../utils';
 import {
     type TryItResponse,
@@ -53,10 +54,11 @@ export function TryItResponsePanel(props: {
     checks: TryItCheck[];
     host: string;
     context: OpenAPIClientContext;
+    renderCodeBlock: OpenAPIContext['renderCodeBlock'];
     onCheck: (check: TryItCheck) => void;
     onStop: () => void;
 }) {
-    const { state, examples, context } = props;
+    const { state, examples, context, renderCodeBlock } = props;
     const { translation } = context;
     const [part, setPart] = useState<'body' | 'headers'>('body');
 
@@ -75,7 +77,11 @@ export function TryItResponsePanel(props: {
                         example.description || getStatusCodeDefaultLabel(example.status, context),
                     statusCode: example.status,
                     body: example.example ? (
-                        <pre className="openapi-tryit-pre">{example.example}</pre>
+                        renderCodeBlock({
+                            code: example.example,
+                            syntax: example.syntax ?? 'text',
+                            embedded: true,
+                        })
                     ) : (
                         <OpenAPIEmptyExample context={context} />
                     ),
@@ -171,7 +177,11 @@ export function TryItResponsePanel(props: {
                             {(item) => item.label}
                         </OpenAPISelect>
                         {text ? (
-                            <OpenAPICopyButton value={text} context={context}>
+                            <OpenAPICopyButton
+                                value={text}
+                                context={context}
+                                className="openapi-tryit-icon-button"
+                            >
                                 {context.icons.copy}
                             </OpenAPICopyButton>
                         ) : null}
@@ -242,7 +252,11 @@ export function TryItResponsePanel(props: {
                                 )}
                             </p>
                         ) : null}
-                        <pre className="openapi-tryit-pre">{text}</pre>
+                        {renderCodeBlock({
+                            code: text,
+                            syntax: getSyntaxFromMediaType(meta.contentType),
+                            embedded: true,
+                        })}
                     </>
                 ) : (
                     <OpenAPIEmptyExample context={context} />

@@ -82,11 +82,13 @@ export function TryItPairRow(props: {
                 value={props.name}
                 onChange={(event) => props.onNameChange(event.target.value)}
             />
-            {props.children}
-            <TryItCloseButton
-                label={tString(translation, 'tryit_remove')}
-                onClick={props.onRemove}
-            />
+            <div className="openapi-tryit-pair-value">
+                {props.children}
+                <TryItCloseButton
+                    label={tString(translation, 'tryit_remove')}
+                    onClick={props.onRemove}
+                />
+            </div>
         </div>
     );
 }

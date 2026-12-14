@@ -3,6 +3,7 @@ import type { OpenAPIV3 } from '@gitbook/openapi-parser';
 import type { OpenAPIClientContext } from '../context';
 import { Markdown } from '../Markdown';
 import { OpenAPISchemaName } from '../OpenAPISchemaName';
+import { OpenAPITooltip } from '../OpenAPITooltip';
 import { t } from '../translate';
 import { resolveDescription } from '../utils';
 import { getTypeLabel } from './schema';
@@ -24,15 +25,51 @@ export function TryItFieldLabel(props: {
         <div className="openapi-tryit-field-label">
             <OpenAPISchemaName
                 schema={schema}
-                propertyName={name}
+                propertyName={
+                    description ? (
+                        <>
+                            {name}
+                            <TryItDescription description={description} />
+                        </>
+                    ) : (
+                        name
+                    )
+                }
                 required={required}
                 type={type ?? getTypeLabel(schema)}
                 context={context}
             />
-            {description ? (
-                <Markdown source={description} className="openapi-schema-description" />
-            ) : null}
         </div>
+    );
+}
+
+function TryItDescription(props: { description: string }) {
+    return (
+        <OpenAPITooltip>
+            <OpenAPITooltip.Trigger
+                render={
+                    <button
+                        type="button"
+                        className="openapi-tryit-info"
+                        aria-label={props.description}
+                    >
+                        <svg
+                            aria-hidden="true"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.3"
+                        >
+                            <circle cx="8" cy="8" r="6.5" />
+                            <path d="M8 7.5v3.5M8 5v.01" strokeLinecap="round" />
+                        </svg>
+                    </button>
+                }
+            />
+            <OpenAPITooltip.Content className="openapi-tryit-tooltip">
+                <Markdown source={props.description} className="openapi-schema-description" />
+            </OpenAPITooltip.Content>
+        </OpenAPITooltip>
     );
 }
 

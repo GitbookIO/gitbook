@@ -295,9 +295,11 @@ export function TryItCodeEditor(props: {
     toolbar?: React.ReactNode;
     context: OpenAPIClientContext;
     onChange: (value: string) => void;
+    onBlur?: () => void;
     ref?: FocusRef;
 }) {
-    const { value, label, invalid, error, lineNumbers, toolbar, context, onChange, ref } = props;
+    const { value, label, invalid, error, lineNumbers, toolbar, context, onChange, onBlur, ref } =
+        props;
     const lines = value.split('\n').length;
     const broken = error !== null && error !== undefined;
     return (
@@ -325,6 +327,7 @@ export function TryItCodeEditor(props: {
                     rows={lineNumbers ? Math.max(4, lines) : Math.min(8, lines)}
                     value={value}
                     onChange={(event) => onChange(event.target.value)}
+                    onBlur={onBlur}
                 />
             </div>
             {broken ? (

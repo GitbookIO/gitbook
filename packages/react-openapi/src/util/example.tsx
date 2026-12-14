@@ -117,7 +117,7 @@ export function getExamples(props: {
 /**
  * Get the syntax from a media type.
  */
-function getSyntaxFromMediaType(mediaType: string): string {
+export function getSyntaxFromMediaType(mediaType: string): string {
     if (mediaType.includes('json')) {
         return 'json';
     }

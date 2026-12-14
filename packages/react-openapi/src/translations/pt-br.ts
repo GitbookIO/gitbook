@@ -73,7 +73,6 @@ export const pt_br = {
     tryit_cause_server: 'O servidor está fora do ar ou a URL está errada.',
     tryit_cause_offline: 'Você está offline.',
     tryit_error_details: 'Detalhes do erro',
-    tryit_sends: 'Envia ${1}',
     tryit_deprecated: 'Esta operação está obsoleta.',
     tryit_auth_set: 'Definido',
     tryit_show_value: 'Mostrar valor',
@@ -98,7 +97,6 @@ export const pt_br = {
     tryit_form: 'Formulário',
     tryit_example: 'Exemplo',
     tryit_edited: 'Editado',
-    tryit_format: 'Formatar',
     tryit_invalid_json: 'JSON inválido. ${1}',
     tryit_form_invalid_json:
         'O corpo não é um JSON válido, então o formulário não consegue exibi-lo.',

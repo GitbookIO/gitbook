@@ -42,6 +42,7 @@ export interface TryItResponseExample {
     status: string;
     description?: string;
     example?: string;
+    syntax?: string;
 }
 
 /** What the Try it panel needs about an operation, built when the panel opens. */
