@@ -5,7 +5,6 @@ import {
     DocumentBlockUpdatesDateDisplay,
     type DocumentBlockUpdate,
     type DocumentBlockUpdates,
-    type TranslationLanguage,
 } from '@gitbook/api';
 
 import { Tag } from '../Tag';
@@ -17,6 +16,7 @@ import {
     getNumericDateFormatter,
     getShortDateFormatter,
 } from '@/components/utils/dates';
+import { getContentLocale } from '@/intl/server';
 import { getRevisionTags, resolveBlockTags } from '@/lib/tags';
 import { tcls } from '@/lib/tailwind';
 
@@ -58,11 +58,14 @@ export function Update(props: BlockProps<DocumentBlockUpdate>) {
 
     // Then get the format from the parent Updates block and use that format
     const dateFormat = parentUpdates.data?.format ?? 'full';
-    const dateFormatter = getDateFormatter(dateFormat, contextProps.context.contentContext?.locale);
+    const { contentContext } = contextProps.context;
+    // Follow the site language even when it's only set in the site customization.
+    const locale = contentContext ? getContentLocale(contentContext) : undefined;
+    const dateFormatter = getDateFormatter(dateFormat, locale);
     const dateHidden = parentUpdates.data?.dateDisplay === DocumentBlockUpdatesDateDisplay.Hidden;
 
     // Resolve tags from the block data using revision-level tag definitions
-    const revisionTags = getRevisionTags(contextProps.context.contentContext?.revision);
+    const revisionTags = getRevisionTags(contentContext?.revision);
     const resolvedTags = resolveBlockTags(block.data.tags, revisionTags);
     const tags =
         resolvedTags.length > 0 ? (
@@ -112,10 +115,7 @@ export function Update(props: BlockProps<DocumentBlockUpdate>) {
     );
 }
 
-function getDateFormatter(
-    format: 'numeric' | 'full' | 'short',
-    locale: TranslationLanguage | undefined
-) {
+function getDateFormatter(format: 'numeric' | 'full' | 'short', locale: string | undefined) {
     switch (format) {
         case 'short':
             return getShortDateFormatter(locale);
