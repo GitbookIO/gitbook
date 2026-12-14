@@ -10,6 +10,7 @@ import {
 import {
     extractPagePath,
     getSimilarPages,
+    getVisibleSubPages,
     resolveFirstDocument,
     resolvePagePath,
     resolvePagePathDocumentOrGroup,
@@ -368,6 +369,25 @@ describe('getSimilarPages', () => {
 
         expect(similar.map((page) => page.id)).toEqual(['versioned', 'public']);
         expect(similar.some((page) => page.id === 'hidden')).toBe(false);
+    });
+});
+
+describe('getVisibleSubPages', () => {
+    it('leaves out hidden sub-pages of every type, like the navigation', () => {
+        const parent = {
+            ...createDocumentPage('parent', 'parent'),
+            pages: [
+                createDocumentPage('visible', 'parent/visible'),
+                createDocumentPage('hidden', 'parent/hidden', true),
+                {
+                    ...createDocumentPage('hidden-group', 'parent/group', true),
+                    type: 'group',
+                    kind: 'group',
+                },
+            ],
+        } as RevisionPage;
+
+        expect(getVisibleSubPages(parent).map((page) => page.id)).toEqual(['visible']);
     });
 });
 

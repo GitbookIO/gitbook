@@ -1,7 +1,5 @@
-import { direction } from 'direction';
 import { imageSize } from 'image-size';
 import { redirect } from 'next/navigation';
-import { ImageResponse } from 'next/og';
 
 import { CustomizationDefaultThemeMode, CustomizationHeaderPreset } from '@gitbook/api';
 import { getCacheTag } from '@gitbook/cache-tags';
@@ -12,6 +10,7 @@ import { type PageParams, fetchPageData } from '@/components/SitePage';
 import { getAssetURL } from '@/lib/assets';
 import type { GitBookSiteContext } from '@/lib/context';
 import { computeImageFonts } from '@/lib/imageFonts';
+import { renderImageResponse } from '@/lib/imageResponse';
 import {
     type ResizeImageOptions,
     SizableImageAction,
@@ -156,13 +155,13 @@ export async function serveOGImage(baseContext: GitBookSiteContext, params: Page
         );
     };
 
-    const [favicon, logo, { fontFamily, fonts }] = await Promise.all([
+    const [favicon, logo, { fontFamily, ...fontOptions }] = await Promise.all([
         faviconLoader(),
         logoLoader(),
         fontLoader(),
     ]);
 
-    return new ImageResponse(
+    return renderImageResponse(
         <div
             tw={`justify-between p-20 relative w-full h-full flex flex-col bg-[${colors.background}] text-[${colors.body}]`}
             style={{
@@ -193,7 +192,7 @@ export async function serveOGImage(baseContext: GitBookSiteContext, params: Page
             ) : (
                 <div tw="flex flex-row items-center">
                     {favicon}
-                    <h3 tw="text-4xl ml-4 my-0 font-bold">{transformText(site.title)}</h3>
+                    <h3 tw="text-4xl ml-4 my-0 font-bold">{site.title}</h3>
                 </div>
             )}
 
@@ -202,19 +201,17 @@ export async function serveOGImage(baseContext: GitBookSiteContext, params: Page
                 <h1
                     tw={`text-8xl my-0 tracking-tight leading-none text-left text-[${colors.title}] font-bold`}
                 >
-                    {transformText(pageTitle)}
+                    {pageTitle}
                 </h1>
                 {pageDescription ? (
-                    <h2 tw="text-4xl mb-0 mt-8 w-[75%] font-normal">
-                        {transformText(pageDescription)}
-                    </h2>
+                    <h2 tw="text-4xl mb-0 mt-8 w-[75%] font-normal">{pageDescription}</h2>
                 ) : null}
             </div>
         </div>,
         {
             width: 1200,
             height: 630,
-            fonts: fonts.length ? fonts : undefined,
+            ...fontOptions,
             headers: {
                 // We don't want to cache the image for too long in the browser
                 'cache-control': 'public, max-age=300, s-maxage=31536000',
@@ -264,22 +261,19 @@ async function fetchStaticImage(url: string) {
     });
 }
 
-/**
- * @vercel/og supports the following image formats:
- * Extracted from https://github.com/vercel/next.js/blob/canary/packages/next/src/compiled/%40vercel/og/index.node.js
- */
-const UNSUPPORTED_IMAGE_EXTENSIONS = new Set(['.avif', '.webp']);
+// Takumi can't decode AVIF, so those images go through the image resizer to become PNG
+const UNSUPPORTED_IMAGE_EXTENSIONS = new Set(['.avif']);
 const SUPPORTED_IMAGE_TYPES = [
     'image/png',
     'image/apng',
     'image/jpeg',
     'image/gif',
+    'image/webp',
     'image/svg+xml',
 ];
 
 /**
- * Fetch an image from a URL and return a base64 encoded string.
- * We do this as @vercel/og is otherwise failing on SVG images referenced by a URL.
+ * Fetch an image from a URL and inline it as a data URL, with the dimensions to lay it out.
  */
 async function fetchImage(url: string, options?: ResizeImageOptions) {
     // Skip early some images to avoid fetching them
@@ -290,8 +284,6 @@ async function fetchImage(url: string, options?: ResizeImageOptions) {
         UNSUPPORTED_IMAGE_EXTENSIONS.has(getExtension(parsedURL.pathname).toLowerCase()) ||
         checkIsSizableImageURL(url) === SizableImageAction.Resize
     ) {
-        // We use the image resizer to normalize the image format to PNG.
-        // as @vercel/og can sometimes fail on some JPEG images, and will fail on avif and webp images.
         response = await resizeImage(url, {
             ...options,
             format: 'png',
@@ -331,20 +323,6 @@ async function fetchImage(url: string, options?: ResizeImageOptions) {
     } catch {
         return null;
     }
-}
-
-/**
- * @vercel/og doesn't support RTL text, so we need to transform with a HACK for now.
- * We can remove it once support has been added.
- * https://github.com/vercel/satori/issues/74
- */
-function transformText(text: string) {
-    const dir = direction(text);
-    if (dir !== 'rtl') {
-        return text;
-    }
-
-    return '';
 }
 
 type Theme = CustomizationDefaultThemeMode.Dark | CustomizationDefaultThemeMode.Light;

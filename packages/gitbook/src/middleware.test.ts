@@ -651,38 +651,98 @@ describe('Middleware header sanitization', () => {
 describe('x-gitbook-url signature', () => {
     const URL_VALUE = 'https://docs.example.com/old-page/?q=1';
 
-    it.each([
-        ['a valid signature', SIGNING_SECRET, signGitBookURL(URL_VALUE), 'valid'],
-        ['a missing signature', SIGNING_SECRET, null, 'missing'],
-        [
-            'a wrong signature',
-            SIGNING_SECRET,
-            signGitBookURL('https://other.example.com/'),
-            'invalid',
-        ],
-        ['a malformed signature', SIGNING_SECRET, 'internal', 'invalid'],
-        ['no secret', null, signGitBookURL(URL_VALUE), 'no-secret'],
-    ] as const)('still honors the header with %s', async (_name, secret, signature, status) => {
-        secretSpy.mockReturnValue(secret);
-        const statusSpy = spyOn(gitbookURLSignature, 'getGitBookURLSignatureStatus');
+    async function requestWithSignature(signature: string | null) {
         const headers = new Headers({ 'x-gitbook-url': URL_VALUE });
         if (signature !== null) {
             headers.set('x-gitbook-url-signature', signature);
         }
+        return middleware(new NextRequest('https://origin.example.com/ignored', { headers }));
+    }
+
+    function expectHonored(response: Response) {
+        expect(response.status).toBe(308);
+        expect(response.headers.get('location')).toBe('https://docs.example.com/old-page?q=1');
+    }
+
+    function expectRejected(response: Response) {
+        expect(response.status).toBe(403);
+        expect(response.headers.get('cache-control')).toBe('no-store');
+        expect(response.headers.get('location')).toBeNull();
+        expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+    }
+
+    it('honors the header with a valid signature', async () => {
+        const statusSpy = spyOn(gitbookURLSignature, 'getGitBookURLSignatureStatus');
+        const signature = signGitBookURL(URL_VALUE);
         let response;
         try {
-            response = await middleware(
-                new NextRequest('https://origin.example.com/ignored', { headers })
-            );
+            response = await requestWithSignature(signature);
             expect(statusSpy).toHaveBeenCalledTimes(1);
-            expect(statusSpy.mock.calls[0]?.[0]).toEqual({ url: URL_VALUE, signature, secret });
+            expect(statusSpy.mock.calls[0]?.[0]).toEqual({
+                url: URL_VALUE,
+                signature,
+                secret: SIGNING_SECRET,
+            });
+            expect(await statusSpy.mock.results[0]?.value).toBe('valid');
+        } finally {
+            statusSpy.mockRestore();
+        }
+
+        expectHonored(response);
+    });
+
+    it.each([
+        ['a missing signature', null, 'missing'],
+        ['a wrong signature', signGitBookURL('https://other.example.com/'), 'invalid'],
+        ['a malformed signature', 'internal', 'invalid'],
+    ] as const)('rejects the header with %s', async (_name, signature, status) => {
+        const statusSpy = spyOn(gitbookURLSignature, 'getGitBookURLSignatureStatus');
+        let response;
+        try {
+            response = await requestWithSignature(signature);
             expect(await statusSpy.mock.results[0]?.value).toBe(status);
         } finally {
             statusSpy.mockRestore();
         }
 
-        expect(response.status).toBe(308);
-        expect(response.headers.get('location')).toBe('https://docs.example.com/old-page?q=1');
+        expectRejected(response);
+        expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('rejects the header when no secret is configured outside development', async () => {
+        secretSpy.mockReturnValue(null);
+        const devSpy = spyOn(gitbookURLSignature, 'isUnsignedGitBookURLAllowed').mockReturnValue(
+            false
+        );
+        try {
+            expectRejected(await requestWithSignature(null));
+        } finally {
+            devSpy.mockRestore();
+        }
+    });
+
+    it('honors the header when no secret is configured in development', async () => {
+        secretSpy.mockReturnValue(null);
+        const devSpy = spyOn(gitbookURLSignature, 'isUnsignedGitBookURLAllowed').mockReturnValue(
+            true
+        );
+        try {
+            expectHonored(await requestWithSignature(null));
+        } finally {
+            devSpy.mockRestore();
+        }
+    });
+
+    it('rejects the header when the signature check throws', async () => {
+        const statusSpy = spyOn(
+            gitbookURLSignature,
+            'getGitBookURLSignatureStatus'
+        ).mockRejectedValue(new Error('crypto unavailable'));
+        try {
+            expectRejected(await requestWithSignature(signGitBookURL(URL_VALUE)));
+        } finally {
+            statusSpy.mockRestore();
+        }
     });
 
     it('does not check requests without the header', async () => {

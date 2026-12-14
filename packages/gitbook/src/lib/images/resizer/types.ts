@@ -26,7 +26,7 @@ export type CloudflareResizeImageOptions = CloudflareImageOptions & {
     signal?: AbortSignal;
     /**
      * Bypass the check to see if the image can be resized.
-     * This is useful for some format that are not supported by @next/og and need to be transformed
+     * This is useful for formats the social image renderer can't decode, which need to be transformed
      */
     bypassSkipCheck?: boolean;
     /**
