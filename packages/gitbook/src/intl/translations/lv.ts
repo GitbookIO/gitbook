@@ -40,9 +40,8 @@ export const lv: TranslationLanguage = {
     search_filter_variants: 'Varianti',
     search_filter_languages: 'Valodas',
     search_filters: 'Filtri',
-    search_filter_unchecks_languages:
-        'Nav pieejams atlasītajās valodās. Atzīmējot to, valodu atlase tiek noņemta.',
-    search_filter_unavailable_in_sections: 'Nav pieejams atlasītajās sadaļās',
+    search_filter_unavailable_in_language: 'Nav pieejams valodā: ${1}',
+    search_filter_unavailable_in_section: 'Nav pieejams sadaļā: ${1}',
     ask: 'Jautāt',
     reply: 'Atbildēt',
     search_ask: 'Jautāt "${1}"',

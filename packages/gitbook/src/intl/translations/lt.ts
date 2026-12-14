@@ -40,9 +40,8 @@ export const lt: TranslationLanguage = {
     search_filter_variants: 'Variantai',
     search_filter_languages: 'Kalbos',
     search_filters: 'Filtrai',
-    search_filter_unchecks_languages:
-        'Nepasiekiama pasirinktomis kalbomis. Pažymėjus, jų žymėjimas panaikinamas.',
-    search_filter_unavailable_in_sections: 'Nepasiekiama pasirinktuose skyriuose',
+    search_filter_unavailable_in_language: 'Nepasiekiama kalba: ${1}',
+    search_filter_unavailable_in_section: 'Nepasiekiama skyriuje: ${1}',
     ask: 'Klausti',
     reply: 'Atsakyti',
     search_ask: 'Klausti "${1}"',

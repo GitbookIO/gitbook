@@ -40,9 +40,8 @@ export const vi: TranslationLanguage = {
     search_filter_variants: 'Biến thể',
     search_filter_languages: 'Ngôn ngữ',
     search_filters: 'Bộ lọc',
-    search_filter_unchecks_languages:
-        'Không có sẵn bằng các ngôn ngữ đã chọn. Chọn mục này sẽ bỏ chọn các ngôn ngữ đó.',
-    search_filter_unavailable_in_sections: 'Không có sẵn trong các phần đã chọn',
+    search_filter_unavailable_in_language: 'Không có bằng ${1}',
+    search_filter_unavailable_in_section: 'Không có trong ${1}',
     ask: 'Hỏi',
     reply: 'Trả lời',
     search_ask: 'Hỏi "${1}"',

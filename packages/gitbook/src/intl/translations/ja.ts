@@ -40,9 +40,8 @@ export const ja: TranslationLanguage = {
     search_filter_variants: 'バリエーション',
     search_filter_languages: '言語',
     search_filters: 'フィルター',
-    search_filter_unchecks_languages:
-        '選択した言語では利用できません。選択すると、言語の選択が解除されます。',
-    search_filter_unavailable_in_sections: '選択したセクションでは利用できません',
+    search_filter_unavailable_in_language: '${1}では利用できません',
+    search_filter_unavailable_in_section: '${1}では利用できません',
     ask: '質問する',
     reply: '返信',
     ai_chat_ask_query: '"${2}" を ${1} に質問する',

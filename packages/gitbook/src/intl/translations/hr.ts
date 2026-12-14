@@ -40,9 +40,8 @@ export const hr: TranslationLanguage = {
     search_filter_variants: 'Varijante',
     search_filter_languages: 'Jezici',
     search_filters: 'Filtri',
-    search_filter_unchecks_languages:
-        'Nije dostupno na odabranim jezicima. Odabirom se poništava njihov odabir.',
-    search_filter_unavailable_in_sections: 'Nije dostupno u odabranim odjeljcima',
+    search_filter_unavailable_in_language: 'Nije dostupno na jeziku: ${1}',
+    search_filter_unavailable_in_section: 'Nije dostupno u odjeljku: ${1}',
     ask: 'Pitaj',
     reply: 'Odgovori',
     search_ask: 'Pitaj "${1}"',

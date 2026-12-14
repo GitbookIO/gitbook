@@ -40,9 +40,8 @@ export const ru: TranslationLanguage = {
     search_filter_variants: 'Варианты',
     search_filter_languages: 'Языки',
     search_filters: 'Фильтры',
-    search_filter_unchecks_languages:
-        'Недоступно на выбранных языках. Если отметить, выбор языков будет снят.',
-    search_filter_unavailable_in_sections: 'Недоступно в выбранных разделах',
+    search_filter_unavailable_in_language: 'Недоступно на языке: ${1}',
+    search_filter_unavailable_in_section: 'Недоступно в разделе: ${1}',
     ask: 'Спросить',
     reply: 'Ответить',
     ai_chat_ask_query: 'Спросить у ${1} "${2}"',

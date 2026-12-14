@@ -40,9 +40,8 @@ export const no: TranslationLanguage = {
     search_filter_variants: 'Varianter',
     search_filter_languages: 'Språk',
     search_filters: 'Filtre',
-    search_filter_unchecks_languages:
-        'Ikke tilgjengelig på de valgte språkene. Hvis den velges, fjernes valget av dem.',
-    search_filter_unavailable_in_sections: 'Ikke tilgjengelig i de valgte seksjonene',
+    search_filter_unavailable_in_language: 'Ikke tilgjengelig på ${1}',
+    search_filter_unavailable_in_section: 'Ikke tilgjengelig i ${1}',
     ask: 'Spør',
     reply: 'Svar',
     ai_chat_ask_query: 'Spør ${1} "${2}"',

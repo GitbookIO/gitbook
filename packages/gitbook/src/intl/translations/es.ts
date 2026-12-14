@@ -40,9 +40,8 @@ export const es: TranslationLanguage = {
     search_filter_variants: 'Variantes',
     search_filter_languages: 'Idiomas',
     search_filters: 'Filtros',
-    search_filter_unchecks_languages:
-        'No disponible en los idiomas seleccionados. Al marcarlo, se desmarcan.',
-    search_filter_unavailable_in_sections: 'No disponible en las secciones seleccionadas',
+    search_filter_unavailable_in_language: 'No disponible en ${1}',
+    search_filter_unavailable_in_section: 'No disponible en ${1}',
     ask: 'Preguntar',
     reply: 'Responder',
     ai_chat_ask_query: 'Preguntar a ${1} "${2}"',

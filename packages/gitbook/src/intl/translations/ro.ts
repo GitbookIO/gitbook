@@ -40,9 +40,8 @@ export const ro: TranslationLanguage = {
     search_filter_variants: 'Variante',
     search_filter_languages: 'Limbi',
     search_filters: 'Filtre',
-    search_filter_unchecks_languages:
-        'Nu este disponibil în limbile selectate. Bifarea lui le debifează.',
-    search_filter_unavailable_in_sections: 'Nu este disponibil în secțiunile selectate',
+    search_filter_unavailable_in_language: 'Nu este disponibil în ${1}',
+    search_filter_unavailable_in_section: 'Nu este disponibil în ${1}',
     ask: 'Întreabă',
     reply: 'Răspunde',
     search_ask: 'Întreabă "${1}"',

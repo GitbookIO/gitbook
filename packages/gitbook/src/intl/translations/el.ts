@@ -40,9 +40,8 @@ export const el: TranslationLanguage = {
     search_filter_variants: 'Παραλλαγές',
     search_filter_languages: 'Γλώσσες',
     search_filters: 'Φίλτρα',
-    search_filter_unchecks_languages:
-        'Δεν είναι διαθέσιμο στις επιλεγμένες γλώσσες. Η επιλογή του τις αποεπιλέγει.',
-    search_filter_unavailable_in_sections: 'Δεν είναι διαθέσιμο στις επιλεγμένες ενότητες',
+    search_filter_unavailable_in_language: 'Δεν είναι διαθέσιμο στη γλώσσα: ${1}',
+    search_filter_unavailable_in_section: 'Δεν είναι διαθέσιμο στην ενότητα: ${1}',
     ask: 'Ρωτήστε',
     reply: 'Απάντηση',
     search_ask: 'Ρωτήστε "${1}"',

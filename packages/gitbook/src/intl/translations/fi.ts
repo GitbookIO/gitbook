@@ -40,9 +40,8 @@ export const fi: TranslationLanguage = {
     search_filter_variants: 'Variantit',
     search_filter_languages: 'Kielet',
     search_filters: 'Suodattimet',
-    search_filter_unchecks_languages:
-        'Ei saatavilla valituilla kielillä. Sen valitseminen poistaa niiden valinnan.',
-    search_filter_unavailable_in_sections: 'Ei saatavilla valituissa osioissa',
+    search_filter_unavailable_in_language: 'Ei saatavilla kielellä: ${1}',
+    search_filter_unavailable_in_section: 'Ei saatavilla osiossa: ${1}',
     ask: 'Kysy',
     reply: 'Vastaa',
     search_ask: 'Kysy "${1}"',

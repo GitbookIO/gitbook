@@ -40,9 +40,8 @@ export const sk: TranslationLanguage = {
     search_filter_variants: 'Varianty',
     search_filter_languages: 'Jazyky',
     search_filters: 'Filtre',
-    search_filter_unchecks_languages:
-        'Nie je k dispozícii vo vybraných jazykoch. Jeho označením sa zruší ich výber.',
-    search_filter_unavailable_in_sections: 'Nie je k dispozícii vo vybraných sekciách',
+    search_filter_unavailable_in_language: 'Nie je k dispozícii v jazyku: ${1}',
+    search_filter_unavailable_in_section: 'Nie je k dispozícii v sekcii: ${1}',
     ask: 'Opýtať sa',
     reply: 'Odpovedať',
     search_ask: 'Opýtať sa "${1}"',

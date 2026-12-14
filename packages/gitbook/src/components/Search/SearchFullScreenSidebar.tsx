@@ -62,7 +62,37 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
         : flattenSearchSections(sections).flatMap((section) =>
               getSearchVersionOptions(section.variants ?? [])
           );
-    const unchecksLanguages = tString(language, 'search_filter_unchecks_languages');
+    const listFormat = new Intl.ListFormat(language.locale, { type: 'disjunction' });
+    const notInLanguages = tString(
+        language,
+        'search_filter_unavailable_in_language',
+        listFormat.format(
+            filters.langs.map(
+                (lang) =>
+                    getLanguageLabel({
+                        lang,
+                        title: siteLanguages.find((item) => item.lang === lang)?.title,
+                    }).label
+            )
+        )
+    );
+    // What a greyed-out language is missing from: the sections checked, or the versions without sections.
+    const notInSections = tString(
+        language,
+        'search_filter_unavailable_in_section',
+        listFormat.format(
+            withSections
+                ? flattenSearchSections(sections)
+                      .filter(
+                          (section) =>
+                              isSearchSectionItemChecked({ item: section, filters }) === true
+                      )
+                      .map((section) => section.title)
+                : versions
+                      .filter((option) => isSearchVersionChecked({ option, filters }))
+                      .map((option) => option.title)
+        )
+    );
 
     const hasFilters = hasSearchFilters(filters);
 
@@ -97,7 +127,7 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
                         items={sections}
                         filters={filters}
                         availability={availability}
-                        unavailableReason={unchecksLanguages}
+                        unavailableReason={notInLanguages}
                         onChange={setFilters}
                     />
                 </FilterGroup>
@@ -108,7 +138,7 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
                         versions={versions}
                         filters={filters}
                         availability={availability}
-                        unavailableReason={unchecksLanguages}
+                        unavailableReason={notInLanguages}
                         onChange={setFilters}
                     />
                 </FilterGroup>
@@ -124,11 +154,7 @@ export const SearchFullScreenSidebar = React.memo(function SearchFullScreenSideb
                                 label={label}
                                 leading={flag}
                                 checked={filters.langs.includes(lang)}
-                                unavailableReason={
-                                    available
-                                        ? undefined
-                                        : tString(language, 'search_filter_unavailable_in_sections')
-                                }
+                                unavailableReason={available ? undefined : notInSections}
                                 disabled={!available}
                                 onCheckedChange={(checked) =>
                                     setFilters(toggleSearchLanguage({ filters, lang, checked }))

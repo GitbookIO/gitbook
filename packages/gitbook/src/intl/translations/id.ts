@@ -40,9 +40,8 @@ export const id: TranslationLanguage = {
     search_filter_variants: 'Varian',
     search_filter_languages: 'Bahasa',
     search_filters: 'Filter',
-    search_filter_unchecks_languages:
-        'Tidak tersedia dalam bahasa yang dipilih. Memilihnya akan membatalkan pilihan bahasa tersebut.',
-    search_filter_unavailable_in_sections: 'Tidak tersedia di bagian yang dipilih',
+    search_filter_unavailable_in_language: 'Tidak tersedia dalam ${1}',
+    search_filter_unavailable_in_section: 'Tidak tersedia di ${1}',
     ask: 'Tanya',
     reply: 'Balas',
     search_ask: 'Tanya "${1}"',

@@ -40,9 +40,8 @@ export const bg: TranslationLanguage = {
     search_filter_variants: 'Варианти',
     search_filter_languages: 'Езици',
     search_filters: 'Филтри',
-    search_filter_unchecks_languages:
-        'Не е налично на избраните езици. Избирането му ще ги отмени.',
-    search_filter_unavailable_in_sections: 'Не е налично в избраните раздели',
+    search_filter_unavailable_in_language: 'Не е налично на език: ${1}',
+    search_filter_unavailable_in_section: 'Не е налично в раздел: ${1}',
     ask: 'Попитайте',
     reply: 'Отговор',
     search_ask: 'Попитайте "${1}"',

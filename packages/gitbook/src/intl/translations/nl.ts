@@ -40,9 +40,8 @@ export const nl: TranslationLanguage = {
     search_filter_variants: 'Varianten',
     search_filter_languages: 'Talen',
     search_filters: 'Filters',
-    search_filter_unchecks_languages:
-        'Niet beschikbaar in de geselecteerde talen. Selecteren heft de selectie van die talen op.',
-    search_filter_unavailable_in_sections: 'Niet beschikbaar in de geselecteerde secties',
+    search_filter_unavailable_in_language: 'Niet beschikbaar in ${1}',
+    search_filter_unavailable_in_section: 'Niet beschikbaar in ${1}',
     ask: 'Vragen',
     reply: 'Beantwoorden',
     ai_chat_ask_query: 'Vraag ${1} "${2}"',

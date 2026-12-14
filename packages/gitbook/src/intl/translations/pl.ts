@@ -40,9 +40,8 @@ export const pl: TranslationLanguage = {
     search_filter_variants: 'Warianty',
     search_filter_languages: 'Języki',
     search_filters: 'Filtry',
-    search_filter_unchecks_languages:
-        'Niedostępne w wybranych językach. Zaznaczenie odznaczy te języki.',
-    search_filter_unavailable_in_sections: 'Niedostępne w wybranych sekcjach',
+    search_filter_unavailable_in_language: 'Niedostępne w języku: ${1}',
+    search_filter_unavailable_in_section: 'Niedostępne w sekcji: ${1}',
     ask: 'Zapytaj',
     reply: 'Odpowiedz',
     search_ask: 'Zapytaj "${1}"',
