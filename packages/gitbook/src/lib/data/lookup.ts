@@ -12,7 +12,7 @@ type ResolveBody = Parameters<API.GitBookAPI['urls']['resolvePublishedContentByU
 
 export type PublishedSiteContent = API.PublishedSiteContent &
     Partial<API.PublishedSiteContentAtRevision & API.PublishedSiteContentInChangeRequest> & {
-        siteChangeRequestNumber?: string;
+        siteChangeRequestNumber?: number;
     };
 
 interface LookupPublishedContentByUrlInput {
@@ -69,7 +69,11 @@ export async function lookupPublishedContentByUrl(
     if (!('redirect' in data)) {
         // @ts-expect-error -- siteChangeRequest isn't in the pinned @gitbook/api yet; remove when bumping it.
         const siteChangeRequestNumber = data.siteChangeRequest;
-        if (typeof siteChangeRequestNumber !== 'string') {
+        if (
+            typeof siteChangeRequestNumber !== 'number' ||
+            !Number.isSafeInteger(siteChangeRequestNumber) ||
+            siteChangeRequestNumber <= 0
+        ) {
             return { data };
         }
 
@@ -78,7 +82,7 @@ export async function lookupPublishedContentByUrl(
                 apiClient({ apiToken: data.apiToken }).orgs.getSiteChangeRequestById(
                     data.organization,
                     data.site,
-                    siteChangeRequestNumber,
+                    String(siteChangeRequestNumber),
                     { cache: 'no-store' }
                 )
             );

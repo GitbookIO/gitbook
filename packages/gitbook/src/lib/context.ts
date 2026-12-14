@@ -78,7 +78,7 @@ export type SiteURLData = Pick<
     revision?: string;
     changeRequest?: string;
     siteRevision?: string;
-    siteChangeRequestNumber?: string;
+    siteChangeRequestNumber?: number;
 
     /**
      * Whether this request is a fallback rendering.

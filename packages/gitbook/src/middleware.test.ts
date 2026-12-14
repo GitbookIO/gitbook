@@ -365,7 +365,7 @@ describe('Numbered site previews', () => {
                             space: 'space',
                             organization: 'org_foo',
                             apiToken: 'scoped-content-token',
-                            siteChangeRequest: '42',
+                            siteChangeRequest: 42,
                             pathname: '/getting%20started',
                             basePath,
                             siteBasePath,
@@ -393,7 +393,7 @@ describe('Numbered site previews', () => {
                 expect(rewrite.searchParams.get('view')).toBe('compact');
                 expect(getSiteURLDataFromParams(params)).toMatchObject({
                     siteRevision,
-                    siteChangeRequestNumber: '42',
+                    siteChangeRequestNumber: 42,
                     siteBasePath,
                     basePath,
                 });
