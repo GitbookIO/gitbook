@@ -12,7 +12,7 @@ import { StickyViewGrid } from './StickyViewGrid';
 import type { TableGridViewProps } from './Table';
 import { TableHoverTable } from './TableHoverTable';
 import { TableSearchTableBody } from './TableSearch';
-import { getColumnAlignment, type VerticalAlignment } from './utils';
+import { getCellBackgroundClassName, getColumnAlignment, type VerticalAlignment } from './utils';
 import { tcls } from '@/lib/tailwind';
 
 /** Semantic table renderer used when a cell spans multiple records. */
@@ -248,7 +248,8 @@ function NativeViewGridBody(
                                                 getNativeCellVerticalAlignment(verticalAlignment),
                                                 isStickyFirstColumn
                                                     ? 'sticky left-0 z-10 bg-tint-base'
-                                                    : undefined
+                                                    : undefined,
+                                                getCellBackgroundClassName(record[1], column)
                                             )}
                                         >
                                             <RecordColumnValue
