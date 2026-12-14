@@ -59,6 +59,7 @@ const SEARCH_RESULTS: (SearchSpaceResult | SearchRecordResult)[] = [
         id: 'record_1',
         title: 'External record',
         description: 'Context description',
+        excerpt: 'The part of the thread that matches',
         url: 'https://example.com/record',
         score: 100,
     } as SearchRecordResult,
@@ -88,6 +89,7 @@ const SEARCH_RESULTS: (SearchSpaceResult | SearchRecordResult)[] = [
                     {
                         id: 'sec_2',
                         title: 'Scopes',
+                        ancestors: [{ title: 'Authentication' }],
                         body: 'Token scopes',
                         path: 'auth#scopes',
                         score: 1,
@@ -95,7 +97,7 @@ const SEARCH_RESULTS: (SearchSpaceResult | SearchRecordResult)[] = [
                         urls: { app: 'https://app.gitbook.com/s/space_api/auth#scopes' },
                     },
                 ],
-                ancestors: [],
+                ancestors: [{ title: 'Reference' }],
                 urls: { app: 'https://app.gitbook.com/s/space_api/auth' },
             },
             {
@@ -127,7 +129,7 @@ describe('searchDocumentation MCP tool', () => {
         const content = result.content as { type: 'text'; text: string }[];
 
         expect(content.map((item) => item.text.split('\n')[0])).toEqual([
-            'Title: API auth',
+            'Title: Reference › API auth',
             'Title: Guides overview',
             'Title: API errors',
             'Title: Guides faq',
@@ -135,13 +137,21 @@ describe('searchDocumentation MCP tool', () => {
         ]);
         expect(content[0]?.text).toBe(
             [
-                'Title: API auth',
+                'Title: Reference › API auth',
                 'Section: Tokens',
                 'Link: https://docs.acme.org/api/auth#tokens',
                 'Content: Bearer tokens',
-                'Section: Scopes',
+                'Section: Authentication › Scopes',
                 'Link: https://docs.acme.org/api/auth#scopes',
                 'Content: Token scopes',
+            ].join('\n')
+        );
+        expect(content[4]?.text).toBe(
+            [
+                'Title: External record',
+                'Link: https://example.com/record',
+                'Content: Context description',
+                'Excerpt: The part of the thread that matches',
             ].join('\n')
         );
     });
