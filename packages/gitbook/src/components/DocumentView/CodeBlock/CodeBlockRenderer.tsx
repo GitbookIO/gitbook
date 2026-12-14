@@ -202,7 +202,7 @@ function CodeHighlightToken(props: { token: HighlightToken }) {
     switch (token.type) {
         case 'annotation': {
             return (
-                <AnnotationPopover body={token.body}>
+                <AnnotationPopover body={token.body} kind={token.kind}>
                     <CodeHighlightTokens tokens={token.children} />
                 </AnnotationPopover>
             );

@@ -1,5 +1,91 @@
 # gitbook
 
+## 0.30.0
+
+### Minor Changes
+
+- 0f7ca03: Let visitors choose their country in a country picker, overriding the detected one, on sites that enable it and declare regions. Countries are grouped by the site's regions, then under "Other".
+- 9b99768: Fill the Ask button with the primary color on sites that set the AI button style to prominent, so it stands out in the header.
+
+### Patch Changes
+
+- 9df1331: Add Icelandic (`is`) site UI translations.
+- b7fdddd: Stop asking for follow-up questions in `?ask=` answers and the MCP `askQuestion` tool, so answers come back sooner.
+- b3deb5f: Show the target page and the full feedback text before a reader confirms sending feedback from the Assistant, and submit feedback to the page shown in that prompt.
+- 6b4afc5: Bind Site OAuth consent requests and decisions to the site resolved for the request.
+- 660d1bb: Block IPv4-mapped and other non-unicast IPv6 addresses in the OpenAPI proxy.
+- 7249f0a: Improve handling of malformed requests
+- 623b5c1: Fix the table of contents shifting on load when the current page is nested.
+- d59acb9: Cap the `limit` query parameter on PDF export routes at 1000 pages and fall back to the default limit for non-positive, fractional, or non-numeric values.
+- 25ed8da: Reword the hover card on unresolved links so it no longer says "Page not found" when the target may only require logging in.
+- 04f20c9: Stop the header links from flickering and shifting when hovering a dropdown on smaller screens, and keep an open dropdown's trigger readable on bold headers.
+- db7f9ff: Add `og:type` and `og:url` meta tags to published pages so every page has the required Open Graph tags.
+- 1c8da29: Strip the trailing slash from the API URL used by browser site search.
+- 8e64a5f: Show the sub-pages of pages marked as expanded in the table of contents by default.
+- 9f785bf: Fix scroll stutter and a growing gap under the title on API reference pages in Firefox.
+- 619205f: Return HTTP 404 on dynamic missing pages and set a localized not-found title and noindex robots metadata on 404 pages.
+- 7d687b8: Strip percent characters from forwarded ask visitor headers and require a non-empty `apiToken` when resolving site contexts.
+- c7ee3e2: Reject reserved prototype keys when parsing visitor claims and Rison payloads.
+- 3b0c25a: Preserve search result highlighting for quoted search queries.
+- 5f16a35: Improve WCAG contrast across published documentation navigation, disabled buttons, and empty task-list checkboxes.
+- 896343b: Support per-integration content origins for integration webframes (`site:visitor:claims` and `site:url:query`) alongside the legacy content host during migration, and discard queued webframe state when a frame changes source URL.
+- 991e17a: Keep the external-link arrow off anchor and relative links.
+- 31ebd56: Link local Font Awesome icon assets during local development and localhost builds when `GITBOOK_ICONS_URL` is unset.
+- 33e80f6: List every section the search returns for a page in `searchDocumentation` MCP results, each with its own link.
+- 18055df: Preserve the search API's global page rank order in published MCP `searchDocumentation` results.
+- b575d92: Point MCP `searchDocumentation` results to the matching section, and let `getPage` return one section from a `#anchor` URL, or the outline of a very long page.
+- 83f3d07: Merged table cells use their own horizontal and vertical alignment when set, and inline images in a merged cell can grow to the cell's width.
+- 87a4f32: Update OpenAPI code samples and HTTP Host headers when switching the selected server, and show the updated code immediately while re-highlighting.
+- df3d443: Look up site-relative and space-relative site redirect candidates in parallel on missing pages.
+- 5b326bf: Use a permanent 308 redirect with a bounded Cache-Control header for trailing-slash GET and HEAD requests.
+- 876d1ec: Preserve the active language, variant, or section base path across Docs Embed redirects, tabs, iframe API navigation, and embed loader script.
+- d1c916d: Preserve browser Origin validation for Server Actions on resolved site routes
+- 20c90d5: Stop images, scripts, fetches, prefetches and frames embedded by other sites from logging visitors out of authenticated sites.
+- d51605f: Advertise the public URL in the MCP OAuth metadata of sites served from a custom subdirectory, so MCP clients accept the connection.
+- c2daee4: Fix MCP sign-in showing "This authorization link has expired" after login on sites served from a custom subdirectory.
+- fde36c3: Expose each published page tag slug in a `gitbook:page-tag` meta element so integrations can read the tags.
+- de7bafc: Reduce padding inside tab panels so tab content aligns with tab labels.
+- 6fa16c9: Remember the search scope set in the URL or picked in the search, and restore it when the search is reopened on another page.
+- b034376: Remove temporary search route reason and fallback headers.
+- e672b0c: Reply to selected text in Assistant answers, and stop showing the paragraph Ask button there.
+- 90ae233: Clear internal middleware headers from incoming requests before forwarding
+- 9383154: Split llms.txt into per-section and per-page indexes when it exceeds 100,000 characters, and point pages to their llms.txt with a `describedby` link header.
+- bd99de3: Allow filtering search results by section group.
+- 82d1654: Show the version in the search filter for readers on another version than the default one, so they can widen the search.
+- 6086102: Send the number of results with search query insights events, so searches that return nothing can be measured.
+- 757a547: Search only the reader's version of a section picked in the search scope, when that section has a variant with the same path.
+- 6184900: Run the Cloudflare server worker next to the GitBook API.
+- 348a04d: Coalesce typing-prefix search_type_query events and skip single-character ASCII queries before flushing insights batches.
+- 6184900: Start the requests a site page needs as soon as their inputs are known, instead of when each component renders.
+- 61845da: Keep the search popover in place while the page scrolls.
+- 1835cac: Strip `Authorization`, `Proxy-Authorization`, and `Cookie` headers when the OpenAPI proxy follows a redirect to a different origin.
+- a48fb00: Hide the date of each update in an Updates block when the block's date display is set to hidden
+- f648e55: Enforce `api.TranslationLanguage` parity in site UI translations and support `fr-ca`, `es-mx`, and `es-419` locales in OpenAPI blocks.
+- cbe77e6: Render table header cells that span several columns, so a title such as "Supported on" sits over all the columns it groups.
+- ba41694: Make the sidebar stop above the footer smoothly while scrolling, with CSS instead of a scroll script.
+- 4657883: Give updates more width: the date now sits above each update when the content area is narrower than the default width, and the side date column is narrower and sized to the date format.
+- 3edf1c0: Skip image resizing in AI answers and only accept v3 image signatures.
+- f184ae1: Validate the analytics event proxy's org and site parameters, cap its request body at 64 KiB, and stop returning the upstream response.
+- b12d607: Validate Site OAuth consent redirect URLs before returning them to the browser.
+- 49b37b1: Harden handling of proxied requests.
+- 2ab6f8a: Allow integration webframes with the `site:url:query` scope to read non-reserved parent page query parameters via `state.page.query`, update them in place via `@webframe.updateQuery`, and pass them through `@webframe.navigate`.
+- Updated dependencies [b3deb5f]
+- Updated dependencies [1f67212]
+- Updated dependencies [5f16a35]
+- Updated dependencies [896343b]
+- Updated dependencies [87a4f32]
+- Updated dependencies [2f60e55]
+- Updated dependencies [36c0079]
+- Updated dependencies [36b7e92]
+- Updated dependencies [3c33ebe]
+- Updated dependencies [f648e55]
+- Updated dependencies [2ab6f8a]
+  - @gitbook/browser-types@0.1.7
+  - @gitbook/react-openapi@2.0.3
+  - @gitbook/colors@0.4.6
+  - @gitbook/react-contentkit@0.7.20
+  - @gitbook/openapi-parser@3.2.0
+
 ## 0.29.0
 
 ### Minor Changes

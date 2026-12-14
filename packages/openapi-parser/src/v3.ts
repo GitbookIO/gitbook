@@ -9,7 +9,9 @@ import type { ParseOpenAPIInput, ParseOpenAPIResult } from './parse';
  * It will also convert Swagger 2.0 to OpenAPI 3.0.
  * It can throw an `OpenAPIFetchError` if the document is invalid.
  */
-export async function parseOpenAPIV3(input: ParseOpenAPIInput): Promise<ParseOpenAPIResult> {
+export async function parseOpenAPIV3(
+    input: ParseOpenAPIInput
+): Promise<Omit<ParseOpenAPIResult, 'infoVersion'>> {
     const { value, rootURL, options = {} } = input;
 
     const result = await validate(value).catch((error) => {

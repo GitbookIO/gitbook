@@ -138,7 +138,7 @@
 }
 
 /* Shrinks a scroll container by the same amount, so its scrollbar and scroll range end at the clip.
-   This runs on the main thread, but what is on screen is still placed by the transform and the clip. */
+   This runs on the main thread, but what is on screen is still placed by sticky positioning and the clip. */
 @keyframes footer-counter-space {
   to {
     margin-bottom: 100vh;

@@ -20,6 +20,7 @@ import {
     getFallbackSiteSpacePath,
     getLocalizedDescription,
     getLocalizedTitle,
+    getSiteDescription,
     getSiteStructureSections,
     resolveSiteSpacePagePathDocumentOrGroup,
 } from '@/lib/sites';
@@ -52,19 +53,27 @@ export async function serveLLMsTxt(context: GitBookSiteContext, pagePath?: strin
 }
 
 /**
- * Agents read the summary first, so it points them to the whole-site index and the MCP server.
+ * Agents read the summary first, so it says what the site covers, then points them to the
+ * whole-site index and the MCP server.
  */
-function getSummary(context: GitBookSiteContext, rootURL: string | undefined): PhrasingContent[] {
-    const summary: PhrasingContent[] = [];
+function getSummary(context: GitBookSiteContext, rootURL: string | undefined): PhrasingContent[][] {
+    const paragraphs: PhrasingContent[][] = [];
+    const description = rootURL ? undefined : getSiteDescription(context);
+    // Parsers read only the first line as the summary, so the description gets its own paragraph.
+    if (description) {
+        paragraphs.push([{ type: 'text', value: description }]);
+    }
+
+    const pointers: PhrasingContent[] = [];
     if (rootURL) {
-        summary.push({
+        pointers.push({
             type: 'text',
             value: `This index lists part of the site. The index for the whole site is at ${rootURL}.`,
         });
     }
     const mcpEndpoint = getAdvertisedMcpEndpoint(context);
     if (mcpEndpoint) {
-        summary.push(
+        pointers.push(
             {
                 type: 'text',
                 value: `${rootURL ? ' ' : ''}Agents can also search and read this documentation through its `,
@@ -73,7 +82,10 @@ function getSummary(context: GitBookSiteContext, rootURL: string | undefined): P
             { type: 'text', value: '.' }
         );
     }
-    return summary;
+    if (pointers.length > 0) {
+        paragraphs.push(pointers);
+    }
+    return paragraphs;
 }
 
 async function getLLMsIndex(

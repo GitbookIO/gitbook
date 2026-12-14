@@ -1,5 +1,4 @@
 import { notFound, redirect } from 'next/navigation';
-import { ImageResponse } from 'next/og';
 
 import { getCacheTag } from '@gitbook/cache-tags';
 import { colorScale } from '@gitbook/colors';
@@ -7,6 +6,7 @@ import { colorScale } from '@gitbook/colors';
 import type { GitBookSiteContext } from '@/lib/context';
 import { getEmojiForCode } from '@/lib/emojis';
 import { computeImageFonts } from '@/lib/imageFonts';
+import { renderImageResponse } from '@/lib/imageResponse';
 import { getResizedImageURL } from '@/lib/images';
 import { tcls } from '@/lib/tailwind';
 
@@ -76,19 +76,19 @@ export async function serveIcon(context: GitBookSiteContext, req: Request) {
     const regularText = '';
     const boldText =
         'emoji' in customization.favicon ? '' : context.site.title.slice(0, 1).toUpperCase();
-    const { fontFamily, fonts } = await computeImageFonts(customization, {
+    const { fontFamily, ...fontOptions } = await computeImageFonts(customization, {
         regularText,
         boldText,
     });
 
-    return new ImageResponse(
+    return renderImageResponse(
         <div style={{ fontFamily, width: '100%', height: '100%', display: 'flex' }}>
             <SiteDefaultIcon context={context} options={options} />
         </div>,
         {
             width: size.width,
             height: size.height,
-            fonts: fonts.length ? fonts : undefined,
+            ...fontOptions,
             headers: {
                 'cache-tag': [
                     getCacheTag({
@@ -120,8 +120,6 @@ export function SiteDefaultIcon(props: {
         darkMode: options.theme === 'dark',
     });
 
-    console.log('options', options);
-
     return (
         <div
             tw={tcls(tw)}
@@ -132,6 +130,7 @@ export function SiteDefaultIcon(props: {
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderWidth: options.border ? size.borderWidth : 0,
+                borderStyle: 'solid',
                 borderColor: primaryScale[7],
                 borderRadius: options.border
                     ? customization.styling.corners === 'rounded'

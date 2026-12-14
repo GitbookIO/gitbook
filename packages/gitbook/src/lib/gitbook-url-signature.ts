@@ -30,6 +30,14 @@ export function getGitBookURLSigningSecret(): string | null {
 }
 
 /**
+ * Whether an `x-gitbook-url` is honored when no secret is configured.
+ * Only local `bun dev` runs without one; deployed builds must reject it.
+ */
+export function isUnsignedGitBookURLAllowed(): boolean {
+    return process.env.NODE_ENV === 'development';
+}
+
+/**
  * Check the signature of an `x-gitbook-url` value.
  * Uses WebCrypto so it runs in the middleware on both Vercel and Cloudflare.
  */

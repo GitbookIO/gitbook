@@ -123,7 +123,7 @@ export async function PageBody(props: {
                     'relative min-w-0 flex-1 outline-none',
                     'break-anywhere', // Allow words to break if they are too long.
                     'py-8',
-                    'layout-wide:no-sidebar:lg:max-xl:pb-20', // Add padding to prevent overlap of minimised trademark
+                    'layout-wide:no-sidebar:lg:max-2xl:pb-20', // Add padding to prevent overlap of minimised trademark
                     '@container',
                     // Flex column so the growing content wrapper below fills the page: the footer
                     // navigation settles at the bottom, and a full-page cover shows behind the content.
