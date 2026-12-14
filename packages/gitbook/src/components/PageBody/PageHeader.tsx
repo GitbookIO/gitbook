@@ -19,12 +19,11 @@ import {
     getTargetURLForSiteSpace,
 } from '../SiteSections/encodeClientSiteSections';
 import { categorizeVariants } from '../SpaceLayout/categorizeVariants';
-import { Tag } from '../Tag';
 import { BreadcrumbItemDropdown, type BreadcrumbSibling } from './BreadcrumbItemDropdown';
+import { PageTags } from './PageTags';
 import type { GitBookSiteContext, SiteStructureNode } from '@/lib/context';
 import { type AncestorRevisionPage, resolveFirstDocument } from '@/lib/pages';
 import { getLocalizedTitle } from '@/lib/sites';
-import { getRevisionTags, resolveBlockTags } from '@/lib/tags';
 import { tcls } from '@/lib/tailwind';
 
 export async function PageHeader(props: {
@@ -38,6 +37,7 @@ export async function PageHeader(props: {
      * exactly as-is.
      */
     hasAPIBlocks: boolean;
+    /** Keep the context crumbs' links inside the embed rather than sending readers to the full site. */
     asEmbeddable: boolean;
 }) {
     const { context, page, ancestors, withRSSFeed, hasAPIBlocks, asEmbeddable } = props;
@@ -131,48 +131,33 @@ export async function PageHeader(props: {
             },
         });
     }
-    const hasBreadcrumbTrail = hasAncestors || contextCrumbs.length > 0;
-    const tags = page.layout.tags
-        ? resolveBlockTags(
-              page.tags?.map(({ tag }) => tag),
-              getRevisionTags(revision)
-          )
-        : [];
-    const description = page.layout.description ? page.description : undefined;
-    const withOutlineToggle = !asEmbeddable && page.layout.outline;
+    const hasContextCrumbs = contextCrumbs.length > 0;
+    const showBreadcrumbs = hasAncestors || hasContextCrumbs;
 
     const pageActionsEnabled = page.layout.actions !== false;
 
     // Show page actions if *any* of the configured actions are enabled, or if the RSS feed is
     // available. RSS is contextual (only on update/blog index pages) and is not part of the
     // configured `items` list, so it is checked separately.
-    const withPageActionsMenu =
-        pageActionsEnabled && (hasConfiguredPageActions(context) || withRSSFeed);
+    const hasPageActions = pageActionsEnabled && (hasConfiguredPageActions(context) || withRSSFeed);
 
-    // Crumbs alone never open the header: wide pages without a TOC hide them with CSS.
-    const hasHeaderContent =
-        page.layout.title ||
-        Boolean(description) ||
-        tags.length > 0 ||
-        (withPageActionsMenu && hasBreadcrumbTrail);
-    const showBreadcrumbs = hasHeaderContent && hasBreadcrumbTrail;
-
-    if (!hasHeaderContent && !withPageActionsMenu && !withOutlineToggle) {
+    if (!page.layout.title && !page.layout.description && !hasPageActions) {
         return null;
     }
 
-    const headerControls = (
+    const pageActions = (
         <div
             className={tcls(
-                'flex gap-2',
-                // Hide the wrapper (and its margins) when no control renders, e.g. an enabled action
-                // that has nothing to show on this page.
-                'empty:hidden',
-                // Without text to wrap, keep the controls in flow and space only visible buttons.
-                hasHeaderContent
-                    ? ['float-right ml-4', showBreadcrumbs ? '-mb-1 -mt-1.5' : '-mt-3 xs:mt-2']
-                    : ['ml-auto w-fit *:mb-6', withPageActionsMenu && '-mt-3 xs:mt-2'],
-                // Pin controls below the site header on API pages, clear of an open outline drawer.
+                'float-right ml-4 flex gap-2',
+                showBreadcrumbs ? '-mb-1 -mt-1.5' : '-mt-3 xs:mt-2',
+                // On desktop API pages these actions are pulled out of <header> (rendered as its
+                // preceding sibling, see below) so their sticky containing block is the tall,
+                // growing content wrapper in <main> — a plain block — rather than the short header.
+                // There they keep the base `float-right`, so the breadcrumbs wrap around them at any
+                // width, while pinning below the site header when scrolling long operations. The
+                // offset tracks the header height (banner, cover…) via the same --toc-top-offset the
+                // outline and code samples use. Hidden while the outline drawer is open (drawer
+                // widths only) so it doesn't overlap the sheet.
                 hasAPIBlocks && [
                     'page-api-block:lg:sticky',
                     'page-api-block:lg:top-[calc(var(--toc-top-offset,4rem)+1rem)]',
@@ -181,8 +166,8 @@ export async function PageHeader(props: {
                 ]
             )}
         >
-            {withPageActionsMenu ? <PageActionsMenu context={context} page={page} /> : null}
-            {withOutlineToggle ? <PageAsideToggleButton /> : null}
+            {hasPageActions ? <PageActionsMenu context={context} page={page} /> : null}
+            <PageAsideToggleButton />
         </div>
     );
 
@@ -240,13 +225,7 @@ export async function PageHeader(props: {
                     </ol>
                 </nav>
             )}
-            {tags.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5">
-                    {tags.map((tag) => (
-                        <Tag key={tag.slug} tag={tag} />
-                    ))}
-                </div>
-            ) : null}
+            <PageTags page={page} revision={revision} />
             {page.layout.title ? (
                 <h1
                     // Comments on the whole page get their pin next to the title.
@@ -274,7 +253,7 @@ export async function PageHeader(props: {
                     {page.title}
                 </h1>
             ) : null}
-            {description ? (
+            {page.description && page.layout.description ? (
                 <p
                     data-cover-aware-text
                     data-over-cover
@@ -288,7 +267,7 @@ export async function PageHeader(props: {
                         hasAPIBlocks && 'page-api-block:lg:clear-none'
                     )}
                 >
-                    {description}
+                    {page.description}
                 </p>
             ) : null}
         </>
@@ -296,22 +275,24 @@ export async function PageHeader(props: {
 
     const headerClassName = tcls(
         CONTENT_STYLE,
-        'after:clear-both after:block',
-        hasHeaderContent ? 'mb-6 space-y-3' : 'flow-root',
+        'mb-6 space-y-3 after:clear-both after:block',
         // Never clear the actions while they're a sticky float: Firefox clears their stuck position,
         // so the header grows as the page scrolls, which shifts the page and grows it again.
         hasAPIBlocks && 'page-api-block:lg:after:clear-none'
     );
 
-    // Sticky API controls need the full-height content wrapper as their containing block.
+    // On API pages the actions are pulled out of <header> so their sticky containing block is the
+    // full-height <main> rather than the short header (a sticky element can't outlive its containing
+    // block). Everywhere else they stay inside <header> exactly as before, so those pages render
+    // byte-for-byte identically.
     return hasAPIBlocks ? (
         <>
-            {headerControls}
+            {pageActions}
             <header className={headerClassName}>{headerContent}</header>
         </>
     ) : (
         <header className={headerClassName}>
-            {headerControls}
+            {pageActions}
             {headerContent}
         </header>
     );
