@@ -21,7 +21,7 @@ export async function AdCoverRendering({
 }) {
     const largeImage = await getResizedImageURL(context.imageResizer, ad.largeImage, {
         width: 128,
-        dpr: 2,
+        dpr: 3,
     });
 
     return (

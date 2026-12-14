@@ -20,10 +20,10 @@ export async function AdClassicRendering({
 }) {
     const [smallImgSrc, logoSrc] = await Promise.all([
         'smallImage' in ad
-            ? getResizedImageURL(context.imageResizer, ad.smallImage, { width: 192, dpr: 2 })
+            ? getResizedImageURL(context.imageResizer, ad.smallImage, { width: 192, dpr: 3 })
             : null,
         'logo' in ad
-            ? getResizedImageURL(context.imageResizer, ad.logo, { width: 192 - 48, dpr: 2 })
+            ? getResizedImageURL(context.imageResizer, ad.logo, { width: 192 - 48, dpr: 3 })
             : null,
     ]);
     return (
