@@ -837,7 +837,7 @@ describe('repository page links', () => {
         }));
         const context = {
             organizationId: 'org',
-            site: { id: 'site' },
+            site: { id: 'site', urls: { published: 'https://docs.example.com/' } },
             space: { id: 'source', revision: 'source-main' },
             revision: { pages: [] },
             revisionId: 'source-main',
@@ -885,6 +885,14 @@ describe('repository page links', () => {
             url: ref.url.replace('auth.md#tokens', 'diagram.png'),
         };
         expect((await resolveContentRef(assetRef, context))?.href).toBe(assetRef.url);
+    });
+
+    it('flags only URLs outside the site as external', async () => {
+        const { context } = fixture();
+        const isExternal = async (url: string) =>
+            (await resolveContentRef({ kind: 'url', url }, context))?.external;
+        expect(await isExternal('https://docs.example.com/other-space/page')).toBe(false);
+        expect(await isExternal('https://example.com/other-space/page')).toBe(true);
     });
 
     it('resolves a link to a folder with a dot in its name to its README page', async () => {
@@ -970,7 +978,12 @@ describe('repository page links', () => {
         async (state) => {
             const { context } = fixture(state);
             const result = await resolveContentRef(ref, context);
-            expect(result).toEqual({ href: ref.url, text: ref.url, active: false });
+            expect(result).toEqual({
+                href: ref.url,
+                text: ref.url,
+                active: false,
+                external: true,
+            });
         }
     );
 

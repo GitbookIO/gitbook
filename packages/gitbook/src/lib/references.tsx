@@ -44,6 +44,7 @@ import type { ClassValue } from './tailwind';
 import { filterOutNullable } from './typescript';
 import { checkIsExternalURL } from './urls';
 import { PageIcon } from '@/components/PageIcon';
+import { isExternalLink } from '@/components/utils/link';
 import {
     type GitBookAnyContext,
     type GitBookSiteContext,
@@ -84,6 +85,8 @@ export interface ResolvedContentRef {
     href: string;
     /** True if the content ref is active */
     active: boolean;
+    /** True if the content ref is a URL outside the spaces of the site */
+    external?: boolean;
     /** File, if the reference is a file */
     file?: RevisionFile;
     /** Page document resolved from the content ref */
@@ -185,10 +188,16 @@ export async function resolveContentRef(
                     return resolved;
                 }
             }
+            const site = 'site' in context ? context.site : null;
             return {
                 href: contentRef.url,
                 text: contentRef.url,
                 active: false,
+                // Every space of the site lives under its URL, or under its proxy origin.
+                external: isExternalLink(
+                    contentRef.url,
+                    site?.proxy ? `https://${site.proxy.origin}` : (site?.urls.published ?? null)
+                ),
             };
         }
 

@@ -2,7 +2,6 @@ import { type ContentRef, type DocumentInlineLink, SiteInsightsLinkPosition } fr
 import { Icon } from '@gitbook/icons';
 
 import { StyledLink } from '../../primitives';
-import { isExternalLink } from '../../utils/link';
 import type { InlineProps } from '../Inline';
 import { Inlines } from '../Inlines';
 import { NotFoundRefHoverCard } from '../NotFoundRefHoverCard';
@@ -60,11 +59,7 @@ export async function InlineLink(props: InlineProps<DocumentInlineLink>) {
             href={resolved.href}
             contentRef={resolved.resolvedRef ?? inline.data.ref}
             target={inline.data.target}
-            // Anchors (`#section`) and relative URLs (`./faq`) stay on the site.
-            isExternal={
-                (resolved.resolvedRef ?? inline.data.ref).kind === 'url' &&
-                isExternalLink(resolved.href)
-            }
+            isExternal={resolved.external}
         >
             {inlinesElement}
         </InlineLinkAnchor>
@@ -134,7 +129,7 @@ function InlineLinkTooltipWrapper(props: {
 
     let breadcrumbs = resolved.ancestors ?? [];
     const isMailto = resolved.href.startsWith('mailto:');
-    const isExternal = (resolved.resolvedRef ?? inline.data.ref).kind === 'url';
+    const isURL = (resolved.resolvedRef ?? inline.data.ref).kind === 'url';
     const isSamePage = inline.data.ref.kind === 'anchor' && inline.data.ref.page === undefined;
 
     if (isMailto) {
@@ -144,7 +139,7 @@ function InlineLinkTooltipWrapper(props: {
                 label: tString(language, 'link_tooltip_email'),
             },
         ];
-    } else if (isExternal) {
+    } else if (resolved.external) {
         breadcrumbs = [
             {
                 label: tString(language, 'link_tooltip_external_link'),
@@ -163,7 +158,7 @@ function InlineLinkTooltipWrapper(props: {
     return (
         <InlineLinkTooltip
             breadcrumbs={breadcrumbs}
-            isExternal={isExternal}
+            isURL={isURL}
             target={{
                 text: resolved.text,
                 subText: resolved.subText,
