@@ -37,6 +37,7 @@ import {
     getFallbackSiteSpacePath,
     getLinkerForSiteSpace,
     getLocalizedTitle,
+    isURLInSite,
     listAllSiteSpaces,
 } from './sites';
 import { getRevisionTags, resolveTag } from './tags';
@@ -84,6 +85,8 @@ export interface ResolvedContentRef {
     href: string;
     /** True if the content ref is active */
     active: boolean;
+    /** True if the content ref is a URL outside the spaces of the site */
+    external?: boolean;
     /** File, if the reference is a file */
     file?: RevisionFile;
     /** Page document resolved from the content ref */
@@ -189,6 +192,9 @@ export async function resolveContentRef(
                 href: contentRef.url,
                 text: contentRef.url,
                 active: false,
+                external:
+                    checkIsExternalURL(contentRef.url) &&
+                    !('site' in context && isURLInSite(context.structure, contentRef.url)),
             };
         }
 
