@@ -79,7 +79,7 @@ export type SiteURLData = Pick<
     revision?: string;
     changeRequest?: string;
     siteRevision?: string;
-    siteChangeRequestNumber?: number;
+    siteChangeRequest?: number | string;
 
     /**
      * Whether this request is a fallback rendering.
@@ -302,7 +302,7 @@ export function getBaseContext(input: {
     const directSearch: GitBookBaseContext['directSearch'] =
         !siteURLData.revision &&
         !siteURLData.changeRequest &&
-        !siteURLData.siteChangeRequestNumber &&
+        !siteURLData.siteChangeRequest &&
         !siteURLData.preview
             ? {
                   apiURL: GITBOOK_API_PUBLIC_URL,
@@ -340,7 +340,7 @@ export async function fetchSiteContextByURLLookup(
         isFallback: data.isFallback ?? false,
         noIndexSearch: data.noIndexSearch ?? false,
         siteRevision: data.siteRevision,
-        siteChangeRequestNumber: data.siteChangeRequestNumber,
+        siteChangeRequest: data.siteChangeRequest,
         isLoggedInVisitor: data.isLoggedInVisitor ?? false,
         preview: data.preview ?? false,
         displayAgentInstructions: data.displayAgentInstructions,
@@ -366,7 +366,7 @@ export async function fetchSiteContextByIds(
         isFallback: boolean;
         noIndexSearch: boolean;
         siteRevision?: string;
-        siteChangeRequestNumber?: number;
+        siteChangeRequest?: number | string;
         isLoggedInVisitor: boolean;
         preview: boolean;
         displayAgentInstructions?: boolean;
@@ -385,11 +385,11 @@ export async function fetchSiteContextByIds(
         ),
         fetchSpaceContextByIds(baseContext, {
             ...ids,
-            siteChangeRequest: ids.siteChangeRequestNumber
+            siteChangeRequest: ids.siteChangeRequest
                 ? {
                       organizationId: ids.organization,
                       siteId: ids.site,
-                      changeRequestNumber: ids.siteChangeRequestNumber,
+                      changeRequestId: ids.siteChangeRequest,
                   }
                 : undefined,
         }),
@@ -404,14 +404,13 @@ export async function fetchSiteContextByIds(
             publicChangeRequestPreviews,
             preview: ids.preview,
             changeRequest: ids.changeRequest,
-            siteChangeRequest: ids.siteChangeRequestNumber,
+            siteChangeRequest: ids.siteChangeRequest,
             revision: ids.revision,
         })
     ) {
         getLogger().info('Refused disabled published preview', {
             site: ids.site,
-            selector:
-                ids.changeRequest || ids.siteChangeRequestNumber ? 'change-request' : 'revision',
+            selector: ids.changeRequest || ids.siteChangeRequest ? 'change-request' : 'revision',
         });
         notFound();
     }

@@ -338,19 +338,23 @@ describe('Site preview sign-in', () => {
     });
 });
 
-describe('Numbered site previews', () => {
+describe('Site change request previews', () => {
     it.each([
-        ['published', new URL('https://docs.example.com/'), 'getting%20started'],
-        ['authenticated', new URL('site_foo/', env.GITBOOK_PREVIEW_BASE_URL), 'getting%20started'],
-        ['markdown', new URL('https://docs.example.com/'), 'getting%20started.md'],
+        ['published', new URL('https://docs.example.com/'), 'getting%20started', 42],
+        [
+            'authenticated',
+            new URL('site_foo/', env.GITBOOK_PREVIEW_BASE_URL),
+            'getting%20started',
+            42,
+        ],
+        ['markdown', new URL('https://docs.example.com/'), 'getting%20started.md', 42],
+        ['public ID', new URL('https://docs.example.com/'), 'getting%20started', 'cr_example'],
     ])(
         'resolves the latest revision during rendering for %s content',
-        async (kind, baseURL, pagePath) => {
-            const requested = new URL(
-                '~/change-requests/42/api/' + pagePath + '?view=compact',
-                baseURL
-            );
-            const siteBasePath = new URL('~/change-requests/42/', baseURL).pathname;
+        async (kind, baseURL, pagePath, selector) => {
+            const previewPath = `~/change-requests/${selector}/`;
+            const requested = new URL(previewPath + 'api/' + pagePath + '?view=compact', baseURL);
+            const siteBasePath = new URL(previewPath, baseURL).pathname;
             const basePath = new URL('./', requested).pathname;
             const request = new NextRequest(requested, {
                 headers: { 'x-forwarded-host': requested.host },
@@ -376,7 +380,7 @@ describe('Numbered site previews', () => {
                             space: 'space',
                             organization: 'org_foo',
                             apiToken: 'scoped-content-token',
-                            siteChangeRequest: 42,
+                            siteChangeRequest: selector,
                             pathname: '/' + pagePath,
                             basePath,
                             siteBasePath,
@@ -390,11 +394,11 @@ describe('Numbered site previews', () => {
 
                     expect(fetchSpy).toHaveBeenCalledTimes(initialCalls + 1);
                     expect(response.headers.get('location')).toBeNull();
-                    expect(response.headers.get('cache-control')).toBe('private, no-store');
+                    expect(response.headers.get('cache-control')).toBeNull();
                     expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
                     const rewrite = new URL(response.headers.get('x-middleware-rewrite')!);
                     const segments = rewrite.pathname.split('/');
-                    expect(segments[2]).toBe('dynamic');
+                    expect(segments[2]).toBe('static');
                     if (kind === 'markdown') {
                         expect(segments.slice(6, 8)).toEqual(['~gitbook', 'markdown']);
                     }
@@ -408,7 +412,7 @@ describe('Numbered site previews', () => {
                     expect(rewrite.searchParams.get('view')).toBe('compact');
                     const siteURLData = getSiteURLDataFromParams(params);
                     expect(siteURLData).toMatchObject({
-                        siteChangeRequestNumber: 42,
+                        siteChangeRequest: selector,
                         siteBasePath,
                         basePath,
                     });
@@ -429,12 +433,12 @@ describe('Numbered site previews', () => {
                     const sourceRevision = `space_${siteRevision}`;
                     fetchSpy.mockImplementation(async (input, init) => {
                         const path = new URL(String(input)).pathname;
-                        if (path.endsWith('/sites/site_foo/change-requests/42')) {
+                        if (path.endsWith(`/sites/site_foo/change-requests/${selector}`)) {
                             expect(new Headers(init?.headers).get('authorization')).toBe(
                                 'Bearer scoped-content-token'
                             );
-                            expect(init?.cache).toBe('no-store');
-                            return Response.json({ number: 42, siteRevision });
+                            expect(init?.next?.revalidate).toBe(0);
+                            return Response.json({ id: 'cr_example', number: 42, siteRevision });
                         }
                         if (path.endsWith('/sites/site_foo/published')) {
                             return Response.json({
@@ -466,6 +470,10 @@ describe('Numbered site previews', () => {
                     const context = await fetchSiteContextByURLLookup(baseContext, siteURLData);
 
                     expect(context.siteChangeRequest).toMatchObject({ number: 42, siteRevision });
+                    expect(cacheTag).toHaveBeenCalledWith(
+                        'site-change-request:site_foo:cr_example'
+                    );
+                    expect(cacheLife).toHaveBeenCalledWith('minutes');
                     expect(context.siteRevision).toBeUndefined();
                     expect(context.revisionId).toBe(sourceRevision);
                     expect(fetchSpy).toHaveBeenCalledTimes(initialCalls + 5);

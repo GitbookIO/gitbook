@@ -14,7 +14,7 @@ export async function hasContentBeenUpdated(props: { revisionId: string }) {
         const siteURLData = await getSiteURLDataFromMiddleware();
 
         // The toolbar's revision ID belongs to a space, so it can't check a site revision.
-        if (siteURLData.siteRevision || siteURLData.siteChangeRequestNumber) {
+        if (siteURLData.siteRevision || siteURLData.siteChangeRequest) {
             return false;
         }
 

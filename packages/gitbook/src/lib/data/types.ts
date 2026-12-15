@@ -90,12 +90,12 @@ export interface GitBookDataFetcher {
     }): Promise<DataFetcherResponse<api.ChangeRequest>>;
 
     /**
-     * Get a site change request by its number.
+     * Get a site change request by its number or public ID.
      */
     getSiteChangeRequest(params: {
         organizationId: string;
         siteId: string;
-        changeRequestNumber: number;
+        changeRequestId: number | string;
     }): Promise<DataFetcherResponse<SiteChangeRequest>>;
 
     /**

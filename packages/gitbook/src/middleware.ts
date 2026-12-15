@@ -640,9 +640,7 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         // Render and serve the content
         //
 
-        // Numbered previews resolve their head during rendering and need a fresh response.
-        const isSiteChangeRequest = siteURLData.siteChangeRequestNumber !== undefined;
-        let routeType: 'dynamic' | 'static' = isSiteChangeRequest ? 'dynamic' : 'static';
+        let routeType: 'dynamic' | 'static' = 'static';
 
         // We pick only stable data from the siteURL data to prevent re-rendering of
         // the root layout when changing pages..
@@ -766,9 +764,7 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
             askVisitorAgent,
             isPage,
         } = encodePathInSiteContent(siteURLData, request);
-        if (!isSiteChangeRequest) {
-            routeType = routeTypeFromPathname ?? routeType;
-        }
+        routeType = routeTypeFromPathname ?? routeType;
         // Only set for markdown routes, so it becomes part of their static cache key.
         stableSiteURLData.isAiAgent = isAiAgent;
         // Splits the cache of `?ask=` answers per user agent, so each asker is classified correctly.
@@ -870,10 +866,7 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         // noindex search/assistant deep links, kept crawlable so Google sees the directive.
         if (rewrittenURL.searchParams.has('ask') || rewrittenURL.searchParams.has('q')) {
             response.headers.set('x-robots-tag', 'none');
-        } else if (
-            siteURLData.siteChangeRequestNumber ||
-            hasRevisionSelector(siteURLData.basePath)
-        ) {
+        } else if (siteURLData.siteChangeRequest || hasRevisionSelector(siteURLData.basePath)) {
             response.headers.set('x-robots-tag', REVISION_ROBOTS_TAG);
         } else if (rewrittenURL.searchParams.has(UPDATES_FILTER_SEARCH_PARAM)) {
             response.headers.set('x-robots-tag', 'noindex, follow');
@@ -903,9 +896,7 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
 
         // When we use adaptive content, we want to ensure that the cache is not used at all on the client side.
         // Vercel already set this header, this is needed in OpenNext.
-        if (siteURLData.siteChangeRequestNumber) {
-            response.headers.set('cache-control', 'private, no-store');
-        } else if (pathname === '~gitbook/auth/logout') {
+        if (pathname === '~gitbook/auth/logout') {
             response.headers.set('cache-control', 'no-store');
         } else if (
             siteURLData.contextId &&
@@ -1598,15 +1589,15 @@ function isPublishedContentRedirect(
  */
 function getPreviewedContent(
     content: PublishedSiteContent
-): Pick<SiteURLData, 'revision' | 'changeRequest' | 'siteRevision' | 'siteChangeRequestNumber'> {
+): Pick<SiteURLData, 'revision' | 'changeRequest' | 'siteRevision' | 'siteChangeRequest'> {
     if (Object.hasOwn(content, 'revision') && 'revision' in content) {
         return { revision: content.revision };
     }
     if (Object.hasOwn(content, 'changeRequest') && 'changeRequest' in content) {
         return { changeRequest: content.changeRequest };
     }
-    if (content.siteChangeRequestNumber) {
-        return { siteChangeRequestNumber: content.siteChangeRequestNumber };
+    if (content.siteChangeRequest) {
+        return { siteChangeRequest: content.siteChangeRequest };
     }
     if (Object.hasOwn(content, 'siteRevision') && 'siteRevision' in content) {
         return { siteRevision: content.siteRevision };

@@ -25,7 +25,7 @@ export function isPublishedPreviewAllowed(input: {
     publicChangeRequestPreviews?: boolean;
     preview: boolean;
     changeRequest?: string;
-    siteChangeRequest?: number;
+    siteChangeRequest?: number | string;
     revision?: string;
 }): boolean {
     return (

@@ -620,25 +620,37 @@ const getChangeRequest = cache(
     }
 );
 
-// Cache for the render only so a later request can see an updated change request head.
 const getSiteChangeRequest = cache(
     async (
         apiToken: string | null,
-        params: { organizationId: string; siteId: string; changeRequestNumber: number }
-    ): Promise<DataFetcherResponse<SiteChangeRequest>> =>
-        wrapDataFetcherError(() =>
+        params: Parameters<GitBookDataFetcher['getSiteChangeRequest']>[0]
+    ): Promise<DataFetcherResponse<SiteChangeRequest>> => {
+        'use cache';
+        cacheLife('minutes');
+
+        return wrapDataFetcherError(() =>
             trace('getSiteChangeRequestById', async () => {
-                const { data } = await apiClient({ apiToken }).orgs.getSiteChangeRequestById(
+                const res = await apiClient({ apiToken }).orgs.getSiteChangeRequestById(
                     params.organizationId,
                     params.siteId,
-                    String(params.changeRequestNumber),
-                    { cache: 'no-store' }
+                    String(params.changeRequestId),
+                    noCacheFetchOptions
+                );
+                const { data } = res;
+                cacheTag(
+                    getCacheTag({
+                        tag: 'site-change-request',
+                        site: params.siteId,
+                        changeRequest: data.id,
+                    }),
+                    ...getCacheTagsFromResponse(res)
                 );
                 // @ts-expect-error -- siteRevision isn't in the pinned @gitbook/api yet; remove when bumping it.
                 const siteRevision: unknown = data.siteRevision;
                 return typeof siteRevision === 'string' ? { ...data, siteRevision } : data;
             })
-        )
+        );
+    }
 );
 
 // We don't use remote cache on vercel because of the 2Mb limit on cache size that makes some route crash
