@@ -46,6 +46,8 @@ export type ClientTOCPageGroup = {
     emoji?: string;
     icon?: string;
     descendants?: ClientTOCPage[];
+    /** Whether the descendants are hidden by default, unless one of them is the current page. */
+    collapsed?: boolean;
 };
 
 export type ClientTOCPage = ClientTOCPageLink | ClientTOCPageDocument | ClientTOCPageGroup;
@@ -144,6 +146,8 @@ export async function encodeClientTableOfContents(
                         emoji: page.emoji,
                         icon: page.icon,
                         descendants,
+                        // @ts-expect-error -- `collapsed` isn't in the pinned @gitbook/api yet; remove when bumping it.
+                        collapsed: descendants && page.collapsed ? true : undefined,
                         type: 'group',
                     })
                 );
