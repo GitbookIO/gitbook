@@ -1,4 +1,7 @@
-import { decryptFileProxyToken } from '@/lib/file-proxy';
+import { GitBookAPIError, type PublishedSiteContent, type RevisionFile } from '@gitbook/api';
+
+import { apiClient } from '@/lib/data';
+import { type FileProxyTarget, decryptFileProxyToken } from '@/lib/file-proxy';
 
 const FORWARDED_REQUEST_HEADERS = ['range', 'if-range', 'if-none-match', 'if-modified-since'];
 const FORWARDED_RESPONSE_HEADERS = [
@@ -10,9 +13,10 @@ const FORWARDED_RESPONSE_HEADERS = [
     'last-modified',
 ];
 const SERVED_STATUSES = new Set([200, 206, 304, 416]);
+const UPSTREAM_TIMEOUT_MS = 10_000;
 
 /**
- * Types a browser can display without running anything. Others are downloaded.
+ * Types a browser can display or play without running anything. Others are downloaded.
  */
 const INLINE_CONTENT_TYPES = new Set([
     'application/json',
@@ -21,14 +25,16 @@ const INLINE_CONTENT_TYPES = new Set([
     'text/markdown',
     'text/plain',
 ]);
+const INLINE_CONTENT_TYPE_PREFIXES = ['audio/', 'video/'];
 
 /**
  * Serve a file of a site that isn't public without exposing its storage URL.
- * The middleware has already checked that the visitor can access the site.
+ * The middleware has already checked that the visitor can access the site space.
  */
 export async function serveProxiedFile(
     request: Request,
-    input: { siteId: string; token: string }
+    token: string,
+    siteURLData: Pick<PublishedSiteContent, 'site' | 'siteSpace' | 'apiToken'>
 ): Promise<Response> {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
         return new Response(null, {
@@ -37,21 +43,26 @@ export async function serveProxiedFile(
         });
     }
 
-    const file = await decryptFileProxyToken(input.token);
-    // A token opens a file only on the site it was rendered on.
-    if (!file || file.siteId !== input.siteId) {
+    const target = await decryptFileProxyToken(token);
+    // A token opens a file only on the site space it was rendered on, so the visitor needs
+    // access to that site space, the way they would to read the page linking to it.
+    if (
+        !target ||
+        target.siteId !== siteURLData.site ||
+        target.siteSpaceId !== siteURLData.siteSpace
+    ) {
         return textResponse('Not found', 404);
     }
 
-    let upstream: Response;
+    let fetched: { file: RevisionFile; upstream: Response };
     try {
-        upstream = await fetch(file.url, {
-            method: request.method,
-            headers: pickHeaders(request.headers, FORWARDED_REQUEST_HEADERS),
-        });
-    } catch {
-        return textResponse('Failed to fetch file', 502);
+        fetched = await fetchFile(request, target, siteURLData.apiToken);
+    } catch (error) {
+        return error instanceof GitBookAPIError && error.code === 404
+            ? textResponse('Not found', 404)
+            : textResponse('Failed to fetch file', 502);
     }
+    const { file, upstream } = fetched;
 
     if (!SERVED_STATUSES.has(upstream.status)) {
         await upstream.body?.cancel();
@@ -71,10 +82,10 @@ export async function serveProxiedFile(
 
     const contentType =
         upstream.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? '';
-    const disposition = INLINE_CONTENT_TYPES.has(contentType) ? 'inline' : 'attachment';
+    const disposition = isInlineContentType(contentType) ? 'inline' : 'attachment';
     responseHeaders.set(
         'content-disposition',
-        `${disposition}; filename*=UTF-8''${encodeRFC5987(file.name)}`
+        `${disposition}; filename*=UTF-8''${encodeRFC5987(file.name.toWellFormed())}`
     );
     // The file is served on the site's origin: never let it run scripts there.
     // PDFs are spared as some browsers won't display them in a sandbox.
@@ -86,6 +97,49 @@ export async function serveProxiedFile(
         status: upstream.status,
         headers: responseHeaders,
     });
+}
+
+/**
+ * Read the file from the API with the site's token, then request it from its storage.
+ */
+async function fetchFile(
+    request: Request,
+    target: FileProxyTarget,
+    apiToken: string
+): Promise<{ file: RevisionFile; upstream: Response }> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+    try {
+        const { data: file } = await apiClient({ apiToken }).spaces.getFileInRevisionById(
+            target.spaceId,
+            target.revisionId,
+            target.fileId,
+            { metadata: false },
+            { signal: controller.signal }
+        );
+
+        const headers = pickHeaders(request.headers, FORWARDED_REQUEST_HEADERS);
+        // A compressed body would no longer match the range it answers.
+        headers.set('accept-encoding', 'identity');
+        const upstream = await fetch(file.downloadURL, {
+            method: request.method,
+            headers,
+            // Serve only what the storage answers, never a URL it redirects to.
+            redirect: 'manual',
+            signal: controller.signal,
+        });
+        return { file, upstream };
+    } finally {
+        // The timeout bounds the wait for headers: the body then streams for as long as it takes.
+        clearTimeout(timeout);
+    }
+}
+
+function isInlineContentType(contentType: string): boolean {
+    return (
+        INLINE_CONTENT_TYPES.has(contentType) ||
+        INLINE_CONTENT_TYPE_PREFIXES.some((prefix) => contentType.startsWith(prefix))
+    );
 }
 
 function pickHeaders(from: Headers, names: string[]): Headers {

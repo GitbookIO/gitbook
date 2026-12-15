@@ -110,6 +110,17 @@ export interface ResolvedContentRef {
     };
 }
 
+/**
+ * URL to load a resolved image from. Images keep their storage URL: the image resizer loads them
+ * without the visitor's session, so the link to a file of a site that isn't public would break them.
+ */
+export function getContentRefImageURL(resolved: {
+    href: string;
+    file?: { downloadURL?: string };
+}): string {
+    return resolved.file?.downloadURL ?? resolved.href;
+}
+
 export interface ResolveContentRefOptions {
     /**
      * Should the content ref be rendered as text.

@@ -1,8 +1,7 @@
 import type { RevisionFile } from '@gitbook/api';
 
 import type { GitBookAnyContext } from '@/lib/context';
-import { GITBOOK_SECRET } from '@/lib/env';
-import { getSimplifiedContentType } from '@/lib/files';
+import { GITBOOK_FILE_PROXY_SECRET } from '@/lib/env';
 import { removeLeadingSlash, removeTrailingSlash } from '@/lib/paths';
 import { isPubliclyReachableVisibility } from '@/lib/seo';
 
@@ -11,15 +10,16 @@ const FILE_PROXY_PATH_REGEX = new RegExp(`^${FILE_PROXY_PATH}/([\\w-]+)/[^/]+$`)
 const NONCE_BYTES = 12;
 
 /**
- * A file of a site the proxy serves.
+ * A file of a site the proxy serves. It is referenced by IDs, which keep the token short
+ * whatever the file is named, and the proxy reads its storage URL from the API.
  */
-type FileProxyTarget = {
-    /** Site the file was rendered on: the token only opens it on that site. */
+export type FileProxyTarget = {
+    /** Site and site space the file was rendered on: the token only opens it there. */
     siteId: string;
-    /** Storage URL of the file. */
-    url: string;
-    /** Name of the file, to download it under. */
-    name: string;
+    siteSpaceId: string;
+    spaceId: string;
+    revisionId: string;
+    fileId: string;
 };
 
 type FileProxyKeys = { cipher: CryptoKey; nonce: CryptoKey };
@@ -29,27 +29,22 @@ type FileProxyKeys = { cipher: CryptoKey; nonce: CryptoKey };
  * we link to the site instead, where the visitor must be signed in to read them.
  */
 export async function getFileURL(context: GitBookAnyContext, file: RevisionFile): Promise<string> {
-    if (
-        !GITBOOK_SECRET ||
-        !('site' in context) ||
-        isPubliclyReachableVisibility(context.site.visibility) ||
-        // Images keep their storage URL: the image resizer loads them before the site
-        // authenticates the visitor, so proxying them would not protect them.
-        getSimplifiedContentType(file.contentType) === 'image'
-    ) {
+    if (!('site' in context) || isPubliclyReachableVisibility(context.site.visibility)) {
         return file.downloadURL;
     }
 
     const token = await encryptFileProxyToken({
         siteId: context.site.id,
-        url: file.downloadURL,
-        name: file.name,
+        siteSpaceId: context.siteSpace.id,
+        spaceId: context.space.id,
+        revisionId: context.revision.id,
+        fileId: file.id,
     });
-    const linker = context.siteLinker ?? context.linker;
+    const { siteLinker } = context;
     // Absolute, like the storage URL it replaces, so links open it as a plain anchor and
     // never prefetch it as a page.
-    return linker.toAbsoluteURL(
-        linker.toPathInSpace(`${FILE_PROXY_PATH}/${token}/${getFileProxyPathName(file)}`)
+    return siteLinker.toAbsoluteURL(
+        siteLinker.toPathInSpace(`${FILE_PROXY_PATH}/${token}/${getFileProxyPathName(file)}`)
     );
 }
 
@@ -70,13 +65,19 @@ function getFileProxyPathName(file: RevisionFile): string {
 }
 
 /**
- * Encrypt a file so its storage URL never reaches the visitor. The nonce is derived from the
- * content, so a file keeps the same URL across renders and stays cacheable.
+ * Encrypt a file so only we can issue links to it. The nonce is derived from the content, so a
+ * file keeps the same URL across renders and stays cacheable.
  */
 export async function encryptFileProxyToken(target: FileProxyTarget): Promise<string> {
     const keys = await getFileProxyKeys();
     const plaintext = new TextEncoder().encode(
-        JSON.stringify([target.siteId, target.url, target.name])
+        JSON.stringify([
+            target.siteId,
+            target.siteSpaceId,
+            target.spaceId,
+            target.revisionId,
+            target.fileId,
+        ])
     );
     const nonce = new Uint8Array(
         await crypto.subtle.sign('HMAC', keys.nonce, plaintext),
@@ -102,10 +103,13 @@ export async function decryptFileProxyToken(token: string): Promise<FileProxyTar
             bytes.slice(NONCE_BYTES)
         );
         // AES-GCM authenticates the token, so this is a payload we encrypted.
-        const [siteId, url, name]: [string, string, string] = JSON.parse(
+        const [siteId, siteSpaceId, spaceId, revisionId, fileId]: string[] = JSON.parse(
             new TextDecoder().decode(plaintext)
         );
-        return { siteId, url, name };
+        if (!siteId || !siteSpaceId || !spaceId || !revisionId || !fileId) {
+            return null;
+        }
+        return { siteId, siteSpaceId, spaceId, revisionId, fileId };
     } catch {
         return null;
     }
@@ -125,18 +129,20 @@ function getFileProxyKeys(): Promise<FileProxyKeys> {
 }
 
 /**
- * Keys are derived from `GITBOOK_SECRET` for this use only. We use the Web Crypto API as tokens
- * are decrypted in the middleware, which also runs on the edge.
+ * We use the Web Crypto API as tokens are decrypted in the middleware, which also runs on the edge.
  */
 async function deriveFileProxyKeys(): Promise<FileProxyKeys> {
-    if (!GITBOOK_SECRET) {
-        throw new Error('GITBOOK_SECRET is not set');
+    // Never fall back to the storage URL: on a site that isn't public, it is the leak we prevent.
+    if (!GITBOOK_FILE_PROXY_SECRET) {
+        throw new Error(
+            'GITBOOK_FILE_PROXY_SECRET is required to link to files of sites that are not public'
+        );
     }
 
     const encoder = new TextEncoder();
     const secret = await crypto.subtle.importKey(
         'raw',
-        encoder.encode(GITBOOK_SECRET),
+        encoder.encode(GITBOOK_FILE_PROXY_SECRET),
         'HKDF',
         false,
         ['deriveKey']

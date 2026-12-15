@@ -6,7 +6,11 @@ import { Image } from '../utils';
 import { imageBlockSizes } from './Images';
 import type { InlineProps } from './Inline';
 import type { GitBookBaseContext } from '@/lib/context';
-import { type ResolvedContentRef, resolveContentRefInDocument } from '@/lib/references';
+import {
+    type ResolvedContentRef,
+    getContentRefImageURL,
+    resolveContentRefInDocument,
+} from '@/lib/references';
 import { tcls } from '@/lib/tailwind';
 
 export async function InlineImage(props: InlineProps<DocumentInlineImage>) {
@@ -48,12 +52,12 @@ export async function InlineImage(props: InlineProps<DocumentInlineImage>) {
                 resize={context.contentContext?.imageResizer}
                 sources={{
                     light: {
-                        src: src.href,
+                        src: getContentRefImageURL(src),
                         size: src.file?.dimensions,
                     },
                     dark: darkSrc
                         ? {
-                              src: darkSrc.href,
+                              src: getContentRefImageURL(darkSrc),
                               size: darkSrc.file?.dimensions,
                           }
                         : null,
@@ -77,7 +81,7 @@ async function getImageSizes(
         case 'line': {
             const imageSize =
                 src.file?.dimensions ??
-                (await context?.imageResizer?.getImageSize(src.href, {
+                (await context?.imageResizer?.getImageSize(getContentRefImageURL(src), {
                     dpr: 3,
                 }));
             // We estimate that the maximum height of the line will be 40px

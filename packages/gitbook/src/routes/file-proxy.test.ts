@@ -6,29 +6,48 @@ import { NextRequest } from 'next/server';
 afterAll(() => mock.restore());
 
 const realEnv = await import('@/lib/env');
-mock.module('@/lib/env', () => ({ ...realEnv, GITBOOK_SECRET: 'test-secret' }));
+mock.module('@/lib/env', () => ({ ...realEnv, GITBOOK_FILE_PROXY_SECRET: 'test-secret' }));
 
 const { encryptFileProxyToken } = await import('@/lib/file-proxy');
 const { serveProxiedFile } = await import('./file-proxy');
 const { middleware } = await import('@/middleware');
 
 const STORAGE_URL = 'https://files.example.com/o/file-1?alt=media&token=secret';
-const TOKEN = await encryptFileProxyToken({ siteId: 'site-1', url: STORAGE_URL, name: 'a.pdf' });
+const TARGET = {
+    siteId: 'site-1',
+    siteSpaceId: 'site-space-1',
+    spaceId: 'space-1',
+    revisionId: 'rev-1',
+    fileId: 'file-1',
+};
+const TOKEN = await encryptFileProxyToken(TARGET);
+const SITE = { site: 'site-1', siteSpace: 'site-space-1', apiToken: 'content-token' };
 
+let fileName: string;
+let storageResponse: () => Response;
 let fetchSpy: ReturnType<typeof spyOn<typeof globalThis, 'fetch'>>;
 
+function isFileAPIRequest(input: Parameters<typeof fetch>[0]) {
+    const url = input instanceof Request ? input.url : input.toString();
+    return url.includes('/spaces/space-1/revisions/rev-1/files/file-1');
+}
+
 beforeEach(() => {
-    fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(
-        async () =>
-            new Response('%PDF-1.7', {
-                headers: {
-                    'content-type': 'application/pdf',
-                    'content-length': '8',
-                    etag: '"v1"',
-                    'content-disposition': 'inline; filename="file-1"',
-                    'set-cookie': 'storage=1',
-                },
-            })
+    fileName = 'Q3 report.pdf';
+    storageResponse = () =>
+        new Response('%PDF-1.7', {
+            headers: {
+                'content-type': 'application/pdf',
+                'content-length': '8',
+                etag: '"v1"',
+                'content-disposition': 'inline; filename="file-1"',
+                'set-cookie': 'storage=1',
+            },
+        });
+    fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+        isFileAPIRequest(input)
+            ? Response.json({ id: 'file-1', name: fileName, downloadURL: STORAGE_URL })
+            : storageResponse()
     );
 });
 
@@ -36,26 +55,31 @@ afterEach(() => {
     fetchSpy.mockRestore();
 });
 
+function storageCall() {
+    const call = fetchSpy.mock.calls.findLast(([input]) => !isFileAPIRequest(input));
+    return { url: call?.[0], init: call?.[1], headers: new Headers(call?.[1]?.headers) };
+}
+
 async function serve(
-    init: RequestInit & { siteId?: string; token?: string; name?: string } = {}
+    init: RequestInit & { token?: string; site?: Partial<typeof SITE> } = {}
 ): Promise<Response> {
-    const { siteId = 'site-1', name = 'Q3 report.pdf', token: tokenInit, ...requestInit } = init;
-    const token =
-        tokenInit ?? (await encryptFileProxyToken({ siteId: 'site-1', url: STORAGE_URL, name }));
-    return serveProxiedFile(new Request('https://docs.example.com/file', requestInit), {
-        siteId,
-        token,
+    const { token = TOKEN, site, ...requestInit } = init;
+    return serveProxiedFile(new Request('https://docs.example.com/file', requestInit), token, {
+        ...SITE,
+        ...site,
     });
 }
 
 describe('serveProxiedFile', () => {
-    it('streams the file from its storage URL', async () => {
+    it('streams the file the API points to', async () => {
         const response = await serve();
 
         expect(response.status).toBe(200);
         expect(await response.text()).toBe('%PDF-1.7');
-        expect(fetchSpy).toHaveBeenCalledTimes(1);
-        expect(fetchSpy.mock.calls[0]?.[0]).toBe(STORAGE_URL);
+        expect(fetchSpy).toHaveBeenCalledTimes(2);
+        const api = new Headers(fetchSpy.mock.calls[0]?.[1]?.headers);
+        expect(api.get('authorization')).toBe('Bearer content-token');
+        expect(storageCall().url).toBe(STORAGE_URL);
         expect(response.headers.get('content-type')).toBe('application/pdf');
         expect(response.headers.get('etag')).toBe('"v1"');
         expect(response.headers.get('content-disposition')).toBe(
@@ -66,8 +90,11 @@ describe('serveProxiedFile', () => {
         expect(response.headers.get('set-cookie')).toBeNull();
     });
 
-    it('refuses a token issued for another site', async () => {
-        const response = await serve({ siteId: 'site-2' });
+    it.each([
+        ['another site', { site: 'site-2' }],
+        ['another site space', { siteSpace: 'site-space-2' }],
+    ])('refuses a token issued for %s', async (_label, site) => {
+        const response = await serve({ site });
 
         expect(response.status).toBe(404);
         expect(fetchSpy).not.toHaveBeenCalled();
@@ -89,46 +116,80 @@ describe('serveProxiedFile', () => {
     });
 
     it('downloads files a browser could run, in a sandbox', async () => {
-        fetchSpy.mockResolvedValueOnce(
+        storageResponse = () =>
             new Response('<script>alert(1)</script>', {
                 headers: { 'content-type': 'text/html; charset=utf-8' },
-            })
-        );
-        const response = await serve({ name: 'page.html' });
+            });
+        const response = await serve();
 
         expect(response.headers.get('content-disposition')).toStartWith('attachment;');
         expect(response.headers.get('content-security-policy')).toBe('sandbox');
     });
 
-    it('forwards range and conditional requests', async () => {
-        fetchSpy.mockResolvedValueOnce(
+    it('plays audio and video in the browser', async () => {
+        storageResponse = () => new Response('video', { headers: { 'content-type': 'video/mp4' } });
+        const response = await serve();
+
+        expect(response.headers.get('content-disposition')).toStartWith('inline;');
+        expect(response.headers.get('content-security-policy')).toBe('sandbox');
+    });
+
+    it('forwards range and conditional requests, uncompressed', async () => {
+        storageResponse = () =>
             new Response('PDF', {
                 status: 206,
                 headers: { 'content-type': 'application/pdf', 'content-range': 'bytes 0-2/8' },
-            })
-        );
+            });
         const response = await serve({
             headers: { range: 'bytes=0-2', 'if-none-match': '"v1"', cookie: 'session=1' },
         });
 
-        const headers = new Headers(fetchSpy.mock.calls[0]?.[1]?.headers);
+        const { headers } = storageCall();
         expect(headers.get('range')).toBe('bytes=0-2');
         expect(headers.get('if-none-match')).toBe('"v1"');
+        expect(headers.get('accept-encoding')).toBe('identity');
         expect(headers.get('cookie')).toBeNull();
         expect(response.status).toBe(206);
         expect(response.headers.get('content-range')).toBe('bytes 0-2/8');
     });
 
+    it('never follows a redirect of the storage', async () => {
+        storageResponse = () =>
+            new Response(null, { status: 302, headers: { location: 'https://example.com/' } });
+        const response = await serve();
+
+        expect(storageCall().init?.redirect).toBe('manual');
+        expect(storageCall().init?.signal).toBeInstanceOf(AbortSignal);
+        expect(response.status).toBe(502);
+    });
+
     it('hides upstream errors', async () => {
-        fetchSpy.mockResolvedValueOnce(
-            new Response('AccessDenied: files.example.com', { status: 403 })
-        );
+        storageResponse = () => new Response('AccessDenied: files.example.com', { status: 403 });
         const notFound = await serve();
         expect(notFound.status).toBe(404);
         expect(await notFound.text()).toBe('Not found');
 
-        fetchSpy.mockResolvedValueOnce(new Response('boom', { status: 500 }));
+        storageResponse = () => new Response('boom', { status: 500 });
         expect((await serve()).status).toBe(502);
+    });
+
+    it('answers not found for a file the API no longer has', async () => {
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({ error: { code: 404, message: 'Not found' } }, { status: 404 })
+        );
+        const response = await serve();
+
+        expect(response.status).toBe(404);
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('names the download even when its name is not well-formed', async () => {
+        fileName = 'a\uD800.pdf';
+        const response = await serve();
+
+        expect(response.headers.get('content-disposition')).toBe(
+            "inline; filename*=UTF-8''a%EF%BF%BD.pdf"
+        );
     });
 });
 
@@ -153,8 +214,8 @@ describe('file proxy middleware', () => {
     function siteContent(site: string) {
         return {
             site,
-            siteSpace: 'variant',
-            space: 'space',
+            siteSpace: 'site-space-1',
+            space: 'space-1',
             organization: 'org',
             apiToken: 'content-token',
             pathname: `~gitbook/file/${TOKEN}/a.pdf`,
@@ -170,8 +231,8 @@ describe('file proxy middleware', () => {
 
         expect(response.status).toBe(200);
         expect(await response.text()).toBe('%PDF-1.7');
-        expect(fetchSpy).toHaveBeenCalledTimes(2);
-        expect(fetchSpy.mock.calls[1]?.[0]).toBe(STORAGE_URL);
+        expect(fetchSpy).toHaveBeenCalledTimes(3);
+        expect(storageCall().url).toBe(STORAGE_URL);
     });
 
     it('sends a visitor who is not signed in to the login page', async () => {

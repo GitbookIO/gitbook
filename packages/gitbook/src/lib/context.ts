@@ -143,7 +143,7 @@ export type GitBookBaseContext = {
      * Linker of the site the request is served on. Content from another site swaps `linker` for
      * one of that site, while some URLs, like those of files, must stay on this one.
      */
-    siteLinker?: GitBookLinker;
+    siteLinker: GitBookLinker;
 
     /**
      * Image resizer to resize images.

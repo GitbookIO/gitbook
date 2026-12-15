@@ -21,6 +21,7 @@ import {
 } from '@/lib/icons/inline';
 import {
     type ResolveContentRefOptions,
+    getContentRefImageURL,
     resolveContentRef,
     resolveContentRefInDocument,
 } from '@/lib/references';
@@ -216,7 +217,7 @@ export function runSitePagePlan(
             // Like `Image`, a file with known dimensions is never measured.
             if (resolved && !resolved.file?.dimensions) {
                 for (const options of sizes) {
-                    measure(resolved.href, options);
+                    measure(getContentRefImageURL(resolved), options);
                 }
             }
         });

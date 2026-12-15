@@ -12,7 +12,11 @@ import type { TableRecordKV, TableViewProps } from './Table';
 import { getRecordCardCovers } from './utils';
 import { LinkBox, LinkOverlay } from '@/components/primitives';
 import { Image } from '@/components/utils';
-import { type ResolvedContentRef, resolveContentRefInDocument } from '@/lib/references';
+import {
+    type ResolvedContentRef,
+    getContentRefImageURL,
+    resolveContentRefInDocument,
+} from '@/lib/references';
 import { tcls } from '@/lib/tailwind';
 
 export async function RecordCard(
@@ -56,13 +60,13 @@ export async function RecordCard(
               alt: 'Cover',
               sources: {
                   light: {
-                      src: lightCover.href,
+                      src: getContentRefImageURL(lightCover),
                       size: lightCover.file?.dimensions,
                       alt: light.alt,
                   },
                   dark: darkCover
                       ? {
-                            src: darkCover.href,
+                            src: getContentRefImageURL(darkCover),
                             size: darkCover.file?.dimensions,
                             alt: dark.alt,
                         }

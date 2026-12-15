@@ -62,6 +62,11 @@ export async function fetchOpenAPIFilesystem(
         }
 
         // For legacy "swagger" refs, the href is the spec URL visitors open.
+        // A spec on a site that isn't public is relative, so "Try it" loads it with the visitor's
+        // session: its proxy would load an absolute URL without it.
+        if (resolved.file && resolved.href !== resolved.file.downloadURL) {
+            return new URL(resolved.href).pathname;
+        }
         return resolved.href;
     })();
 

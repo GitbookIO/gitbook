@@ -29,8 +29,15 @@ export function DownloadButton(
  * Force download a file from a given URL with a specified filename.
  */
 async function forceDownload(url: string, filename: string) {
-    const response = await fetch(url);
-    const blob = await response.blob();
+    const blob = await fetch(url)
+        .then((response) => (response.ok ? response.blob() : null))
+        .catch(() => null);
+    if (!blob) {
+        // Let the browser open it instead, so the visitor sees why: the sign-in page when their
+        // session expired, or the error.
+        window.location.assign(url);
+        return;
+    }
     const objectUrl = URL.createObjectURL(blob);
 
     const link = document.createElement('a');

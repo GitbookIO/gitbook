@@ -13,7 +13,11 @@ import defaultPageCoverSVG from './default-page-cover.svg';
 import { PageCoverImage } from './PageCoverImage';
 import { getImageAttributes } from '@/components/utils';
 import type { GitBookSiteContext } from '@/lib/context';
-import { type ResolvedContentRef, resolveContentRef } from '@/lib/references';
+import {
+    type ResolvedContentRef,
+    getContentRefImageURL,
+    resolveContentRef,
+} from '@/lib/references';
 import { tcls } from '@/lib/tailwind';
 
 const defaultPageCover = defaultPageCoverSVG as StaticImageData;
@@ -52,15 +56,16 @@ export async function PageCover(props: {
 
     const getImage = async (resolved: ResolvedContentRef | null, returnNull = false) => {
         if (!resolved && returnNull) return;
+        const src = resolved ? getContentRefImageURL(resolved) : '';
         // If we don't have a size for the image, we want to calculate it so that we can use srcSet
         const size =
             resolved?.file?.dimensions ??
-            (await context.imageResizer?.getImageSize(resolved?.href || defaultPageCover.src, {}));
+            (await context.imageResizer?.getImageSize(src || defaultPageCover.src, {}));
         const attrs = await getImageAttributes({
             sizes,
             source: resolved
                 ? {
-                      src: resolved.href,
+                      src,
                       size: size ?? null,
                   }
                 : {

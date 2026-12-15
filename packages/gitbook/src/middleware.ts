@@ -640,10 +640,7 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
 
         const fileProxyToken = getFileProxyToken(siteURLData.pathname);
         if (fileProxyToken) {
-            return await serveProxiedFile(request, {
-                siteId: siteURLData.site,
-                token: fileProxyToken,
-            });
+            return await serveProxiedFile(request, fileProxyToken, siteURLData);
         }
 
         //

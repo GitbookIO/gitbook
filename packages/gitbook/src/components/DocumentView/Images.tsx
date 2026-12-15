@@ -5,7 +5,7 @@ import { Caption, type CaptionAlign } from './Caption';
 import type { DocumentContext } from './DocumentView';
 import { getCommentAnchorProps } from './utils';
 import { Image, type ImageResponsiveSize } from '@/components/utils';
-import { resolveContentRefInDocument } from '@/lib/references';
+import { getContentRefImageURL, resolveContentRefInDocument } from '@/lib/references';
 import { type ClassValue, tcls } from '@/lib/tailwind';
 
 export function Images(props: BlockProps<DocumentBlockImages>) {
@@ -108,12 +108,12 @@ async function ImageBlock(props: {
                     resize={context.contentContext?.imageResizer}
                     sources={{
                         light: {
-                            src: src.href,
+                            src: getContentRefImageURL(src),
                             size: src.file?.dimensions,
                         },
                         dark: darkSrc
                             ? {
-                                  src: darkSrc.href,
+                                  src: getContentRefImageURL(darkSrc),
                                   size: darkSrc.file?.dimensions,
                               }
                             : null,
