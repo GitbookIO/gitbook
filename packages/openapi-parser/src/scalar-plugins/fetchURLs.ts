@@ -7,11 +7,6 @@ export const fetchUrlsDefaultConfiguration = {
 
 export const fetchURLs = (customConfiguration: {
     /**
-     * Root URL to resolve relative URLs.
-     */
-    rootURL: string | null;
-
-    /**
      * Limit the number of requests. Set to `false` to disable the limit.
      */
     limit?: number | false;
@@ -20,7 +15,7 @@ export const fetchURLs = (customConfiguration: {
      * Fetch used to load the URLs. Defaults to the global `fetch`.
      */
     fetch?: (url: string) => Promise<Response>;
-}): { absolute: Plugin; relative: Plugin } => {
+}): Plugin => {
     // State
     let numberOfRequests = 0;
 
@@ -60,64 +55,21 @@ export const fetchURLs = (customConfiguration: {
     };
 
     return {
-        absolute: {
-            type: 'loader',
-            validate(value) {
-                return typeof value === 'string' && getAbsoluteHttpURL(value) !== null;
-            },
-            exec(value) {
-                return loadURL(getAbsoluteHttpURL(value));
-            },
+        type: 'loader',
+        validate(value) {
+            return typeof value === 'string' && getHttpURL(value) !== null;
         },
-        relative: {
-            type: 'loader',
-            validate(value) {
-                return (
-                    typeof value === 'string' &&
-                    getRelativeHttpURL(value, configuration.rootURL) !== null
-                );
-            },
-            exec(value) {
-                return loadURL(getRelativeHttpURL(value, configuration.rootURL));
-            },
+        exec(value) {
+            return loadURL(getHttpURL(value));
         },
     };
 };
 
-function parseURL(value: string, base?: string): URL | null {
+function getHttpURL(value: string): string | null {
     try {
-        return new URL(value, base);
+        const url = new URL(value);
+        return url.protocol === 'http:' || url.protocol === 'https:' ? value : null;
     } catch {
         return null;
     }
-}
-
-function isHttpProtocol(url: URL): boolean {
-    return url.protocol === 'http:' || url.protocol === 'https:';
-}
-
-function getAbsoluteHttpURL(value: string): string | null {
-    const url = parseURL(value);
-    if (!url || !isHttpProtocol(url)) {
-        return null;
-    }
-    return value;
-}
-
-function getRelativeHttpURL(value: string, rootURL: string | null): string | null {
-    if (!rootURL) {
-        return null;
-    }
-    const trimmed = value.trim();
-    if (!trimmed || trimmed.startsWith('#')) {
-        return null;
-    }
-    if (parseURL(value)) {
-        return null;
-    }
-    const url = parseURL(value, rootURL);
-    if (!url || !isHttpProtocol(url)) {
-        return null;
-    }
-    return url.href;
 }

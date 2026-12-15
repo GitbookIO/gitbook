@@ -84,5 +84,26 @@ function matchWordInParts(parts: TextMatch[], word: string): TextMatch[] {
 }
 
 function splitQuery(text: string): string[] {
-    return text.toLowerCase().split(' ');
+    const phrases: string[] = [];
+    const words: string[] = [];
+
+    for (const [index, part] of text
+        .toLowerCase()
+        .split(/["“”]/)
+        .entries()) {
+        if (index % 2 === 1) {
+            const phrase = part.trim();
+            if (phrase.length > 0) {
+                phrases.push(phrase);
+            }
+            continue;
+        }
+        for (const word of part.split(' ')) {
+            if (word.length > 0) {
+                words.push(word);
+            }
+        }
+    }
+
+    return [...phrases, ...words];
 }

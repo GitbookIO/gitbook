@@ -70,6 +70,34 @@ describe('#parseOpenAPI', () => {
         expect(result.errors).toHaveLength(1);
     });
 
+    it.each([
+        ['YAML 1.0', 'openapi: 3.0.3\ninfo:\n  title: T\n  version: 1.0\npaths: {}\n', '1.0'],
+        [
+            'a pre-release',
+            'openapi: 3.0.3\ninfo:\n  title: T\n  version: 0.0.1-beta\npaths: {}\n',
+            '0.0.1-beta',
+        ],
+        [
+            'a quoted 0.1.0',
+            'openapi: 3.0.3\ninfo:\n  title: T\n  version: "0.1.0"\npaths: {}\n',
+            '0.1.0',
+        ],
+        ['no version', 'openapi: 3.0.3\ninfo:\n  title: T\npaths: {}\n', null],
+        [
+            'JSON 1.10',
+            '{"openapi": "3.0.3", "info": {"title": "T", "version": 1.10}, "paths": {}}',
+            '1.10',
+        ],
+        [
+            'Swagger 2.0 YAML 1.0',
+            'swagger: "2.0"\ninfo:\n  title: T\n  version: 1.0\npaths: {}\n',
+            '1.0',
+        ],
+    ])('returns info.version as written for %s', async (_, value, expected) => {
+        const result = await parseOpenAPI({ value, rootURL: null });
+        expect(result.infoVersion).toBe(expected);
+    });
+
     it('validates OpenAPI 3.2 schema objects as schemas', async () => {
         const result = await parseOpenAPI({ value: specV32(), rootURL: null });
         expect(result.errors).toEqual([]);
@@ -111,6 +139,38 @@ describe('#parseOpenAPI', () => {
         expect(urls.sort()).toEqual([
             'https://example.com/absolute.json',
             'https://example.com/relative.json',
+        ]);
+    });
+
+    it('resolves relative references against the folder of the referencing document', async () => {
+        const urls: string[] = [];
+        await parseOpenAPI({
+            value: {
+                openapi: '3.0.3',
+                info: { title: 'Test', version: '1.0.0' },
+                paths: {},
+                components: {
+                    schemas: {
+                        Pet: { $ref: './schemas/pet.json' },
+                    },
+                },
+            },
+            rootURL: 'https://example.com/api/openapi.json',
+            options: {
+                fetch: async (url) => {
+                    urls.push(url);
+                    return new Response(
+                        url.endsWith('/pet.json')
+                            ? '{"type":"object","properties":{"tag":{"$ref":"./tag.json"}}}'
+                            : '{"type":"object"}'
+                    );
+                },
+            },
+        });
+
+        expect(urls).toEqual([
+            'https://example.com/api/schemas/pet.json',
+            'https://example.com/api/schemas/tag.json',
         ]);
     });
 

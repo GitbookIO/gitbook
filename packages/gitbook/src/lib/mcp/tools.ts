@@ -1,7 +1,7 @@
 import type { McpServer, ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
-import type { ZodRawShape } from 'zod';
 import { z } from 'zod';
+import type { ZodRawShape } from 'zod';
 
 import {
     AgentFeedbackSource,
@@ -100,8 +100,9 @@ export function createSiteMcpTools(
                         organizationId: context.organizationId,
                         siteId: site.id,
                         query,
-                        routeReason: 'mcp',
                         scope: getLanguageSearchScope(context.structure, searchLanguage),
+                        // Agents read results in full: ask for every matching section and the first section of the top pages.
+                        expandSections: true,
                     })
                 );
 
@@ -114,27 +115,15 @@ export function createSiteMcpTools(
                     getLogger().subLogger('mcp', { labels }).info('searchDocumentation language');
                 }
 
-                trackMcpEvent({
-                    organizationId: context.organizationId,
-                    siteId: site.id,
-                    events: [
-                        {
-                            type: 'search_type_query',
-                            query,
-                            location: {
-                                displayContext: SiteInsightsDisplayContext.Mcp,
-                            },
-                        },
-                    ],
-                    request,
-                });
-
                 const groups: SearchResultGroup<{ type: 'text'; text: string }>[] = results.map(
                     (result) => {
                         if (result.type === 'record') {
                             const lines = [`Title: ${result.title}`, `Link: ${result.url}`];
                             if (result.description) {
                                 lines.push(`Content: ${result.description}`);
+                            }
+                            if (result.excerpt) {
+                                lines.push(`Excerpt: ${result.excerpt}`);
                             }
                             return {
                                 type: 'context',
@@ -162,7 +151,9 @@ export function createSiteMcpTools(
                                     (entry) => entry.body
                                 );
 
-                                const lines = [`Title: ${pageResult.title}`];
+                                const lines = [
+                                    `Title: ${joinTitles([...pageResult.ancestors, pageResult])}`,
+                                ];
                                 if (sections.length === 0) {
                                     lines.push(`Link: ${toURL(pageResult.path)}`);
                                 }
@@ -170,7 +161,11 @@ export function createSiteMcpTools(
                                     // A page-level match comes with an arbitrary section: link the page.
                                     const isPageMatch = section.resultType === 'page';
                                     if (!isPageMatch && section.title) {
-                                        lines.push(`Section: ${section.title}`);
+                                        const headings = joinTitles([
+                                            ...(section.ancestors ?? []),
+                                            { title: section.title },
+                                        ]);
+                                        lines.push(`Section: ${headings}`);
                                     }
                                     lines.push(
                                         `Link: ${toURL(isPageMatch ? pageResult.path : section.path)}`
@@ -190,9 +185,25 @@ export function createSiteMcpTools(
                     }
                 );
 
-                return {
-                    content: orderSearchResultGroups(groups),
-                };
+                const content = orderSearchResultGroups(groups);
+
+                trackMcpEvent({
+                    organizationId: context.organizationId,
+                    siteId: site.id,
+                    events: [
+                        {
+                            type: 'search_type_query',
+                            query,
+                            resultsCount: content.length,
+                            location: {
+                                displayContext: SiteInsightsDisplayContext.Mcp,
+                            },
+                        },
+                    ],
+                    request,
+                });
+
+                return { content };
             },
         }),
 
@@ -527,6 +538,10 @@ function getVariantsInLanguage(variants: SiteSpace[], language: string): SiteSpa
 
 function getLanguage(siteSpace: SiteSpace): string {
     return normalizeLanguage(siteSpace.space.language);
+}
+
+function joinTitles(items: { title: string }[]): string {
+    return items.map(({ title }) => title).join(' › ');
 }
 
 /**

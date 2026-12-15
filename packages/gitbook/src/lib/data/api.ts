@@ -1097,17 +1097,17 @@ async function searchSiteContent(
         return trace(
             `searchSiteContent(${params.organizationId}, ${params.siteId}, ${params.query})`,
             async () => {
-                const { organizationId, siteId, query, scope, searchId, routeReason } = params;
+                const { organizationId, siteId, query, scope, searchId, expandSections } = params;
                 const api = apiClient(input);
                 const res = await api.orgs.searchSiteContent(
                     organizationId,
                     siteId,
-                    toSearchSiteContentBody(query, scope, searchId),
-                    {},
                     {
-                        ...noCacheFetchOptions,
-                        headers: { 'x-gitbook-search-route-reason': routeReason },
-                    }
+                        ...toSearchSiteContentBody(query, scope, searchId),
+                        expandSections,
+                    },
+                    {},
+                    noCacheFetchOptions
                 );
                 return res.data.items;
             }

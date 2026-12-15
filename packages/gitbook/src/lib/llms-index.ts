@@ -21,8 +21,8 @@ export type LLMsIndexNode = {
 
 export type LLMsIndexFile = {
     title: string;
-    /** Rendered as the summary blockquote below the title. */
-    summary?: PhrasingContent[];
+    /** Paragraphs of the summary blockquote below the title. */
+    summary?: PhrasingContent[][];
     /** URL this file is served at, so nodes sharing it are never collapsed into a link to itself. */
     url: string;
     nodes: LLMsIndexNode[];
@@ -219,7 +219,10 @@ function renderFile(file: LLMsIndexFile, collapsed: Set<LLMsIndexNode>): string 
                 ? [
                       {
                           type: 'blockquote' as const,
-                          children: [{ type: 'paragraph' as const, children: file.summary }],
+                          children: file.summary.map((children) => ({
+                              type: 'paragraph' as const,
+                              children,
+                          })),
                       },
                   ]
                 : []),

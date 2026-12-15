@@ -139,8 +139,7 @@ export async function PageHeader(props: {
     // Show page actions if *any* of the configured actions are enabled, or if the RSS feed is
     // available. RSS is contextual (only on update/blog index pages) and is not part of the
     // configured `items` list, so it is checked separately.
-    const hasPageActions =
-        pageActionsEnabled && (hasConfiguredPageActions(context.customization) || withRSSFeed);
+    const hasPageActions = pageActionsEnabled && (hasConfiguredPageActions(context) || withRSSFeed);
 
     if (!page.layout.title && !page.layout.description && !hasPageActions) {
         return null;
@@ -263,7 +262,9 @@ export async function PageHeader(props: {
                         'text-lg',
                         'page-cover-background:text-contrast-cover',
                         'text-tint contrast-more:text-tint-strong',
-                        'clear-both'
+                        'clear-both',
+                        // See the header's clearfix below.
+                        hasAPIBlocks && 'page-api-block:lg:clear-none'
                     )}
                 >
                     {page.description}
@@ -272,7 +273,13 @@ export async function PageHeader(props: {
         </>
     );
 
-    const headerClassName = tcls(CONTENT_STYLE, 'mb-6 space-y-3 after:clear-both after:block');
+    const headerClassName = tcls(
+        CONTENT_STYLE,
+        'mb-6 space-y-3 after:clear-both after:block',
+        // Never clear the actions while they're a sticky float: Firefox clears their stuck position,
+        // so the header grows as the page scrolls, which shifts the page and grows it again.
+        hasAPIBlocks && 'page-api-block:lg:after:clear-none'
+    );
 
     // On API pages the actions are pulled out of <header> so their sticky containing block is the
     // full-height <main> rather than the short header (a sticky element can't outlive its containing

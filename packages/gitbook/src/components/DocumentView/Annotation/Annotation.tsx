@@ -5,7 +5,7 @@ import type { InlineProps } from '../Inline';
 import { Inlines } from '../Inlines';
 import { getCommentMarkerProps } from '../utils';
 import { AnnotationPopover } from './AnnotationPopover';
-import { getNodeFragmentByType } from '@/lib/document';
+import { getAnnotationKind, getNodeFragmentByType } from '@/lib/document';
 
 export function Annotation(props: InlineProps<DocumentInlineAnnotation>) {
     const { inline, context, document, children } = props;
@@ -21,6 +21,7 @@ export function Annotation(props: InlineProps<DocumentInlineAnnotation>) {
 
     return (
         <AnnotationPopover
+            kind={getAnnotationKind(inline)}
             body={
                 // The app doesn't allow comments inside annotation bodies.
                 <div

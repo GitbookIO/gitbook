@@ -14,16 +14,16 @@ export async function createFileSystem(
 ): Promise<Filesystem> {
     const { value, rootURL, options } = input;
     const fetcher = options?.fetch ?? fetch;
-    const urlLoaders = fetchURLs({ rootURL, fetch: fetcher });
 
     const result = await bundle(value, {
         treeShake: false,
-        // Match absolute HTTP(S) URLs before parseYaml (which matches `https://...\n`) and relative refs after raw YAML/JSON inputs.
+        // Without an origin, relative refs resolve against `/` (the host root), not the document's folder.
+        ...(rootURL ? { origin: rootURL } : {}),
+        // Match HTTP(S) URLs before parseYaml, which matches `https://...\n`.
         plugins: [
-            urlLoaders.absolute,
+            fetchURLs({ fetch: fetcher }),
             parseYaml(),
             parseJson(),
-            urlLoaders.relative,
             ...(options?.plugins || []),
         ],
     });
