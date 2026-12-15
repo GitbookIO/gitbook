@@ -1952,15 +1952,16 @@ const testCases: TestsCase[] = [
             {
                 name: 'Change request',
                 url: async () => {
+                    const changeRequestId = 'HrtgUd5MlFusCMv1elA7';
                     const data = await getSiteAPIToken(
-                        'https://gitbook.gitbook.io/test-gitbook-open/'
+                        `https://gitbook.gitbook.io/test-gitbook-open/~/changes/${changeRequestId}/`
                     );
 
                     const searchParams = new URLSearchParams();
                     searchParams.set('limit', '10');
                     searchParams.set('token', data.apiToken);
 
-                    return `~space/${data.space}/~/changes/HrtgUd5MlFusCMv1elA7/~gitbook/pdf?${searchParams.toString()}`;
+                    return `~space/${data.space}/~/changes/${changeRequestId}/~gitbook/pdf?${searchParams.toString()}`;
                 },
                 screenshot: false,
                 run: async (page) => {
