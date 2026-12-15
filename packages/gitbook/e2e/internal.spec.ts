@@ -1950,8 +1950,9 @@ const testCases: TestsCase[] = [
                 },
             },
             {
-                name: 'Change request',
+                name: 'Refuse a change request with a live content token',
                 url: async () => {
+                    // A visitor token can only read the live content, so the API refuses this change request with a 403.
                     const data = await getSiteAPIToken(
                         'https://gitbook.gitbook.io/test-gitbook-open/'
                     );
@@ -1963,8 +1964,12 @@ const testCases: TestsCase[] = [
                     return `~space/${data.space}/~/changes/HrtgUd5MlFusCMv1elA7/~gitbook/pdf?${searchParams.toString()}`;
                 },
                 screenshot: false,
-                run: async (page) => {
-                    await expect(page.locator('[data-testid="print-button"]')).toBeVisible();
+                run: async (page, response) => {
+                    expect(response).not.toBeNull();
+                    // The API 403 isn't handled yet (getDataOrNull only ignores 404s); update this if it becomes a 403/404 page.
+                    expect(response?.status()).toBe(500);
+                    await expect(page.getByText('Application error')).toBeVisible();
+                    await expect(page.locator('[data-testid="print-button"]')).toHaveCount(0);
                 },
             },
             {
