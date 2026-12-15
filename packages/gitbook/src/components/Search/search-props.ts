@@ -50,7 +50,6 @@ export interface SearchBaseProps {
 
 export function getSearchBaseProps(context: GitBookSiteContext): SearchBaseProps {
     const { siteSpace, visibleSections, visibleSiteSpaces } = context;
-    // @ts-expect-error -- `fullScreenSearch` isn't in the pinned @gitbook/api yet; remove when bumping it.
     const withFullScreen = context.customization.fullScreenSearch?.enabled === true;
     const sections = visibleSections
         ? encodeSearchSections({

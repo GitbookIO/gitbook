@@ -62,7 +62,6 @@ const FULL_SCREEN_SEARCH_URL = getCustomizationURL({
     ai: {
         mode: CustomizationAIMode.None,
     },
-    // @ts-expect-error -- `fullScreenSearch` isn't in the pinned @gitbook/api yet; remove when bumping it.
     fullScreenSearch: { enabled: true },
 });
 

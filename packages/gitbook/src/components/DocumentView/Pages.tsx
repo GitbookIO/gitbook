@@ -1,5 +1,4 @@
 import {
-    // @ts-expect-error -- `DocumentBlockPages` isn't in the pinned @gitbook/api yet; remove when bumping it.
     type DocumentBlockPages,
     type RevisionPage,
     RevisionPageType,
