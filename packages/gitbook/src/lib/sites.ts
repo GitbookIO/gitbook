@@ -255,18 +255,6 @@ export function findSiteSpaceByUrl(
 }
 
 /**
- * Check if a URL points to a space of the site.
- */
-export function isURLInSite(siteStructure: SiteStructure, url: string): boolean {
-    const match = findSiteSpaceByUrl(siteStructure, url);
-    // `findSiteSpaceByUrl` only matches the path, so the host is checked here.
-    return Boolean(
-        match?.siteSpace.urls.published &&
-        new URL(match.siteSpace.urls.published).host === new URL(url).host
-    );
-}
-
-/**
  * Find a site space by its spaceId in a site structure.
  */
 export function findSiteSpaceBy(

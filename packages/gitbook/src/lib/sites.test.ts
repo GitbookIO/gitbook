@@ -18,7 +18,6 @@ import {
     getLinkerForSiteSpace,
     getSiteStructureSections,
     getSiteSpacePagePaths,
-    isURLInSite,
     listAllSiteSpaces,
     resolveSiteSpaceCustomHomePage,
 } from './sites';
@@ -112,34 +111,6 @@ describe('site structure traversal', () => {
 
         expect(found?.siteSectionGroup).toBe(childGroup);
         expect(found?.siteSectionGroups).toEqual([rootGroup, firstChildGroup, childGroup]);
-    });
-});
-
-describe('isURLInSite', () => {
-    const makePublishedSiteSpace = (published: string) => ({ urls: { published } }) as SiteSpace;
-    const structure = {
-        type: 'sections',
-        structure: [
-            {
-                object: 'site-section',
-                siteSpaces: [makePublishedSiteSpace('https://docs.example.com/site/')],
-            } as SiteSection,
-            {
-                object: 'site-section',
-                siteSpaces: [makePublishedSiteSpace('https://docs.example.com/site/api')],
-            } as SiteSection,
-        ],
-    } satisfies SiteStructure;
-
-    it('matches URLs in a space of the site', () => {
-        expect(isURLInSite(structure, 'https://docs.example.com/site')).toBe(true);
-        expect(isURLInSite(structure, 'https://docs.example.com/site/api/users')).toBe(true);
-    });
-
-    it('does not match URLs outside the site', () => {
-        expect(isURLInSite(structure, 'https://docs.example.com/other-site')).toBe(false);
-        expect(isURLInSite(structure, 'https://example.com/site/api')).toBe(false);
-        expect(isURLInSite(structure, '/site/api')).toBe(false);
     });
 });
 

@@ -37,7 +37,6 @@ import {
     getFallbackSiteSpacePath,
     getLinkerForSiteSpace,
     getLocalizedTitle,
-    isURLInSite,
     listAllSiteSpaces,
 } from './sites';
 import { getRevisionTags, resolveTag } from './tags';
@@ -45,6 +44,7 @@ import type { ClassValue } from './tailwind';
 import { filterOutNullable } from './typescript';
 import { checkIsExternalURL } from './urls';
 import { PageIcon } from '@/components/PageIcon';
+import { isExternalLink } from '@/components/utils/link';
 import {
     type GitBookAnyContext,
     type GitBookSiteContext,
@@ -188,13 +188,16 @@ export async function resolveContentRef(
                     return resolved;
                 }
             }
+            const site = 'site' in context ? context.site : null;
             return {
                 href: contentRef.url,
                 text: contentRef.url,
                 active: false,
-                external:
-                    checkIsExternalURL(contentRef.url) &&
-                    !('site' in context && isURLInSite(context.structure, contentRef.url)),
+                // Every space of the site lives under its URL, or under its proxy origin.
+                external: isExternalLink(
+                    contentRef.url,
+                    site?.proxy ? `https://${site.proxy.origin}` : (site?.urls.published ?? null)
+                ),
             };
         }
 
