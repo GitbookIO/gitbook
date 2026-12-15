@@ -821,7 +821,6 @@ function getPreviewVisitorClaims(previewAPIToken: string) {
     try {
         const payload = jwtDecode<SiteAPIToken>(previewAPIToken);
         // `claims` only keeps what content can be evaluated against: free strings are left out.
-        // @ts-expect-error -- `visitorClaims` isn't in the pinned @gitbook/api yet; remove when bumping it.
         return payload.visitorClaims ?? payload.claims;
     } catch (error) {
         console.warn('Error decoding preview API token', error);

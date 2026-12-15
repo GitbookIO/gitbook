@@ -7,6 +7,7 @@ import React from 'react';
 import { Button } from '../primitives';
 import { isExternalLink } from '../utils/link';
 import { addRecentSearchQuery } from './recent-queries';
+import type { SearchResultsLayout } from './search-types';
 import { SearchPageResultItem } from './SearchPageResultItem';
 import { SearchQuestionResultItem } from './SearchQuestionResultItem';
 import { SearchRecordResultItem } from './SearchRecordResultItem';
@@ -28,6 +29,9 @@ const PLACEHOLDER_ROWS: [crumb: number, title: number, description: number][] = 
     [30, 52, 84],
     [22, 60, 76],
 ];
+
+/** Longest a result's entrance takes, its stagger included: it keeps its animation until then. */
+const RESULT_ENTRANCE_MS = 1500;
 
 export interface SearchResultsRef {
     select(): boolean;
@@ -64,30 +68,46 @@ export const SearchResults = React.forwardRef(function SearchResults(
         error: boolean;
         onResultSelect?: () => void;
         onResultHover?: (index: number) => void;
+        layout?: SearchResultsLayout;
     },
     ref: React.Ref<SearchResultsRef>
 ) {
-    const { children, id, query, results, fetching, cursor, error, onResultSelect, onResultHover } =
-        props;
+    const {
+        children,
+        id,
+        query,
+        results,
+        fetching,
+        cursor,
+        error,
+        onResultSelect,
+        onResultHover,
+        layout = 'popover',
+    } = props;
 
     const language = useLanguage();
     const { siteSpaceId } = useCurrentContent();
     const shouldAnimateResults = !query;
     const previousCursor = React.useRef<number | null>(cursor);
-    const seenResultKeys = React.useRef(new Set<string>());
+    // When each result of the query was first shown: re-rendering while it enters must not drop its animation midway.
+    const resultShownAt = React.useRef(new Map<string, number>());
     const lastQuery = React.useRef(query);
 
     if (lastQuery.current !== query) {
         lastQuery.current = query;
-        seenResultKeys.current.clear();
+        resultShownAt.current.clear();
     }
 
     const refs = React.useRef<(null | HTMLAnchorElement)[]>([]);
     const selectedByPointer = React.useRef(false);
 
     React.useEffect(() => {
+        const now = Date.now();
         for (const item of results) {
-            seenResultKeys.current.add(getResultKey(item));
+            const key = getResultKey(item);
+            if (!resultShownAt.current.has(key)) {
+                resultShownAt.current.set(key, now);
+            }
         }
     }, [results]);
 
@@ -202,7 +222,9 @@ export const SearchResults = React.forwardRef(function SearchResults(
                         {results.map((item, index) => {
                             const itemKey = getResultKey(item);
                             const shouldAnimateItem =
-                                shouldAnimateResults || !seenResultKeys.current.has(itemKey);
+                                shouldAnimateResults ||
+                                isResultEntering(resultShownAt.current.get(itemKey));
+                            const entrance = getResultEntrance({ layout, index });
                             const handleResultSelect = (
                                 event: React.MouseEvent<HTMLAnchorElement>
                             ) => {
@@ -258,12 +280,10 @@ export const SearchResults = React.forwardRef(function SearchResults(
                                             <div
                                                 className={
                                                     shouldAnimateItem
-                                                        ? 'animate-blur-in-height'
+                                                        ? entrance.className
                                                         : undefined
                                                 }
-                                                style={{
-                                                    animationDelay: `${index * 25}ms,${100 + index * 25}ms`,
-                                                }}
+                                                style={{ animationDelay: entrance.animationDelay }}
                                             >
                                                 <SearchPageResultItem
                                                     ref={(ref) => {
@@ -275,8 +295,9 @@ export const SearchResults = React.forwardRef(function SearchResults(
                                                     resultsCount={results.length}
                                                     active={index === cursor}
                                                     style={{
-                                                        animationDelay: `${index * 25}ms,${100 + index * 25}ms`,
+                                                        animationDelay: entrance.animationDelay,
                                                     }}
+                                                    layout={layout}
                                                     {...resultItemProps}
                                                 />
                                             </div>
@@ -328,12 +349,10 @@ export const SearchResults = React.forwardRef(function SearchResults(
                                             <div
                                                 className={
                                                     shouldAnimateItem
-                                                        ? 'animate-blur-in-height'
+                                                        ? entrance.className
                                                         : undefined
                                                 }
-                                                style={{
-                                                    animationDelay: `${index * 25}ms,${100 + index * 25}ms`,
-                                                }}
+                                                style={{ animationDelay: entrance.animationDelay }}
                                             >
                                                 <SearchRecordResultItem
                                                     ref={(ref) => {
@@ -346,8 +365,9 @@ export const SearchResults = React.forwardRef(function SearchResults(
                                                     resultsCount={results.length}
                                                     active={index === cursor}
                                                     style={{
-                                                        animationDelay: `${index * 25}ms,${100 + index * 25}ms`,
+                                                        animationDelay: entrance.animationDelay,
                                                     }}
+                                                    layout={layout}
                                                     {...resultItemProps}
                                                 />
                                             </div>
@@ -368,37 +388,74 @@ export const SearchResults = React.forwardRef(function SearchResults(
                     aria-busy="true"
                     className="flex animate-[fadeIn_150ms_ease-out_both,pulse_2.4s_ease-in-out_600ms_infinite] flex-col gap-1 motion-reduce:animate-none"
                 >
-                    <SearchResultsPlaceholder />
+                    <SearchResultsPlaceholder layout={layout} />
                 </div>
             ) : null}
         </output>
     );
 });
 
+/** Whether a result first shown at `shownAt`, or not shown yet, is still playing its entrance. */
+function isResultEntering(shownAt: number | undefined) {
+    return shownAt === undefined || Date.now() - shownAt < RESULT_ENTRANCE_MS;
+}
+
+/**
+ * How a result enters. In the popover, results unfold one after the other; the full-screen search
+ * fades them in where they stand, two by two.
+ */
+function getResultEntrance(input: { layout: SearchResultsLayout; index: number }): {
+    className: string;
+    animationDelay: string;
+} {
+    const { layout, index } = input;
+    if (layout === 'full-screen') {
+        return {
+            className: 'animate-blur-in',
+            animationDelay: `${Math.floor(index / 2) * 50}ms`,
+        };
+    }
+
+    return {
+        className: 'animate-blur-in-height',
+        animationDelay: `${index * 25}ms,${100 + index * 25}ms`,
+    };
+}
+
 /**
  * Loading rows shaped like a page result: breadcrumb, title and description lines in the real
  * row's box, so the first result lands where the first placeholder was.
  */
-const SearchResultsPlaceholder = () =>
-    PLACEHOLDER_ROWS.map(([crumb, title, description], index) => (
-        <div
-            key={index}
-            data-search-placeholder-row
-            aria-hidden
-            className="flex items-center gap-3 py-2 pl-3 pr-2"
-        >
-            <div className="grow">
-                <PlaceholderLine className="text-xs" barClassName="h-2" width={crumb} />
-                <PlaceholderLine
-                    className="font-heading text-base font-semibold leading-snug"
-                    barClassName="h-3.5 bg-tint-solid/3"
-                    width={title}
-                />
-                <PlaceholderLine className="h-5 text-sm" barClassName="h-2.5" width={description} />
+const SearchResultsPlaceholder = (props: { layout: SearchResultsLayout }) =>
+    PLACEHOLDER_ROWS.map(([crumb, title, description], index) => {
+        const crumbLine = <PlaceholderLine className="text-xs" barClassName="h-2" width={crumb} />;
+        return (
+            <div
+                key={index}
+                data-search-placeholder-row
+                aria-hidden
+                className="flex items-center gap-3 py-2 pl-3 pr-2"
+            >
+                <div className="grow">
+                    {props.layout === 'full-screen' ? null : crumbLine}
+                    <PlaceholderLine
+                        className="font-heading text-base font-semibold leading-snug"
+                        barClassName="h-3.5 bg-tint-solid/3"
+                        width={title}
+                    />
+                    <PlaceholderLine
+                        className="h-5 text-sm"
+                        barClassName="h-2.5"
+                        width={description}
+                    />
+                    {props.layout === 'full-screen' ? (
+                        <div className="mt-1">{crumbLine}</div>
+                    ) : null}
+                </div>
+                <div className="size-7 shrink-0" />
             </div>
-            <div className="size-7 shrink-0" />
-        </div>
-    ));
+        );
+    });
 
 /** One text line of a placeholder row: the line box of the real text, with a bar inside it. */
 const PlaceholderLine = (props: { className: string; barClassName: string; width: number }) => (

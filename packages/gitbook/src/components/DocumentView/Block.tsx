@@ -115,7 +115,6 @@ export function Block<T extends DocumentBlock>(props: BlockProps<T>) {
                 return <Update {...props} block={block} />;
             case 'prompt':
                 return <Prompt {...props} block={block} />;
-            // @ts-expect-error -- `pages` isn't in the pinned @gitbook/api yet; remove when bumping it.
             case 'pages':
                 return <Pages {...props} block={block} />;
             case 'if':
@@ -175,7 +174,6 @@ export function BlockSkeleton(props: { block: DocumentBlock; style: ClassValue }
         case 'stepper':
         case 'reusable-content':
         case 'columns':
-        // @ts-expect-error -- `pages` isn't in the pinned @gitbook/api yet; remove when bumping it.
         case 'pages':
             return <SkeletonCard id={id} style={style} />;
         case 'embed':

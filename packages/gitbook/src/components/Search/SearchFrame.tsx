@@ -140,6 +140,7 @@ export function SearchFrame(props: {
                                           active={cursor === results.length + index}
                                           onHover={() => onResultHover?.(results.length + index)}
                                           onSelect={onResultSelect}
+                                          className="gutter-stable rounded-none! shrink-0 overflow-y-scroll border-t border-tint-subtle pl-6 pr-5"
                                       />
                                   ))
                                 : null}

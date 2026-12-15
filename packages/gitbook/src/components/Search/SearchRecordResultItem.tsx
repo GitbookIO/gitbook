@@ -4,7 +4,7 @@ import { Icon } from '@gitbook/icons';
 
 import { Favicon } from '../utils';
 import { HighlightQuery } from './HighlightQuery';
-import type { ComputedRecordResult, SearchResultSource } from './search-types';
+import type { ComputedRecordResult, SearchResultSource, SearchResultsLayout } from './search-types';
 import { SearchResultItem } from './SearchResultItem';
 import { tString, useLanguage } from '@/intl/client';
 
@@ -16,10 +16,20 @@ export const SearchRecordResultItem = React.forwardRef(function SearchRecordResu
         resultsCount: number;
         active: boolean;
         style?: React.CSSProperties;
+        layout?: SearchResultsLayout;
     },
     ref: React.Ref<HTMLAnchorElement>
 ) {
-    const { query, item, active, position, resultsCount, style, ...rest } = props;
+    const {
+        query,
+        item,
+        active,
+        position,
+        resultsCount,
+        style,
+        layout = 'popover',
+        ...rest
+    } = props;
     const language = useLanguage();
 
     const domain = getDomain(item.href);
@@ -51,6 +61,7 @@ export const SearchRecordResultItem = React.forwardRef(function SearchRecordResu
             insights={insights}
             aria-label={tString(language, 'search_page_result_title', item.title)}
             style={{ ...style }}
+            withChevron={layout !== 'full-screen'}
             {...rest}
         >
             <p className="line-clamp-2 text-base font-semibold leading-snug text-tint-strong">
