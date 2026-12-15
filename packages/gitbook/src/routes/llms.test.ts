@@ -96,6 +96,9 @@ function createRootContext(
             spaceBasePath: '/docs/',
         }),
         dataFetcher: {
+            getSpace: async ({ spaceId }: { spaceId: string }) => ({
+                data: { id: spaceId, revision: `revision-${spaceId.replace('space-', '')}` },
+            }),
             getRevision: async ({ spaceId }: { spaceId: string }) => ({
                 data: { pages: revisions[spaceId.replace('space-', '')] },
             }),
@@ -294,5 +297,100 @@ describe('serveLLMsTxt', () => {
         const child = await (await serveLLMsTxt(withSection(context, reference, revisions))).text();
         expect(child).toContain('agentic ask interface');
         expect(parseFileLinks(child)).toHaveLength(600);
+    });
+
+    it('fetches live revisions via getSpace for non-root site spaces instead of trusting siteSpace.space.revision', async () => {
+        const referenceSpace = siteSpace('reference-en', { path: 'en', default: true });
+        const context = createRootContext(
+            [
+                section('guides', {
+                    path: 'guides',
+                    default: true,
+                    siteSpaces: [siteSpace('guides-en', { path: 'en', default: true })],
+                }),
+                section('reference', {
+                    path: 'reference',
+                    siteSpaces: [referenceSpace],
+                }),
+            ],
+            {
+                'guides-en': pages('guides', 1),
+                'reference-en': [],
+            }
+        );
+
+        const getSpace = mock(async ({ spaceId }: { spaceId: string }) => ({
+            data: { id: spaceId, revision: 'fresh-revision' },
+        }));
+        const getRevision = mock(async ({ revisionId }: { revisionId: string }) => ({
+            data: {
+                pages:
+                    revisionId === 'fresh-revision'
+                        ? pages('fresh-reference', 1)
+                        : pages('stale-reference', 1),
+            },
+        }));
+
+        context.shareKey = 'share-1';
+        context.dataFetcher = {
+            getSpace,
+            getRevision,
+        } as unknown as GitBookSiteContext['dataFetcher'];
+
+        const output = await (await serveLLMsTxt(context)).text();
+
+        expect(getSpace).toHaveBeenCalledWith({
+            spaceId: referenceSpace.space.id,
+            shareKey: 'share-1',
+        });
+        expect(getRevision).toHaveBeenCalledWith({
+            spaceId: referenceSpace.space.id,
+            revisionId: 'fresh-revision',
+        });
+        expect(output).toContain('fresh-reference page 0');
+        expect(output).not.toContain('stale-reference page 0');
+    });
+
+    it('uses siteSpace.space.revision directly when siteRevision is set', async () => {
+        const referenceSpace = siteSpace('reference-en', { path: 'en', default: true });
+        const context = createRootContext(
+            [
+                section('guides', {
+                    path: 'guides',
+                    default: true,
+                    siteSpaces: [siteSpace('guides-en', { path: 'en', default: true })],
+                }),
+                section('reference', {
+                    path: 'reference',
+                    siteSpaces: [referenceSpace],
+                }),
+            ],
+            {
+                'guides-en': pages('guides', 1),
+                'reference-en': [],
+            }
+        );
+
+        const getSpace = mock(async ({ spaceId }: { spaceId: string }) => ({
+            data: { id: spaceId, revision: 'fresh-revision' },
+        }));
+        const getRevision = mock(async () => ({
+            data: { pages: pages('pinned-reference', 1) },
+        }));
+
+        context.siteRevision = 'site-rev-1';
+        context.dataFetcher = {
+            getSpace,
+            getRevision,
+        } as unknown as GitBookSiteContext['dataFetcher'];
+
+        const output = await (await serveLLMsTxt(context)).text();
+
+        expect(getSpace).not.toHaveBeenCalled();
+        expect(getRevision).toHaveBeenCalledWith({
+            spaceId: referenceSpace.space.id,
+            revisionId: referenceSpace.space.revision,
+        });
+        expect(output).toContain('pinned-reference page 0');
     });
 });
