@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import * as nextCache from 'next/cache';
 import {
     MutableRequestCookiesAdapter,
     RequestCookiesAdapter,
@@ -9,7 +10,7 @@ import { createHmac } from 'node:crypto';
 
 import { middleware } from './middleware';
 import { getPagePathFromParams, getSiteURLDataFromParams } from '@/app/utils';
-import { getBaseContext } from '@/lib/context';
+import { fetchSiteContextByURLLookup, getBaseContext } from '@/lib/context';
 import { getVisitorAuthBasePath } from '@/lib/data/visitor';
 import * as env from '@/lib/env';
 import { GITBOOK_API_URL } from '@/lib/env';
@@ -345,8 +346,11 @@ describe('Numbered site previews', () => {
     ])(
         'resolves the latest revision during rendering for %s content',
         async (kind, baseURL, pagePath) => {
-            const requested = new URL('review/42/api/' + pagePath + '?view=compact', baseURL);
-            const siteBasePath = new URL('review/42/', baseURL).pathname;
+            const requested = new URL(
+                '~/change-requests/42/api/' + pagePath + '?view=compact',
+                baseURL
+            );
+            const siteBasePath = new URL('~/change-requests/42/', baseURL).pathname;
             const basePath = new URL('./', requested).pathname;
             const request = new NextRequest(requested, {
                 headers: { 'x-forwarded-host': requested.host },
@@ -359,8 +363,12 @@ describe('Numbered site previews', () => {
                 RequestCookiesAdapter.seal(request.cookies)
             );
 
+            const cacheTag = spyOn(nextCache, 'cacheTag').mockImplementation(() => {});
+            const cacheLife = spyOn(nextCache, 'cacheLife').mockImplementation(() => {});
+
             try {
-                for (const [visit, siteRevision] of ['rev_first', 'rev_second'].entries()) {
+                for (const siteRevision of ['rev_first', 'rev_second']) {
+                    const initialCalls = fetchSpy.mock.calls.length;
                     fetchSpy.mockResolvedValueOnce(
                         Response.json({
                             site: 'site_foo',
@@ -380,7 +388,7 @@ describe('Numbered site previews', () => {
 
                     const response = await middleware(request);
 
-                    expect(fetchSpy).toHaveBeenCalledTimes(visit * 2 + 1);
+                    expect(fetchSpy).toHaveBeenCalledTimes(initialCalls + 1);
                     expect(response.headers.get('location')).toBeNull();
                     expect(response.headers.get('cache-control')).toBe('private, no-store');
                     expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
@@ -406,26 +414,67 @@ describe('Numbered site previews', () => {
                     });
                     expect(siteURLData.siteRevision).toBeUndefined();
 
-                    fetchSpy.mockResolvedValueOnce(Response.json({ number: 42, siteRevision }));
-                    const context = await getBaseContext({
+                    const baseContext = getBaseContext({
                         siteURL: requested,
                         siteURLData,
                         urlMode: 'url-host',
                     });
+                    expect(fetchSpy).toHaveBeenCalledTimes(initialCalls + 1);
+
+                    const space = {
+                        id: 'space',
+                        organization: 'org_foo',
+                        revision: 'live_revision',
+                    };
+                    const sourceRevision = `space_${siteRevision}`;
+                    fetchSpy.mockImplementation(async (input, init) => {
+                        const path = new URL(String(input)).pathname;
+                        if (path.endsWith('/sites/site_foo/change-requests/42')) {
+                            expect(new Headers(init?.headers).get('authorization')).toBe(
+                                'Bearer scoped-content-token'
+                            );
+                            expect(init?.cache).toBe('no-store');
+                            return Response.json({ number: 42, siteRevision });
+                        }
+                        if (path.endsWith('/sites/site_foo/published')) {
+                            return Response.json({
+                                site: { urls: {} },
+                                structure: {
+                                    type: 'siteSpaces',
+                                    structure: [{ id: 'variant', space }],
+                                },
+                                customizations: { site: {}, siteSpaces: {} },
+                                scripts: [],
+                            });
+                        }
+                        if (path.endsWith('/spaces/space')) {
+                            return Response.json(space);
+                        }
+                        if (
+                            path.endsWith(`/sites/site_foo/revisions/${siteRevision}/content/space`)
+                        ) {
+                            return Response.json({
+                                id: `computed_${sourceRevision}`,
+                                type: 'computed',
+                                sourceRevision,
+                                pages: [],
+                            });
+                        }
+                        throw new Error(`Unexpected preview API request to ${path}`);
+                    });
+
+                    const context = await fetchSiteContextByURLLookup(baseContext, siteURLData);
 
                     expect(context.siteChangeRequest).toMatchObject({ number: 42, siteRevision });
-                    const [revisionURL, revisionRequest] = fetchSpy.mock.calls[visit * 2 + 1]!;
-                    expect(new URL(String(revisionURL)).pathname.split('/').at(-1)).toBe('42');
-                    expect(new Headers(revisionRequest?.headers).get('authorization')).toBe(
-                        'Bearer scoped-content-token'
-                    );
-                    expect(revisionRequest?.cache).toBe('no-store');
+                    expect(context.siteRevision).toBeUndefined();
+                    expect(context.revisionId).toBe(sourceRevision);
+                    expect(fetchSpy).toHaveBeenCalledTimes(initialCalls + 5);
                 }
             } finally {
                 cookies.mockRestore();
+                cacheTag.mockRestore();
+                cacheLife.mockRestore();
             }
-
-            expect(fetchSpy).toHaveBeenCalledTimes(4);
         }
     );
 });

@@ -260,7 +260,7 @@ export type GitBookPageContext = (GitBookSpaceContext | GitBookSiteContext) & {
 /**
  * Get the base context for a request on a site.
  */
-export async function getBaseContext(input: {
+export function getBaseContext(input: {
     siteURL: URL | string;
     siteURLData: SiteURLData;
     urlMode: 'url' | 'url-host';
@@ -272,38 +272,16 @@ export async function getBaseContext(input: {
         throw new Error('Missing site API token');
     }
 
-    const baseDataFetcher = createDataFetcher({ apiToken: siteURLData.apiToken });
-    let siteChangeRequest: SiteChangeRequest | undefined;
-    if (siteURLData.siteChangeRequestNumber) {
-        const response = await baseDataFetcher.getSiteChangeRequest({
-            organizationId: siteURLData.organization,
-            siteId: siteURLData.site,
-            changeRequestNumber: siteURLData.siteChangeRequestNumber,
-        });
-        if (response.error?.code === 401) {
-            unauthorized();
-        }
-        if (response.error?.code === 403) {
-            forbidden();
-        }
-        const changeRequest = getDataOrNull(response);
-        if (!changeRequest?.siteRevision) {
-            notFound();
-        }
-        siteChangeRequest = changeRequest;
-    }
-
-    const siteRevisionId = siteChangeRequest?.siteRevision ?? siteURLData.siteRevision;
-    const dataFetcher = siteRevisionId
-        ? createDataFetcher({
-              apiToken: siteURLData.apiToken,
-              siteRevision: {
+    const dataFetcher = createDataFetcher({
+        apiToken: siteURLData.apiToken,
+        siteRevision: siteURLData.siteRevision
+            ? {
                   organizationId: siteURLData.organization,
                   siteId: siteURLData.site,
-                  siteRevisionId,
-              },
-          })
-        : baseDataFetcher;
+                  siteRevisionId: siteURLData.siteRevision,
+              }
+            : undefined,
+    });
 
     const linkerInput: SiteLinkerInput = {
         urlMode,
@@ -339,7 +317,6 @@ export async function getBaseContext(input: {
         linker,
         imageResizer,
         directSearch,
-        siteChangeRequest,
     };
 }
 
@@ -363,6 +340,7 @@ export async function fetchSiteContextByURLLookup(
         isFallback: data.isFallback ?? false,
         noIndexSearch: data.noIndexSearch ?? false,
         siteRevision: data.siteRevision,
+        siteChangeRequestNumber: data.siteChangeRequestNumber,
         isLoggedInVisitor: data.isLoggedInVisitor ?? false,
         preview: data.preview ?? false,
         displayAgentInstructions: data.displayAgentInstructions,
@@ -388,6 +366,7 @@ export async function fetchSiteContextByIds(
         isFallback: boolean;
         noIndexSearch: boolean;
         siteRevision?: string;
+        siteChangeRequestNumber?: number;
         isLoggedInVisitor: boolean;
         preview: boolean;
         displayAgentInstructions?: boolean;
@@ -404,7 +383,16 @@ export async function fetchSiteContextByIds(
                 siteShareKey: ids.shareKey,
             })
         ),
-        fetchSpaceContextByIds(baseContext, ids),
+        fetchSpaceContextByIds(baseContext, {
+            ...ids,
+            siteChangeRequest: ids.siteChangeRequestNumber
+                ? {
+                      organizationId: ids.organization,
+                      siteId: ids.site,
+                      changeRequestNumber: ids.siteChangeRequestNumber,
+                  }
+                : undefined,
+        }),
     ]);
     const { site: orgSite, structure: siteStructure, customizations, scripts } = publishedSite;
 
@@ -416,14 +404,14 @@ export async function fetchSiteContextByIds(
             publicChangeRequestPreviews,
             preview: ids.preview,
             changeRequest: ids.changeRequest,
-            siteChangeRequest: baseContext.siteChangeRequest?.number,
+            siteChangeRequest: ids.siteChangeRequestNumber,
             revision: ids.revision,
         })
     ) {
         getLogger().info('Refused disabled published preview', {
             site: ids.site,
             selector:
-                ids.changeRequest || baseContext.siteChangeRequest ? 'change-request' : 'revision',
+                ids.changeRequest || ids.siteChangeRequestNumber ? 'change-request' : 'revision',
         });
         notFound();
     }
@@ -525,7 +513,7 @@ export async function fetchSiteContextByIds(
         ...spaceContext,
         // Only the site's own spaces are read at the site revision it previews.
         dataFetcher:
-            ids.siteRevision || baseContext.siteChangeRequest
+            ids.siteRevision || spaceContext.siteChangeRequest
                 ? spaceContext.dataFetcher.withSiteRevisionSpaces(
                       listAllSiteSpaces(siteStructure).map((entry) => entry.space.id)
                   )
@@ -615,9 +603,13 @@ export async function fetchSpaceContextByIds(
         changeRequest: string | undefined;
         revision: string | undefined;
         revisionMetadata?: boolean;
+        siteChangeRequest?: Parameters<GitBookDataFetcher['getSiteChangeRequest']>[0];
     }
 ): Promise<GitBookSpaceContext> {
-    const { dataFetcher } = baseContext;
+    const context = ids.siteChangeRequest
+        ? await fetchSiteChangeRequestContext(baseContext, ids.siteChangeRequest)
+        : baseContext;
+    const { dataFetcher } = context;
 
     const [space, changeRequest] = await Promise.all([
         throwIfDataError(
@@ -659,13 +651,14 @@ export async function fetchSpaceContextByIds(
         notFound();
     }
 
+    const sourceRevisionId = revision.type === 'computed' ? revision.sourceRevision : revision.id;
     return {
-        ...baseContext,
+        ...context,
         organizationId: space.organization,
         locale: space.language,
         space,
         revision,
-        revisionId,
+        revisionId: context.siteChangeRequest ? sourceRevisionId : revisionId,
         changeRequest,
         shareKey: ids.shareKey,
     };
@@ -726,6 +719,34 @@ export function filterSectionsAndGroupsWithHiddenSiteSpaces(
             }
         })
         .filter((entry): entry is SiteStructureNode => Boolean(entry));
+}
+
+async function fetchSiteChangeRequestContext(
+    baseContext: GitBookBaseContext,
+    selector: Parameters<GitBookDataFetcher['getSiteChangeRequest']>[0]
+): Promise<GitBookBaseContext> {
+    const { dataFetcher } = baseContext;
+    const response = await dataFetcher.getSiteChangeRequest(selector);
+    if (response.error?.code === 401) {
+        unauthorized();
+    }
+    if (response.error?.code === 403) {
+        forbidden();
+    }
+    const siteChangeRequest = getDataOrNull(response);
+    if (!siteChangeRequest?.siteRevision) {
+        notFound();
+    }
+
+    return {
+        ...baseContext,
+        siteChangeRequest,
+        dataFetcher: dataFetcher.withSiteRevision({
+            organizationId: selector.organizationId,
+            siteId: selector.siteId,
+            siteRevisionId: siteChangeRequest.siteRevision,
+        }),
+    };
 }
 
 /**

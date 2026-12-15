@@ -120,7 +120,7 @@ describe('computePublishedSearchResults', () => {
         ['url', false],
         ['url', true],
     ] as const)('gives the route results (%s, embedded: %p)', async (urlMode, asEmbeddable) => {
-        const context = await getBaseContext({
+        const context = getBaseContext({
             siteURL: 'https://docs.example.com/api/',
             siteURLData: {
                 organization: 'org_1',

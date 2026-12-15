@@ -11,7 +11,12 @@ import { getCacheTag, getComputedContentSourceCacheTags } from '@gitbook/cache-t
 
 import { cache } from '../cache';
 import { DataFetcherError, wrapDataFetcherError } from './errors';
-import type { DataFetcherResponse, GitBookDataFetcher, SiteChangeRequest } from './types';
+import type {
+    DataFetcherResponse,
+    DataFetcherSiteRevision,
+    GitBookDataFetcher,
+    SiteChangeRequest,
+} from './types';
 import { GITBOOK_API_TOKEN, GITBOOK_API_URL, GITBOOK_USER_AGENT } from '@/lib/env';
 import { toSearchSiteContentBody } from '@/lib/search-results';
 import { trace } from '@/lib/tracing';
@@ -26,20 +31,6 @@ interface DataFetcherInput {
      * Site revision being previewed. The site's spaces and OpenAPI specs are read at it.
      */
     siteRevision?: DataFetcherSiteRevision;
-}
-
-/**
- * A site revision, as a preview URL resolves it.
- */
-export interface DataFetcherSiteRevision {
-    organizationId: string;
-    siteId: string;
-    siteRevisionId: string;
-    /**
-     * Spaces of the site, read at the site revision. Other spaces are read live. Until the site
-     * structure is known, every space is read at the site revision.
-     */
-    spaceIds?: string[];
 }
 
 /**
@@ -68,6 +59,10 @@ export function createDataFetcher(
                 ...input,
                 apiToken,
             });
+        },
+
+        withSiteRevision(siteRevision) {
+            return createDataFetcher({ ...input, siteRevision });
         },
 
         withSiteRevisionSpaces(spaceIds) {
@@ -625,7 +620,7 @@ const getChangeRequest = cache(
     }
 );
 
-// Share the read within a render. The branch head can change between requests.
+// Cache for the render only so a later request can see an updated change request head.
 const getSiteChangeRequest = cache(
     async (
         apiToken: string | null,

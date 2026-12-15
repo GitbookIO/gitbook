@@ -22,6 +22,20 @@ export type DataFetcherResponse<T> =
 export type SiteChangeRequest = api.SiteChangeRequest & { siteRevision?: string };
 
 /**
+ * A site revision, as a preview URL resolves it.
+ */
+export interface DataFetcherSiteRevision {
+    organizationId: string;
+    siteId: string;
+    siteRevisionId: string;
+    /**
+     * Spaces of the site, read at the site revision. Other spaces are read live. Until the site
+     * structure is known, every space is read at the site revision.
+     */
+    spaceIds?: string[];
+}
+
+/**
  * Generic fetcher for GitBook data.
  * It is used between v1 and v2.
  */
@@ -35,6 +49,9 @@ export interface GitBookDataFetcher {
      * Create a data fetcher authenticated with a specific token.
      */
     withToken(input: { apiToken: string }): GitBookDataFetcher;
+
+    /** Create a data fetcher that reads site content at a pinned site revision. */
+    withSiteRevision(siteRevision: DataFetcherSiteRevision): GitBookDataFetcher;
 
     /**
      * Create a data fetcher that reads only these spaces at the site revision it previews, and
