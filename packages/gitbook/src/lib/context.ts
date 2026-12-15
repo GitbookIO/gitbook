@@ -535,11 +535,12 @@ export async function fetchSiteContextForSiteSpace(
         throw new Error(`Site space "${siteSpace.id}" not found in site structure`);
     }
 
+    // Omit revision so fetchSpaceContextByIds uses the space's live revision rather than the site-cached one.
     const spaceContext = await fetchSpaceContextByIds(baseContext, {
         space: siteSpace.space.id,
         shareKey: baseContext.shareKey,
         changeRequest: undefined,
-        revision: siteSpace.space.revision,
+        revision: undefined,
     });
 
     const siteSpaces =

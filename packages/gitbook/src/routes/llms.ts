@@ -1,7 +1,13 @@
 import assertNever from 'assert-never';
 import type { ListItem, Paragraph, PhrasingContent, RootContent } from 'mdast';
 
-import type { RevisionPageDocument, RevisionPageGroup, SiteSection, SiteSpace } from '@gitbook/api';
+import type {
+    Revision,
+    RevisionPageDocument,
+    RevisionPageGroup,
+    SiteSection,
+    SiteSpace,
+} from '@gitbook/api';
 
 import { renderSiteAgentInstructionsText } from '@/lib/ask-prompt';
 import {
@@ -238,15 +244,7 @@ async function getNodeFromSiteSpace(
         return null;
     }
 
-    const revision =
-        siteSpace.id === context.siteSpace.id
-            ? context.revision
-            : await throwIfDataError(
-                  context.dataFetcher.getRevision({
-                      spaceId: siteSpace.space.id,
-                      revisionId: siteSpace.space.revision,
-                  })
-              );
+    const revision = await getSiteSpaceRevision(context, siteSpace);
     const siteSpacePath = getFallbackSiteSpacePath(context, siteSpace);
     const linker = context.linker.withOtherSiteSpace({ spaceBasePath: siteSpacePath });
 
@@ -256,6 +254,34 @@ async function getNodeFromSiteSpace(
         indexURL: getLLMsTxtURLForPath(context, siteSpacePath),
         children: getNodesFromPageTree(getIndexablePageTree(revision.pages), linker),
     };
+}
+
+async function getSiteSpaceRevision(
+    context: GitBookSiteContext,
+    siteSpace: SiteSpace
+): Promise<Revision> {
+    if (siteSpace.id === context.siteSpace.id) {
+        return context.revision;
+    }
+
+    // Site structure is cached at the site level, so fetch the space for its current revision and cache tag.
+    const revisionId = context.siteRevision
+        ? siteSpace.space.revision
+        : (
+              await throwIfDataError(
+                  context.dataFetcher.getSpace({
+                      spaceId: siteSpace.space.id,
+                      shareKey: context.shareKey,
+                  })
+              )
+          ).revision;
+
+    return throwIfDataError(
+        context.dataFetcher.getRevision({
+            spaceId: siteSpace.space.id,
+            revisionId,
+        })
+    );
 }
 
 function getNodesFromPageTree(entries: PageTreeEntry[], linker: GitBookLinker): LLMsIndexNode[] {
