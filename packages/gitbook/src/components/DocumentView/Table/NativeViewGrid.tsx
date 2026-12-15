@@ -167,7 +167,8 @@ function NativeViewGridBody(
         <TableHoverTable
             className={tcls(
                 'w-full table-fixed border-separate border-spacing-0',
-                '[&>tbody>tr>td[data-table-hovered]]:bg-tint-hover',
+                // Keep authored cell colors visible while the row is hovered.
+                '[&>tbody>tr>td[data-table-hovered]:not([data-cell-background])]:bg-tint-hover',
                 '[&>tbody>tr+tr>td]:border-t',
                 '[&>tbody+tbody>tr:first-child>td]:border-t'
             )}
@@ -228,6 +229,10 @@ function NativeViewGridBody(
                                         cellMerge && cellMerge.merge.colSpan > 1
                                             ? cellMerge.merge.colSpan
                                             : undefined;
+                                    const backgroundClassName = getCellBackgroundClassName(
+                                        record[1],
+                                        column
+                                    );
                                     return (
                                         <td
                                             key={column}
@@ -237,6 +242,9 @@ function NativeViewGridBody(
                                             aria-colspan={colSpan}
                                             {...getCommentCellProps(context, recordId, column)}
                                             data-table-row-start={recordIndex}
+                                            data-cell-background={
+                                                backgroundClassName ? '' : undefined
+                                            }
                                             data-table-row-end={
                                                 recordIndex + (cellMerge?.merge.rowSpan ?? 1) - 1
                                             }
@@ -249,7 +257,7 @@ function NativeViewGridBody(
                                                 isStickyFirstColumn
                                                     ? 'sticky left-0 z-10 bg-tint-base'
                                                     : undefined,
-                                                getCellBackgroundClassName(record[1], column)
+                                                backgroundClassName
                                             )}
                                         >
                                             <RecordColumnValue

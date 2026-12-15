@@ -16,20 +16,14 @@ import { backgroundColorToStyle } from '@/lib/colors';
 import type { ClassValue } from '@/lib/tailwind';
 
 /**
- * Temporary compatibility type until the published `@gitbook/api` includes cell backgrounds.
- */
-type DocumentTableRecordWithBackgrounds = DocumentTableRecord & {
-    backgrounds?: Record<string, DocumentTextColor>;
-};
-
-/**
  * Get the classes for the background color of a cell. A merged cell takes its anchor cell's.
  */
 export function getCellBackgroundClassName(
     record: DocumentTableRecord,
     definitionId: string
 ): ClassValue {
-    const background = (record as DocumentTableRecordWithBackgrounds).backgrounds?.[definitionId];
+    // @ts-expect-error -- `backgrounds` isn't in the pinned @gitbook/api yet; remove when bumping it.
+    const background: DocumentTextColor | undefined = record.backgrounds?.[definitionId];
     return background ? backgroundColorToStyle[background] : undefined;
 }
 
