@@ -6,7 +6,6 @@ import type { GitBookSiteContext } from '@/lib/context';
  * Whether the site serves its MCP endpoint.
  */
 export function isSiteMcpEnabled(context: Pick<GitBookSiteContext, 'customization'>): boolean {
-    // @ts-expect-error -- `mcp` isn't in the pinned @gitbook/api yet; remove when bumping it.
     return context.customization.mcp?.enabled === true;
 }
 

@@ -468,11 +468,7 @@ export function getLocalizedDescription(
  * Get the description of the site, in the language of the current site space.
  */
 export function getSiteDescription(context: GitBookSiteContext): string | undefined {
-    return getLocalizedDescription(
-        // @ts-expect-error -- `description` isn't in the pinned @gitbook/api yet; remove when bumping it.
-        context.customization,
-        context.locale
-    );
+    return getLocalizedDescription(context.customization, context.locale);
 }
 
 /**

@@ -3,7 +3,7 @@ import { type JwtPayload, jwtDecode } from 'jwt-decode';
 import { type NextRequest, NextResponse } from 'next/server';
 import hash from 'object-hash';
 
-import type { SiteVisitorPayload } from '@gitbook/api';
+import type { SiteAPIToken, SiteVisitorPayload } from '@gitbook/api';
 
 import {
     MAX_CHUNKED_COOKIE_LENGTH,
@@ -766,8 +766,18 @@ export function getVisitorAuthCookieMaxAge(decoded: JwtPayload): number {
 
 /**
  * Handler for the /~gitbook/visitor middleware route to expose visitor data.
+ * A site preview passes its API token, which carries the claims of the visitor it previews.
  */
-export function serveVisitorClaimsDataRequest(request: NextRequest, siteRequestURL: URL) {
+export function serveVisitorClaimsDataRequest(
+    request: NextRequest,
+    siteRequestURL: URL,
+    previewAPIToken?: string
+) {
+    const previewClaims = previewAPIToken ? getPreviewVisitorClaims(previewAPIToken) : undefined;
+    if (previewClaims) {
+        return NextResponse.json({ visitor: { claims: { unsigned: {}, ...previewClaims } } });
+    }
+
     const { visitorToken, unsignedClaims } = getVisitorData({
         cookies: request.cookies.getAll(),
         headers: request.headers,
@@ -805,4 +815,16 @@ export function serveVisitorClaimsDataRequest(request: NextRequest, siteRequestU
     }
 
     return NextResponse.json(visitorClaims);
+}
+
+function getPreviewVisitorClaims(previewAPIToken: string) {
+    try {
+        const payload = jwtDecode<SiteAPIToken>(previewAPIToken);
+        // `claims` only keeps what content can be evaluated against: free strings are left out.
+        // @ts-expect-error -- `visitorClaims` isn't in the pinned @gitbook/api yet; remove when bumping it.
+        return payload.visitorClaims ?? payload.claims;
+    } catch (error) {
+        console.warn('Error decoding preview API token', error);
+        return undefined;
+    }
 }
