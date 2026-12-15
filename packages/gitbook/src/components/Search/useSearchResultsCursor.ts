@@ -5,9 +5,11 @@ export function useSearchResultsCursor(props: {
     fetching: boolean;
     resultCount: number;
     totalCount: number;
+    /** The rows after the results (Ask) are shown above them, so the arrows reach them first. */
+    askFirst?: boolean;
 }) {
     const [cursor, setCursor] = React.useState<number | null>(null);
-    const { query, fetching, resultCount, totalCount } = props;
+    const { query, fetching, resultCount, totalCount, askFirst = false } = props;
 
     React.useEffect(() => {
         if (!query) {
@@ -63,10 +65,18 @@ export function useSearchResultsCursor(props: {
                     return 0;
                 }
 
-                return Math.max(Math.min(prev + delta, totalCount - 1), 0);
+                if (!askFirst) {
+                    return Math.max(Math.min(prev + delta, totalCount - 1), 0);
+                }
+
+                // Move in the order shown: the Ask rows, then the results.
+                const askCount = totalCount - resultCount;
+                const position = prev >= resultCount ? prev - resultCount : prev + askCount;
+                const next = Math.max(Math.min(position + delta, totalCount - 1), 0);
+                return next < askCount ? resultCount + next : next - askCount;
             });
         },
-        [totalCount]
+        [totalCount, resultCount, askFirst]
     );
 
     return {

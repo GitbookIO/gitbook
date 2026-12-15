@@ -67,7 +67,8 @@ export function EmbeddableSearch(props: EmbeddableSearchProps) {
         withSearchAI,
         scopeControl,
     } = useSearchController(
-        { ...searchProps, asEmbeddable: hasDocsTab },
+        // The embed shows the popover's frame, even for a site with the full-screen search.
+        { ...searchProps, asEmbeddable: hasDocsTab, withFullScreen: false },
         { restoreLastQueryOnMount: true }
     );
 

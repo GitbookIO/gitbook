@@ -15,13 +15,20 @@ import {
 } from './last-query';
 import { getLastSearchScope, isCustomSearchScope, setLastSearchScope } from './last-scope';
 import { addRecentSearchQuery } from './recent-queries';
+import { getSearchFilterSections, getSearchFilterSiteSpaceIds } from './search-filters';
 import {
     findSearchSectionItem,
     getSearchSectionItemSiteSpaceIds,
     type SearchBaseProps,
 } from './search-props';
 import type { SearchResultsRef } from './SearchResults';
-import { type SearchState, useSearchState, useSetSearchState } from './useSearch';
+import {
+    type SearchState,
+    useCloseSearchEntry,
+    useSearchState,
+    useSetSearchState,
+} from './useSearch';
+import { useSearchFilters } from './useSearchFilters';
 import { useSearchResults } from './useSearchResults';
 import { useSearchResultsCursor } from './useSearchResultsCursor';
 import { useCurrentContent } from '@/components/hooks';
@@ -84,9 +91,23 @@ function useFilteredSiteSpaceIds(props: {
  */
 function getOpeningScope(prev: SearchState | null, siteId: string) {
     if (prev && isCustomSearchScope(prev)) {
-        return { scope: prev.scope, section: prev.section ?? null };
+        return {
+            scope: prev.scope,
+            section: prev.section ?? null,
+            sections: prev.sections ?? null,
+            variants: prev.variants ?? null,
+            langs: prev.langs ?? null,
+        };
     }
-    return getLastSearchScope(siteId) ?? { scope: 'default' as const, section: null };
+    return (
+        getLastSearchScope(siteId) ?? {
+            scope: 'default' as const,
+            section: null,
+            sections: null,
+            variants: null,
+            langs: null,
+        }
+    );
 }
 
 /**
@@ -95,11 +116,15 @@ function getOpeningScope(prev: SearchState | null, siteId: string) {
 function useSaveURLSearchScope(state: SearchState | null, siteId: string) {
     const scope = state?.scope;
     const section = state?.section ?? null;
+    const sections = state?.sections ?? null;
+    const variants = state?.variants ?? null;
+    const langs = state?.langs ?? null;
     React.useEffect(() => {
-        if (scope && isCustomSearchScope({ scope, section })) {
-            setLastSearchScope(siteId, { scope, section });
+        const value = { section, sections, variants, langs };
+        if (scope && isCustomSearchScope({ scope, ...value })) {
+            setLastSearchScope(siteId, { scope, ...value });
         }
-    }, [siteId, scope, section]);
+    }, [siteId, scope, section, sections, variants, langs]);
 }
 
 /** Edits that complete a query rather than continue typing it. */
@@ -171,6 +196,7 @@ function useSearchKeyboardNavigation(props: {
     flush: () => void;
     resultsRef: React.RefObject<SearchResultsRef | null>;
     askCount: number;
+    askFirst: boolean;
     onAskSelect: (index: number) => void;
 }) {
     const {
@@ -183,6 +209,7 @@ function useSearchKeyboardNavigation(props: {
         flush,
         resultsRef,
         askCount,
+        askFirst,
         onAskSelect,
     } = props;
     // Enter pressed before the answer arrived: open the top result of this exact query and scope,
@@ -197,6 +224,7 @@ function useSearchKeyboardNavigation(props: {
         fetching,
         resultCount: results.length,
         totalCount: results.length + askCount,
+        askFirst,
     });
 
     const onInputKeyDown = React.useCallback(
@@ -285,11 +313,14 @@ export function useSearchController(
         onNonDefaultVersion,
         siteSpaces,
         searchURL,
+        withFullScreen,
+        variants,
     } = props;
 
     const { assistants, config } = useAI();
     const state = useSearchState();
     const setSearchState = useSetSearchState();
+    const closeSearchEntry = useCloseSearchEntry();
     const router = useRouter();
     const trackEvent = useTrackEvent();
     const resultsRef = React.useRef<SearchResultsRef>(null);
@@ -337,6 +368,14 @@ export function useSearchController(
 
     const onClose = React.useCallback(
         async (to?: string) => {
+            const goingBack = to ? null : closeSearchEntry();
+            if (goingBack) {
+                if (goingBack.query !== null) {
+                    setLastSearchQuery(siteSpace.id, goingBack.query);
+                }
+                return goingBack.closed;
+            }
+
             await setSearchState((prev) => {
                 if (!prev) return null;
 
@@ -351,44 +390,61 @@ export function useSearchController(
                 router.push(to);
             }
         },
-        [setSearchState, router, siteSpace.id]
+        [setSearchState, router, siteSpace.id, closeSearchEntry]
     );
 
     const onOpen = React.useCallback(() => {
         if (state?.open) {
             return;
         }
-        setSearchState((prev) => {
-            const query =
-                prev?.query ??
-                getLastSearchQuery(siteSpace.id) ??
-                (askIsSearchQuery ? prev?.ask : null) ??
-                '';
+        setSearchState(
+            (prev) => {
+                const query =
+                    prev?.query ??
+                    getLastSearchQuery(siteSpace.id) ??
+                    (askIsSearchQuery ? prev?.ask : null) ??
+                    '';
 
-            return {
-                ask: withAI ? (prev?.ask ?? null) : null,
-                ...getOpeningScope(prev, siteId),
-                query,
-                open: true,
-            };
-        });
+                return {
+                    ask: withAI ? (prev?.ask ?? null) : null,
+                    ...getOpeningScope(prev, siteId),
+                    query,
+                    open: true,
+                };
+            },
+            // The full-screen search is a view of its own: Back closes it.
+            { history: withFullScreen ? 'push' : 'replace' }
+        );
 
         trackEvent({
             type: 'search_open',
         });
-    }, [state?.open, setSearchState, siteSpace.id, siteId, trackEvent, withAI, askIsSearchQuery]);
+    }, [
+        state?.open,
+        setSearchState,
+        siteSpace.id,
+        siteId,
+        trackEvent,
+        withAI,
+        askIsSearchQuery,
+        withFullScreen,
+    ]);
 
     const setQuery = React.useCallback(
         (value: string) => {
-            setSearchState((prev) => ({
-                ask: withAI && !withSearchAI ? (prev?.ask ?? null) : null,
-                query: value,
-                // Typing in a closed search (e.g. the embed) opens it.
-                ...(prev?.open ? { scope: prev.scope } : getOpeningScope(prev, siteId)),
-                open: true,
-            }));
+            setSearchState(
+                (prev) => ({
+                    ask: withAI && !withSearchAI ? (prev?.ask ?? null) : null,
+                    query: value,
+                    // Typing in a closed search (e.g. the embed) opens it.
+                    ...(prev?.open ? { scope: prev.scope } : getOpeningScope(prev, siteId)),
+                    open: true,
+                }),
+                // Typing in the header input opens the full-screen search, as `onOpen` does.
+                { history: withFullScreen && !state?.open ? 'push' : 'replace' }
+            );
         },
-        [setSearchState, siteId, withAI, withSearchAI]
+        [setSearchState, siteId, withAI, withSearchAI, withFullScreen, state?.open]
     );
 
     const lastSearchQuery = useLastSearchQuery(siteSpace.id);
@@ -402,10 +458,26 @@ export function useSearchController(
         siteSpaces,
         language: siteSpace.space.language,
     });
+    // The full-screen search has no scope control: a scope saved by the popover or set in the URL
+    // would narrow it with nothing in its filters to show or clear it.
+    const scope = withFullScreen ? 'default' : (state?.scope ?? 'default');
+    const filterSections = React.useMemo(
+        () => getSearchFilterSections({ sections, siteSpaceId: siteSpace.id, variants }),
+        [sections, siteSpace.id, variants]
+    );
+    const filters = useSearchFilters(filterSections);
     const selectedSectionSiteSpaceIds = React.useMemo(() => {
+        if (withFullScreen) {
+            return getSearchFilterSiteSpaceIds({ filters, sections: filterSections });
+        }
         const item = state?.section ? findSearchSectionItem(sections, state.section) : undefined;
         return item ? getSearchSectionItemSiteSpaceIds(item) : undefined;
-    }, [sections, state?.section]);
+    }, [withFullScreen, filters, filterSections, sections, state?.section]);
+    // Changes with the filters only, so the memoized filter sidebar skips each keystroke.
+    const filterScope = React.useMemo(
+        () => ({ sections: filterSections, filters, withSections }),
+        [filterSections, filters, withSections]
+    );
 
     const { consumeImmediate, flushRef, inputHandlers } = useSearchInputIntent();
     const { results, resultsQuery, fetching, error, requestKey, flush, abort } = useSearchResults({
@@ -416,7 +488,7 @@ export function useSearchController(
         siteSpaceId: siteSpace.id,
         siteSpaceIds,
         selectedSectionSiteSpaceIds,
-        scope: state?.scope ?? 'default',
+        scope,
         suggestions: config.suggestions,
         searchURL,
         withSections,
@@ -473,6 +545,8 @@ export function useSearchController(
         flush,
         resultsRef,
         askCount,
+        // The full-screen search shows the Ask rows above the results.
+        askFirst: withFullScreen,
         onAskSelect: askInAssistant,
     });
 
@@ -511,5 +585,6 @@ export function useSearchController(
             withSections,
             onNonDefaultVersion,
         },
+        filterScope,
     };
 }

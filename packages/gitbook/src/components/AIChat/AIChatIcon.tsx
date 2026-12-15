@@ -2,6 +2,10 @@ import type React from 'react';
 
 import { Icon, IconStyle } from '@gitbook/icons';
 
+// Center of the magnifying glass lens and size of the sparkle inside it, in the icons' 512-unit viewBox.
+const AI_SEARCH_LENS_CENTER = 208;
+const AI_SEARCH_SPARKLE_SIZE = 224;
+
 interface AIChatIconProps extends React.SVGProps<SVGSVGElement> {
     className?: string;
     size?: number;
@@ -227,10 +231,16 @@ interface AISearchIconProps extends React.SVGProps<SVGSVGElement> {
 }
 
 export function AISearchIcon({ className = 'size-4', state = 'default' }: AISearchIconProps) {
+    const sparkleOffset = AI_SEARCH_LENS_CENTER - AI_SEARCH_SPARKLE_SIZE / 2;
+
+    // Both glyphs share one viewBox: a separately positioned sparkle is snapped to whole pixels and sits off the lens center.
     return (
-        <div
+        <svg
+            aria-hidden
+            viewBox="0 0 512 512"
+            className={className}
             style={{
-                position: 'relative',
+                overflow: 'visible',
                 animation: {
                     intro: 'fadeIn 1s both, orbit 1s cubic-bezier(0.16,1,0.3,1)',
                     thinking:
@@ -244,16 +254,11 @@ export function AISearchIcon({ className = 'size-4', state = 'default' }: AISear
                 }[state],
             }}
         >
-            <Icon icon="search" className={className} />
-            <Icon
-                icon="sparkle"
-                iconStyle={IconStyle.Solid}
+            <Icon icon="search" width={512} height={512} />
+            <g
                 style={{
-                    position: 'absolute',
-                    top: '15.7%',
-                    left: '15.6%',
-                    width: '50%',
-                    height: '50%',
+                    transformBox: 'fill-box',
+                    transformOrigin: 'center',
                     animation: {
                         intro: 'spin 2s .5s forwards cubic-bezier(0.16,1,0.3,1)',
                         thinking: 'spin 2s infinite forwards cubic-bezier(0.16,1,0.3,1)',
@@ -265,7 +270,16 @@ export function AISearchIcon({ className = 'size-4', state = 'default' }: AISear
                         error: '',
                     }[state],
                 }}
-            />
-        </div>
+            >
+                <Icon
+                    icon="sparkle"
+                    iconStyle={IconStyle.Solid}
+                    x={sparkleOffset}
+                    y={sparkleOffset}
+                    width={AI_SEARCH_SPARKLE_SIZE}
+                    height={AI_SEARCH_SPARKLE_SIZE}
+                />
+            </g>
+        </svg>
     );
 }

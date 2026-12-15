@@ -4,6 +4,7 @@ import { getColumnWidth, hasStickyFirstColumn } from './layout';
 import { RecordColumnValue } from './RecordColumnValue';
 import type { TableGridViewProps, TableRecordKV } from './Table';
 import { TableSearchRecord } from './TableSearch';
+import { getCellBackgroundClassName } from './utils';
 import './styles.css';
 import { tcls } from '@/lib/tailwind';
 
@@ -56,7 +57,8 @@ export function RecordRow(
                         aria-colspan={cellMerge?.merge.colSpan}
                         className={tcls(
                             'table-grid-cell',
-                            isStickyFirstColumnCell ? 'table-grid-cell-sticky' : undefined
+                            isStickyFirstColumnCell ? 'table-grid-cell-sticky' : undefined,
+                            getCellBackgroundClassName(record[1], column)
                         )}
                         // The cell's width and min-width both come from this, so it is carried once
                         // rather than spelled out twice in every cell's style attribute.

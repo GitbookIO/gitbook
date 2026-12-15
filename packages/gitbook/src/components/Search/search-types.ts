@@ -63,3 +63,6 @@ export interface SearchSiteContentRequest {
     query: string;
     scope: SearchSiteContentScope;
 }
+
+/** The popover lists results as in the rest of the site; the full-screen search leads with titles. */
+export type SearchResultsLayout = 'popover' | 'full-screen';

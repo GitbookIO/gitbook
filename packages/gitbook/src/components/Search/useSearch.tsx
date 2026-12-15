@@ -1,6 +1,12 @@
 'use client';
 
-import { type Values, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
+import {
+    type Values,
+    parseAsArrayOf,
+    parseAsString,
+    parseAsStringLiteral,
+    useQueryStates,
+} from 'nuqs';
 import React from 'react';
 
 import type { LinkProps } from '../primitives';
@@ -26,6 +32,12 @@ export interface SearchState {
     scope: SearchScope;
     /** A section or section group selected independently from the page currently being viewed. */
     section?: string | null;
+    /** Sections checked in the full-screen search's filters. */
+    sections?: string[] | null;
+    /** Variants of the versions checked in the full-screen search's filters. */
+    variants?: string[] | null;
+    /** Languages checked in the full-screen search's filters. */
+    langs?: string[] | null;
 
     // Local UI state
     open: boolean;
@@ -37,13 +49,24 @@ const keyMap = {
     ask: parseAsString,
     scope: parseAsStringLiteral(SEARCH_SCOPES).withDefault('default'),
     section: parseAsString,
+    sections: parseAsArrayOf(parseAsString),
+    variants: parseAsArrayOf(parseAsString),
+    langs: parseAsArrayOf(parseAsString),
 };
 
 export type UpdateSearchState = (
-    update: React.SetStateAction<SearchState | null>
+    update: React.SetStateAction<SearchState | null>,
+    /** `push` adds a history entry, so Back undoes the update. */
+    options?: { history?: 'push' | 'replace' }
 ) => Promise<URLSearchParams>;
 
+/**
+ * Close the search by going back off the history entry its opening pushed. Null when it pushed none.
+ */
+type CloseSearchEntry = () => { query: string | null; closed: Promise<void> } | null;
+
 const SetSearchStateContext = React.createContext<UpdateSearchState | undefined>(undefined);
+const CloseSearchEntryContext = React.createContext<CloseSearchEntry>(() => null);
 const SearchStateContext = React.createContext<SearchState | null | undefined>(undefined);
 const SearchPassContext = React.createContext<SearchPassStore | null>(null);
 
@@ -87,6 +110,9 @@ export function SearchContextProvider(
             ask: normalized.ask,
             scope: normalized.scope,
             section: normalized.section,
+            sections: normalized.sections,
+            variants: normalized.variants,
+            langs: normalized.langs,
             open,
         };
     }, [rawState, open]);
@@ -104,29 +130,98 @@ export function SearchContextProvider(
         stateRef.current = state;
     }, [state]);
 
-    const setState = React.useCallback<
-        (update: React.SetStateAction<SearchState | null>) => Promise<URLSearchParams>
-    >(
-        (update) => {
+    // The history entry an opening update pushed: Back off it closes the search, and closing the
+    // search in place goes back off it rather than leaving a copy of the page in the history.
+    const ownsEntryRef = React.useRef(false);
+    const closingRef = React.useRef<{ promise: Promise<void>; resolve: () => void } | null>(null);
+    React.useEffect(() => {
+        const onPopState = () => {
+            ownsEntryRef.current = false;
+            // nuqs keeps values it wrote itself when the history moves, so hand it the popped ones:
+            // Back closes the search and Forward reopens it, as loading the popped URL would.
+            const values = readSearchParams(window.location.search);
+            setIsOpen(normalizeRawState(values).q !== null);
+            void setRawState(values);
+        };
+        window.addEventListener('popstate', onPopState);
+        return () => window.removeEventListener('popstate', onPopState);
+    }, [setRawState]);
+    React.useEffect(() => {
+        if (!state?.open) {
+            // Closed another way, such as by following a result.
+            ownsEntryRef.current = false;
+            closingRef.current?.resolve();
+            closingRef.current = null;
+        }
+    }, [state?.open]);
+
+    const closeEntry = React.useCallback<CloseSearchEntry>(() => {
+        if (closingRef.current) {
+            return { query: null, closed: closingRef.current.promise };
+        }
+        if (!ownsEntryRef.current) {
+            return null;
+        }
+        let resolve = () => {};
+        const promise = new Promise<void>((done) => {
+            resolve = done;
+        });
+        closingRef.current = { promise, resolve };
+        const query = stateRef.current?.query ?? null;
+        window.history.back();
+        return { query, closed: promise };
+    }, []);
+
+    const setState = React.useCallback<UpdateSearchState>(
+        (update, options) => {
             if (typeof update === 'function') {
                 update = update(stateRef.current);
+            }
+            if (options?.history === 'push') {
+                ownsEntryRef.current = true;
             }
 
             if (update === null) {
                 setIsOpen(false);
-                return setRawState({ q: null, ask: null, scope: 'default', section: null });
+                return setRawState(
+                    {
+                        q: null,
+                        ask: null,
+                        scope: 'default',
+                        section: null,
+                        sections: null,
+                        variants: null,
+                        langs: null,
+                    },
+                    options
+                );
             }
 
             setIsOpen(update.open);
-            return setRawState({
-                q: update.query,
-                ask: update.ask,
-                scope: update.scope,
-                section:
-                    update.section === undefined
-                        ? (stateRef.current?.section ?? null)
-                        : update.section,
-            });
+            return setRawState(
+                {
+                    q: update.query,
+                    ask: update.ask,
+                    scope: update.scope,
+                    section:
+                        update.section === undefined
+                            ? (stateRef.current?.section ?? null)
+                            : update.section,
+                    sections: keepIfUndefined({
+                        value: update.sections,
+                        previous: stateRef.current?.sections,
+                    }),
+                    variants: keepIfUndefined({
+                        value: update.variants,
+                        previous: stateRef.current?.variants,
+                    }),
+                    langs: keepIfUndefined({
+                        value: update.langs,
+                        previous: stateRef.current?.langs,
+                    }),
+                },
+                options
+            );
         },
         [setRawState]
     );
@@ -134,9 +229,11 @@ export function SearchContextProvider(
     return (
         <SearchStateContext.Provider value={state}>
             <SetSearchStateContext.Provider value={setState}>
-                <SearchPassContext.Provider value={searchPass}>
-                    {children}
-                </SearchPassContext.Provider>
+                <CloseSearchEntryContext.Provider value={closeEntry}>
+                    <SearchPassContext.Provider value={searchPass}>
+                        {children}
+                    </SearchPassContext.Provider>
+                </CloseSearchEntryContext.Provider>
             </SetSearchStateContext.Provider>
         </SearchStateContext.Provider>
     );
@@ -152,6 +249,10 @@ export function useSetSearchState() {
         throw new Error('useSetSearchState must be used within SearchContextProvider');
     }
     return setState;
+}
+
+export function useCloseSearchEntry() {
+    return React.useContext(CloseSearchEntryContext);
 }
 
 export function useSearchState() {
@@ -199,4 +300,29 @@ export function useSearchLink(): (
         },
         [setSearchState]
     );
+}
+
+/** A list left out of an update keeps its value; an empty one leaves the URL. */
+/** The search's values in a query string, parsed as `useQueryStates` parses the URL. */
+function readSearchParams(search: string): Values<typeof keyMap> {
+    const params = new URLSearchParams(search);
+    const get = (key: keyof typeof keyMap) => params.get(key) ?? undefined;
+    return {
+        q: keyMap.q.parseServerSide(get('q')),
+        ask: keyMap.ask.parseServerSide(get('ask')),
+        scope: keyMap.scope.parseServerSide(get('scope')),
+        section: keyMap.section.parseServerSide(get('section')),
+        sections: keyMap.sections.parseServerSide(get('sections')),
+        variants: keyMap.variants.parseServerSide(get('variants')),
+        langs: keyMap.langs.parseServerSide(get('langs')),
+    };
+}
+
+function keepIfUndefined(input: {
+    value: string[] | null | undefined;
+    previous: string[] | null | undefined;
+}): string[] | null {
+    const { value, previous } = input;
+    const list = value === undefined ? previous : value;
+    return list && list.length > 0 ? list : null;
 }
