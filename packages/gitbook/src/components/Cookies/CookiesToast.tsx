@@ -6,7 +6,13 @@ import {
     isGlobalPrivacyControlEnabled,
     setCookiesTracking,
 } from '../Insights';
-import { setIntercomLauncherHidden } from '@/components/AI/intercom';
+import { getSession } from '../Insights/sessions';
+import {
+    type CookieBannerOutcome,
+    type CookieBannerVariant,
+    getCookieBannerVariant,
+    reportCookieBannerEvent,
+} from './cookieBannerExperiment';
 import { useCustomCookieBanner, useIntegrationsLoaded } from '@/components/Integrations';
 import { Button, StyledLink } from '@/components/primitives';
 import { useLanguage } from '@/intl/client';
@@ -17,9 +23,12 @@ import { tcls } from '@/lib/tailwind';
 /**
  * Toast to accept or reject the use of cookies.
  */
-export function CookiesToast(props: { privacyPolicy?: string }) {
-    const { privacyPolicy = 'https://policies.gitbook.com/privacy/cookies' } = props;
+export function CookiesToast(props: { privacyPolicy?: string; experiment?: boolean }) {
+    const { privacyPolicy = 'https://policies.gitbook.com/privacy/cookies', experiment = false } =
+        props;
     const [show, setShow] = React.useState(false);
+    // Without the experiment, everyone gets the current banner and no event is reported.
+    const [variant, setVariant] = React.useState<CookieBannerVariant>('current');
     const language = useLanguage();
     const integrationsLoaded = useIntegrationsLoaded();
     const { hasCustomCookieBanner } = useCustomCookieBanner();
@@ -42,20 +51,37 @@ export function CookiesToast(props: { privacyPolicy?: string }) {
         setShow(isCookiesTrackingDisabled() === undefined);
     }, [hasCustomCookieBanner, integrationsLoaded, isAI, hasGlobalPrivacyControl]);
 
-    // Keep Intercom's launcher out of the way while the banner is open.
+    const track = React.useCallback(
+        (outcome: CookieBannerOutcome) => {
+            if (experiment) {
+                reportCookieBannerEvent({ outcome, variant, sessionId: getSession().id });
+            }
+        },
+        [experiment, variant]
+    );
+
     React.useEffect(() => {
-        if (!show) {
-            return;
+        if (experiment) {
+            setVariant(getCookieBannerVariant(getSession().id));
         }
-        setIntercomLauncherHidden(true);
-        return () => setIntercomLauncherHidden(false);
-    }, [show]);
+    }, [experiment]);
+
+    // Impression, counted once the banner is visible and the variant is known.
+    const hasTrackedShown = React.useRef(false);
+    React.useEffect(() => {
+        if (show && !hasTrackedShown.current) {
+            hasTrackedShown.current = true;
+            track('shown');
+        }
+    }, [show, track]);
 
     if (!show) {
         return null;
     }
 
     const onUpdateState = (enabled: boolean) => {
+        // Reported before the reload, which would otherwise drop the event.
+        track(enabled ? 'accepted' : 'rejected');
         setCookiesTracking(enabled);
         // Reload the page to take the change in consideration
         window.location.reload();
@@ -63,11 +89,17 @@ export function CookiesToast(props: { privacyPolicy?: string }) {
 
     // Only an explicit Accept opts in. Reject records the refusal; X, the background and
     // any other click just close the banner without storing a choice.
-    const onDismiss = () => setShow(false);
+    const onDismiss = () => {
+        track('dismissed');
+        setShow(false);
+    };
+
+    // The "action-required" variant can only be closed by choosing Accept or Reject.
+    const canDismiss = variant !== 'action-required';
 
     // Only clicks on the scrim itself, not on the panel, dismiss the banner.
     const onScrimClick = (event: React.MouseEvent<HTMLDivElement>) => {
-        if (event.target === event.currentTarget) {
+        if (canDismiss && event.target === event.currentTarget) {
             onDismiss();
         }
     };
@@ -91,15 +123,16 @@ export function CookiesToast(props: { privacyPolicy?: string }) {
                 'flex-col',
                 'justify-end',
                 'bg-black/50',
-                // Desktop: the bottom-left toast, with no scrim and clicks passing through.
+                // Desktop: the bottom-centered toast, with no scrim and clicks passing through.
                 'sm:inset-auto',
                 'sm:z-50',
                 'sm:block',
                 'sm:bg-transparent',
                 'sm:pointer-events-none',
                 'sm:bottom-[max(env(safe-area-inset-bottom),1rem)]',
-                'sm:left-[max(env(safe-area-inset-left),1rem)]',
-                'sm:right-auto',
+                'sm:left-1/2',
+                'sm:-translate-x-1/2',
+                'sm:w-[calc(100%-2rem)]',
                 'sm:max-w-md',
                 'lg:chat-open:mr-(--ai-chat-width)',
                 'transition-all',
@@ -140,22 +173,24 @@ export function CookiesToast(props: { privacyPolicy?: string }) {
                         </StyledLink>
                     )}
                 </p>
-                <Button
-                    iconOnly
-                    icon="close"
-                    size="small"
-                    label={tString(language, 'close')}
-                    variant="blank"
-                    onClick={onDismiss}
-                    className={tcls(
-                        'absolute',
-                        'top-4',
-                        'right-4',
-                        'sm:top-2',
-                        'sm:right-2',
-                        'hover:bg-tint-hover'
-                    )}
-                />
+                {canDismiss ? (
+                    <Button
+                        iconOnly
+                        icon="close"
+                        size="small"
+                        label={tString(language, 'close')}
+                        variant="blank"
+                        onClick={onDismiss}
+                        className={tcls(
+                            'absolute',
+                            'top-4',
+                            'right-4',
+                            'sm:top-2',
+                            'sm:right-2',
+                            'hover:bg-tint-hover'
+                        )}
+                    />
+                ) : null}
                 <div className="mt-3 flex flex-row gap-2">
                     <Button
                         variant="primary"

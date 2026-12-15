@@ -44,6 +44,15 @@ const DEFERRABLE_TRACKING_INTEGRATIONS = new Set([
     'zoominfo',
 ]);
 
+// The cookie banner experiment only runs on GitBook's own docs.
+function isCookieBannerExperimentSite(publishedURL: string | undefined): boolean {
+    if (!publishedURL) {
+        return false;
+    }
+    const url = new URL(publishedURL);
+    return url.host === 'gitbook.com' && removeTrailingSlash(url.pathname) === '/docs';
+}
+
 function isDeferrableScript(script: string): boolean {
     const name = script.match(/\/v1\/integrations\/([^/]+)\//)?.[1];
     return name !== undefined && DEFERRABLE_TRACKING_INTEGRATIONS.has(name);
@@ -143,7 +152,10 @@ export async function SiteLayout(props: {
 
                 {scripts.some((script) => script.cookies) || customization.privacyPolicy.url ? (
                     <React.Suspense fallback={null}>
-                        <CookiesToast privacyPolicy={customization.privacyPolicy.url} />
+                        <CookiesToast
+                            privacyPolicy={customization.privacyPolicy.url}
+                            experiment={isCookieBannerExperimentSite(context.site.urls.published)}
+                        />
                     </React.Suspense>
                 ) : null}
 
