@@ -1,5 +1,6 @@
 ---
 "gitbook": patch
+"@gitbook/cache-tags": patch
 ---
 
-Render the latest revision when opening a numbered site preview and keep the preview URL in the browser.
+Open site change request previews by number or public ID and refresh both cached URLs when the change request's saved revision advances.
