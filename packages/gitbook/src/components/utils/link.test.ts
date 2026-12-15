@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
-import { isExternalLink, isSiteAuthLink, toNonEmbedLink } from './link';
+import { isExternalLink, isLinkToOtherDomain, isSiteAuthLink, toNonEmbedLink } from './link';
 
 describe('isExternalLink', () => {
     it('treats anchor links as internal', () => {
@@ -52,6 +52,53 @@ describe('isExternalLink', () => {
                 configurable: true,
             });
         }
+    });
+});
+
+describe('isLinkToOtherDomain', () => {
+    const site = {
+        hostname: 'docs.example.com',
+        urls: {
+            location: 'https://api.gitbook.com/v1/orgs/org/sites/site',
+            app: 'https://app.gitbook.com/o/org/sites/site',
+            published: 'https://docs.example.com/',
+            preview: 'https://preview.gitbook.com/site',
+        },
+    };
+
+    it('treats links to the site domain as internal, whatever their path', () => {
+        expect(isLinkToOtherDomain('https://docs.example.com/guides', site)).toBe(false);
+        expect(isLinkToOtherDomain('http://docs.example.com/', site)).toBe(false);
+    });
+
+    it('treats links to other domains as external', () => {
+        expect(isLinkToOtherDomain('https://example.com/guides', site)).toBe(true);
+        expect(isLinkToOtherDomain('https://docs.example.com.evil.com/', site)).toBe(true);
+    });
+
+    it('treats anchors and relative links as internal', () => {
+        expect(isLinkToOtherDomain('#section', site)).toBe(false);
+        expect(isLinkToOtherDomain('./faq', site)).toBe(false);
+    });
+
+    it('uses the custom hostname of an unpublished site', () => {
+        const unpublished = { ...site, urls: { ...site.urls, published: undefined } };
+        expect(isLinkToOtherDomain('https://docs.example.com/guides', unpublished)).toBe(false);
+    });
+
+    it('uses the domain of the site proxy', () => {
+        const proxied = {
+            ...site,
+            hostname: undefined,
+            proxy: { origin: 'example.com/docs', target: 'https://org.gitbook.io/site' },
+            urls: { ...site.urls, published: 'https://example.com/docs' },
+        };
+        expect(isLinkToOtherDomain('https://example.com/pricing', proxied)).toBe(false);
+        expect(isLinkToOtherDomain('https://docs.example.com/', proxied)).toBe(true);
+    });
+
+    it('treats absolute links as external without a site', () => {
+        expect(isLinkToOtherDomain('https://docs.example.com/guides', undefined)).toBe(true);
     });
 });
 

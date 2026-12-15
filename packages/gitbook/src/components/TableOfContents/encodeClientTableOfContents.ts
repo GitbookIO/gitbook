@@ -18,6 +18,8 @@ export type ClientTOCPageLink = {
     emoji?: string;
     icon?: string;
     target: ContentRef;
+    /** Whether the link leaves the site's domain. */
+    isExternal?: boolean;
     /** Paths of the page this link points to, when it resolves to a page in the current space. */
     pathnames?: string[];
     /** Anchor the link points to on that page, when the target is a section of it. */
@@ -120,6 +122,7 @@ export async function encodeClientTableOfContents(
                         emoji: page.emoji,
                         icon: page.icon,
                         target: page.target,
+                        isExternal: resolved?.external ? true : undefined,
                         pathnames: targetPage
                             ? getSiteSpacePagePaths(context.siteSpace, rootPages, targetPage)
                             : undefined,

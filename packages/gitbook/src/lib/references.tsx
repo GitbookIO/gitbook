@@ -44,6 +44,7 @@ import type { ClassValue } from './tailwind';
 import { filterOutNullable } from './typescript';
 import { checkIsExternalURL } from './urls';
 import { PageIcon } from '@/components/PageIcon';
+import { isLinkToOtherDomain } from '@/components/utils/link';
 import {
     type GitBookAnyContext,
     type GitBookSiteContext,
@@ -84,6 +85,8 @@ export interface ResolvedContentRef {
     href: string;
     /** True if the content ref is active */
     active: boolean;
+    /** True if the content ref is a URL on another domain than the site's */
+    external?: boolean;
     /** File, if the reference is a file */
     file?: RevisionFile;
     /** Page document resolved from the content ref */
@@ -189,6 +192,10 @@ export async function resolveContentRef(
                 href: contentRef.url,
                 text: contentRef.url,
                 active: false,
+                external: isLinkToOtherDomain(
+                    contentRef.url,
+                    'site' in context ? context.site : undefined
+                ),
             };
         }
 

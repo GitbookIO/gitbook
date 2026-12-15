@@ -1,3 +1,5 @@
+import type { Site } from '@gitbook/api';
+
 import { withTrailingSlash } from '@/lib/paths';
 
 /**
@@ -41,6 +43,34 @@ export function isExternalLink(href: string, origin: string | null = null) {
 
     // Then compare the pathname by adding "/" to ensure we don't match "gitbook.com/docs-x"
     return !parsed.pathname.startsWith(withTrailingSlash(originUrl.pathname));
+}
+
+/**
+ * Check if a link points to another domain than the site's, to flag it as external to readers.
+ * Links to the site's own domain aren't, even outside its base path.
+ */
+export function isLinkToOtherDomain(href: string, site: SiteDomains | undefined) {
+    if (!isExternalLink(href)) {
+        return false;
+    }
+
+    if (!site) {
+        return true;
+    }
+
+    const { hostname } = new URL(href);
+    return !getSiteHostnames(site).includes(hostname);
+}
+
+type SiteDomains = Pick<Site, 'hostname' | 'proxy' | 'urls'>;
+
+function getSiteHostnames(site: SiteDomains) {
+    const urls = [site.proxy ? `https://${site.proxy.origin}` : undefined, site.urls.published];
+    return [
+        // Unpublished sites have no published URL yet, but can have their custom domain.
+        site.hostname,
+        ...urls.map((url) => (url && URL.canParse(url) ? new URL(url).hostname : undefined)),
+    ];
 }
 
 /**

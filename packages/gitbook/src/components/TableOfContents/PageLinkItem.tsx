@@ -12,8 +12,6 @@ import { tcls } from '@/lib/tailwind';
 export function PageLinkItem(props: { page: ClientTOCPageLink }) {
     const { page } = props;
 
-    const isExternal = page.target.kind === 'url';
-
     const currentPagePath = useCurrentPagePath();
     const hash = useHash();
     const isOnTargetPage =
@@ -42,7 +40,7 @@ export function PageLinkItem(props: { page: ClientTOCPageLink }) {
             >
                 <TOCPageIcon page={page} />
                 {page.title}
-                {isExternal ? (
+                {page.isExternal ? (
                     <Icon
                         icon="arrow-up-right"
                         className={tcls(
