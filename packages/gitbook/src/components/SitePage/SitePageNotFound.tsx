@@ -4,10 +4,10 @@ import leven from 'leven';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-import { SiteInsightsDisplayContext } from '@gitbook/api';
+import { SiteInsightsAskTrigger, SiteInsightsDisplayContext } from '@gitbook/api';
 import { Icon, type IconName } from '@gitbook/icons';
 
-import { useAI } from '../AI';
+import { useAI, useOpenAssistant } from '../AI';
 import { CurrentPageProvider, useCurrentContent } from '../hooks';
 import { PreservePageLayout } from '../PageBody/PreservePageLayout';
 import { Button, Emoji, SkeletonList, StyledLink, SuspenseLoadedHint } from '../primitives';
@@ -45,6 +45,7 @@ export function SitePageNotFound() {
     const pathname = usePathname();
     const setSearchState = useSetSearchState();
     const { assistants } = useAI();
+    const openAssistant = useOpenAssistant();
 
     const isAuthenticated = useIsLoggedInVisitor();
     const copy = getNotFoundCopy({ hasAdaptiveLogin: !!adaptiveAuthLoginHref, isAuthenticated });
@@ -166,7 +167,13 @@ export function SitePageNotFound() {
                             sizing="large"
                             leading={assistant ? assistant.icon : 'search'}
                             onSubmit={(value) =>
-                                assistant ? assistant.open(value) : openSearch(value)
+                                assistant
+                                    ? openAssistant({
+                                          assistant,
+                                          query: value,
+                                          trigger: SiteInsightsAskTrigger.NotFound,
+                                      })
+                                    : openSearch(value)
                             }
                             submitButton={{ label: inputLabel }}
                             maxLength={2048}

@@ -1,6 +1,7 @@
 'use client';
-import { useAI, useAIChatState } from '../AI';
-import { useTrackEvent } from '../Insights';
+import { SiteInsightsAskTrigger } from '@gitbook/api';
+
+import { useAI, useAIChatState, useOpenAssistant } from '../AI';
 import { Button, type ButtonProps, Input } from '../primitives';
 import { useSetSearchState } from '../Search';
 import { tString, useLanguage } from '@/intl/client';
@@ -27,15 +28,18 @@ export function InlineActionButton(
     const chatState = useAIChatState();
     const setSearchState = useSetSearchState();
     const language = useLanguage();
-    const trackEvent = useTrackEvent();
+    const openAssistant = useOpenAssistant();
 
     const handleSubmit = (value: string) => {
         if (action === 'ask') {
             const assistant = assistants[0];
-            if (assistant?.id === 'gitbook-assistant') {
-                trackEvent({ type: 'ask_trigger_click', trigger: 'button' });
+            if (assistant) {
+                openAssistant({
+                    assistant,
+                    query: value || query,
+                    trigger: SiteInsightsAskTrigger.Inline,
+                });
             }
-            assistant?.open(value || query, 'button');
         } else if (action === 'search') {
             setSearchState((prev) => ({
                 ...prev,

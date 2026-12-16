@@ -1,7 +1,8 @@
 'use client';
-
 import { useRouter } from 'next/navigation';
 import React from 'react';
+
+import { SiteInsightsAskTrigger } from '@gitbook/api';
 
 import { useAI } from '../AI';
 import { useTrackEvent } from '../Insights';
@@ -527,7 +528,7 @@ export function useSearchController(
                 scope: state?.scope ?? 'default',
                 open: assistant.mode === 'search',
             });
-            assistant.open(normalizedQuery, 'search');
+            assistant.open(normalizedQuery, SiteInsightsAskTrigger.Search);
         },
         [abort, assistants, normalizedQuery, setSearchState, siteSpace.id, state?.scope]
     );

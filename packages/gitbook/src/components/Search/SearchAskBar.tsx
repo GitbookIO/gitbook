@@ -1,4 +1,5 @@
 'use client';
+import { SiteInsightsAskTrigger } from '@gitbook/api';
 
 import { addRecentSearchQuery } from './recent-queries';
 import { SearchResultItem } from './SearchResultItem';
@@ -35,7 +36,7 @@ export function SearchAskBar(props: {
                 addRecentSearchQuery(siteSpaceId, query, 'ask');
             }
             onSelect?.();
-            assistant.open(query, 'search');
+            assistant.open(query, SiteInsightsAskTrigger.Search);
         }
     );
 
