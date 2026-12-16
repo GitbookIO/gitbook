@@ -21,6 +21,11 @@
   ::file-selector-button {
     border-color: var(--color-gray-200, currentcolor);
   }
+
+  ::highlight(search) {
+    background-color: rgb(var(--primary-5));
+    color: rgb(var(--contrast-primary-5));
+  }
 }
 
 @utility no-scrollbar {

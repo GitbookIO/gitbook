@@ -2,4 +2,4 @@
 "gitbook": patch
 ---
 
-Highlight searched terms in opened articles using browser URL text fragments.
+Highlight matched search terms in opened articles using the CSS Custom Highlight API.

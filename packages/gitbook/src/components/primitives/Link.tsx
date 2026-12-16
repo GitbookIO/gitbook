@@ -96,18 +96,11 @@ export function Link(props: LinkProps) {
     // Auth routes must not be prefetched (it would log the visitor out) and always leave the
     // page for the upstream provider, so they get a plain anchor like external links.
     const isAuthLink = isSiteAuthLink(href);
-    const hasTextFragment = href.includes(':~:text=') && !href.includes('/~gitbook/embed');
     const { target, rel } = getTargetProps(props, { externalTarget, isExternal });
 
     const onClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
         // Only trigger navigation context for internal links in the same window without modifier keys (i.e. open in new tab).
-        if (
-            !isExternal &&
-            !hasTextFragment &&
-            target !== '_blank' &&
-            !event.ctrlKey &&
-            !event.metaKey
-        ) {
+        if (!isExternal && target !== '_blank' && !event.ctrlKey && !event.metaKey) {
             const samePageAnchor = getSamePageAnchor(href, window.location);
             if (samePageAnchor) {
                 event.preventDefault();
@@ -124,9 +117,7 @@ export function Link(props: LinkProps) {
         const isExternalOnClient = isExternalClient(href);
 
         if (insights) {
-            trackEvent(insights, undefined, {
-                immediate: isExternalOnClient || isAuthLink || hasTextFragment,
-            });
+            trackEvent(insights, undefined, { immediate: isExternalOnClient || isAuthLink });
         }
 
         const isInIframe = window.self !== window.top;
@@ -145,7 +136,7 @@ export function Link(props: LinkProps) {
 
     // We test if the link is external, without comparing to the origin
     // as this will be rendered on the server and it could result in a mismatch.
-    if (isExternal || isAuthLink || hasTextFragment) {
+    if (isExternal || isAuthLink) {
         return (
             <a
                 ref={ref}

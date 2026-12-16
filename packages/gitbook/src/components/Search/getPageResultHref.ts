@@ -1,4 +1,3 @@
-import { splitQuery } from './HighlightQuery';
 import type { ComputedPageResult } from './search-types';
 
 type PageResultPresentation = {
@@ -39,38 +38,4 @@ export function getPageResultHref(
     result: Pick<ComputedPageResult, 'bestSection' | 'description' | 'href' | 'resultType'>
 ): string {
     return getPageResultPresentation(result).href;
-}
-
-/**
- * Append a browser text-fragment directive (`:~:text=...`) for the searched terms.
- */
-export function addQueryTextFragment(href: string, query: string, excerpt?: string): string {
-    // Embedded docs rely on Next.js client navigation to keep iframe configuration alive.
-    if (href.includes('/~gitbook/embed')) {
-        return href;
-    }
-
-    const terms = splitQuery(query);
-    if (terms.length === 0) {
-        return href;
-    }
-
-    const trimmed = query.trim().replace(/\s+/g, ' ');
-    let targets = terms;
-    if (
-        terms.length > 1 &&
-        !/["“”]/.test(query) &&
-        excerpt?.toLowerCase().includes(trimmed.toLowerCase())
-    ) {
-        targets = [trimmed];
-    }
-
-    const directive = targets
-        .map((term) => `text=${encodeURIComponent(term).replaceAll('-', '%2D')}`)
-        .join('&');
-
-    if (href.includes('#')) {
-        return `${href}:~:${directive}`;
-    }
-    return `${href}#:~:${directive}`;
 }

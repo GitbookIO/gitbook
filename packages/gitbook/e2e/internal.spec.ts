@@ -530,12 +530,12 @@ const searchTestCases: Test[] = [
             await searchInput.pressSequentially('tasks');
 
             const sectionResult = page.locator(
-                '[data-testid="search-page-result"][href$="/blocks/lists#tasks:~:text=tasks"]'
+                '[data-testid="search-page-result"][href$="/blocks/lists#tasks"]'
             );
             // Section results come from the remote index, which can be slow to answer.
             await expect(sectionResult).toBeVisible({ timeout: 30_000 });
             await sectionResult.click();
-            await page.waitForURL(/\/blocks\/lists#tasks(?::~:text=|$)/);
+            await page.waitForURL(/\/blocks\/lists#tasks$/);
 
             // The regression scrolled back to the top shortly after landing, so let
             // that happen before asserting.
@@ -610,13 +610,12 @@ const searchTestCases: Test[] = [
             );
             await initialSearch.fulfill({ json: [topResult] });
             const firstResult = searchPopup.getByTestId('search-page-result').first();
-            const expectedHref = `${topResult.href}#:~:text=gitbook`;
-            await expect(firstResult).toHaveAttribute('href', expectedHref);
+            await expect(firstResult).toHaveAttribute('href', topResult.href);
 
             await searchInput.pressSequentially(' docs');
             const pendingSearch = await heldSearch('gitbook docs');
             await expect(searchPopup.locator('output[aria-busy="true"]')).toBeVisible();
-            await expect(firstResult).toHaveAttribute('href', expectedHref);
+            await expect(firstResult).toHaveAttribute('href', topResult.href);
             await expect(searchPopup.locator('[data-search-placeholder-row]')).toHaveCount(0);
 
             await searchInput.press('Enter');

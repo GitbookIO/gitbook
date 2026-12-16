@@ -4,7 +4,7 @@ import { Icon } from '@gitbook/icons';
 
 import { useResizeObserver } from '../hooks';
 import { Tooltip } from '../primitives';
-import { addQueryTextFragment, getPageResultPresentation } from './getPageResultHref';
+import { getPageResultPresentation } from './getPageResultHref';
 import { HighlightQuery } from './HighlightQuery';
 import type { ComputedPageResult, SearchResultSource, SearchResultsLayout } from './search-types';
 import { SearchResultItem } from './SearchResultItem';
@@ -38,7 +38,6 @@ export const SearchPageResultItem = React.forwardRef(function SearchPageResultIt
     const fullScreen = layout === 'full-screen';
 
     const { preview: bestSection, description, href } = getPageResultPresentation(item);
-    const hrefWithHighlight = addQueryTextFragment(href, query, bestSection?.body ?? description);
     const preview = bestSection
         ? [bestSection.title, bestSection.body].filter(Boolean).join(' · ')
         : undefined;
@@ -59,7 +58,7 @@ export const SearchPageResultItem = React.forwardRef(function SearchPageResultIt
     return (
         <SearchResultItem
             ref={ref}
-            href={hrefWithHighlight}
+            href={href}
             active={active}
             data-testid="search-page-result"
             action={tString(language, 'view')}
