@@ -126,12 +126,50 @@ describe('serveProxiedFile', () => {
         expect(response.headers.get('content-security-policy')).toBe('sandbox');
     });
 
-    it('plays audio and video in the browser', async () => {
-        storageResponse = () => new Response('video', { headers: { 'content-type': 'video/mp4' } });
+    it.each(['audio/mpeg', 'image/png', 'video/mp4'])('shows %s in the browser', async (type) => {
+        storageResponse = () => new Response('media', { headers: { 'content-type': type } });
         const response = await serve();
 
+        expect(response.headers.get('content-type')).toBe(type);
         expect(response.headers.get('content-disposition')).toStartWith('inline;');
         expect(response.headers.get('content-security-policy')).toBe('sandbox');
+    });
+
+    it.each(['application/pdf;x=1, text/html', 'text/html;x="a,b"', 'pdf', null])(
+        'downloads a file typed %p, which browsers could read as another type',
+        async (type) => {
+            storageResponse = () =>
+                new Response('<script>alert(1)</script>', {
+                    headers: type === null ? {} : { 'content-type': type },
+                });
+            const response = await serve();
+
+            expect(response.headers.get('content-type')).toBe('application/octet-stream');
+            expect(response.headers.get('content-disposition')).toStartWith('attachment;');
+            expect(response.headers.get('content-security-policy')).toBe('sandbox');
+        }
+    );
+
+    it('keeps the charset of text files, and only it', async () => {
+        storageResponse = () =>
+            new Response('été', {
+                headers: { 'content-type': 'Text/Plain; Charset=UTF-8; x=1' },
+            });
+        const response = await serve();
+
+        expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+        expect(response.headers.get('content-disposition')).toStartWith('inline;');
+    });
+
+    it('revalidates the file without changing how the browser shows it', async () => {
+        storageResponse = () => new Response(null, { status: 304, headers: { etag: '"v1"' } });
+        const response = await serve({ headers: { 'if-none-match': '"v1"' } });
+
+        expect(response.status).toBe(304);
+        expect(response.headers.get('etag')).toBe('"v1"');
+        expect(response.headers.get('content-type')).toBeNull();
+        expect(response.headers.get('content-disposition')).toBeNull();
+        expect(response.headers.get('content-security-policy')).toBeNull();
     });
 
     it('forwards range and conditional requests, uncompressed', async () => {

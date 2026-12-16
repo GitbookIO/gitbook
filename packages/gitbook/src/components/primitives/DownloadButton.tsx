@@ -28,14 +28,14 @@ export function DownloadButton(
 /**
  * Force download a file from a given URL with a specified filename.
  */
-async function forceDownload(url: string, filename: string) {
+export async function forceDownload(url: string, filename: string) {
     const blob = await fetch(url)
         .then((response) => (response.ok ? response.blob() : null))
         .catch(() => null);
     if (!blob) {
         // Let the browser open it instead, so the visitor sees why: the sign-in page when their
         // session expired, or the error.
-        window.location.assign(url);
+        openURL(url);
         return;
     }
     const objectUrl = URL.createObjectURL(blob);
@@ -48,4 +48,18 @@ async function forceDownload(url: string, filename: string) {
     document.body.removeChild(link);
 
     URL.revokeObjectURL(objectUrl);
+}
+
+function openURL(url: string) {
+    const base = window.location.href;
+    // React would have refused a `javascript:` URL as an `href`, so never navigate to one.
+    if (!URL.canParse(url, base) || !/^https?:$/.test(new URL(url, base).protocol)) {
+        return;
+    }
+    // In an iframe (the docs embed, the Assistant), the sign-in page would refuse to be framed.
+    if (window.self !== window.top) {
+        window.open(url, '_blank', 'noopener');
+        return;
+    }
+    window.location.assign(url);
 }

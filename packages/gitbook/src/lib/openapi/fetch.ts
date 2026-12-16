@@ -18,8 +18,10 @@ import type {
     ResolveOpenAPIBlockArgs,
 } from './types';
 import type { FetchOpenAPIFilesystemResult } from './types';
+import type { GitBookAnyContext } from '@/lib/context';
 import { DataFetcherError, noCacheFetchOptions } from '@/lib/data';
-import { resolveContentRef } from '@/lib/references';
+import { opensFilesThroughSite } from '@/lib/file-proxy';
+import { type ResolvedContentRef, resolveContentRef } from '@/lib/references';
 
 type AnyOpenAPIBlock = AnyOpenAPIOperationsBlock | OpenAPISchemasBlock | OpenAPIWebhookBlock;
 
@@ -62,12 +64,7 @@ export async function fetchOpenAPIFilesystem(
         }
 
         // For legacy "swagger" refs, the href is the spec URL visitors open.
-        // A spec on a site that isn't public is relative, so "Try it" loads it with the visitor's
-        // session: its proxy would load an absolute URL without it.
-        if (resolved.file && resolved.href !== resolved.file.downloadURL) {
-            return new URL(resolved.href).pathname;
-        }
-        return resolved.href;
+        return getLegacySpecPublicURL(resolved, context);
     })();
 
     return {
@@ -75,6 +72,20 @@ export async function fetchOpenAPIFilesystem(
         specUrl: resolved.href,
         publicURL,
     };
+}
+
+/**
+ * A spec opened through the site is relative, so "Try it" loads it with the visitor's session:
+ * its proxy would load an absolute URL without it.
+ */
+export function getLegacySpecPublicURL(
+    resolved: Pick<ResolvedContentRef, 'href' | 'file'>,
+    context: GitBookAnyContext
+): string {
+    if (resolved.file && opensFilesThroughSite(context) && URL.canParse(resolved.href)) {
+        return new URL(resolved.href).pathname;
+    }
+    return resolved.href;
 }
 
 /**

@@ -21,7 +21,6 @@ import {
 } from '@/lib/icons/inline';
 import {
     type ResolveContentRefOptions,
-    getContentRefImageURL,
     resolveContentRef,
     resolveContentRefInDocument,
 } from '@/lib/references';
@@ -91,8 +90,8 @@ export function runSitePagePlan(
 
     const resolveFile = (document: JSONDocument | null, ref: ContentRef) =>
         deps.resolveRef(document, ref, context, {}) as Promise<{
-            href: string;
-            file?: { dimensions?: unknown; contentType?: string; downloadURL?: string };
+            imageURL: string;
+            file?: { dimensions?: unknown; contentType?: string };
         } | null>;
 
     const resolveRef = (document: JSONDocument | null, ref: ContentRef, anchorText: boolean) => {
@@ -217,23 +216,24 @@ export function runSitePagePlan(
             // Like `Image`, a file with known dimensions is never measured.
             if (resolved && !resolved.file?.dimensions) {
                 for (const options of sizes) {
-                    measure(getContentRefImageURL(resolved), options);
+                    measure(resolved.imageURL, options);
                 }
             }
         });
     };
 
-    // The file block previews images from their download URL.
+    // The file block previews image files.
     const planFilePreview = (document: JSONDocument, ref: ContentRef) => {
         startSpaceRevisionFor(ref);
         start(async () => {
-            const file = (await resolveFile(document, ref))?.file;
+            const resolved = await resolveFile(document, ref);
+            const file = resolved?.file;
             if (
                 file &&
                 !file.dimensions &&
                 getSimplifiedContentType(file.contentType ?? '') === 'image'
             ) {
-                measure(file.downloadURL, { dpr: 2 });
+                measure(resolved.imageURL, { dpr: 2 });
             }
         });
     };

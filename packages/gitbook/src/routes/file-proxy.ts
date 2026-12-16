@@ -5,7 +5,6 @@ import { type FileProxyTarget, decryptFileProxyToken } from '@/lib/file-proxy';
 
 const FORWARDED_REQUEST_HEADERS = ['range', 'if-range', 'if-none-match', 'if-modified-since'];
 const FORWARDED_RESPONSE_HEADERS = [
-    'content-type',
     'content-length',
     'content-range',
     'accept-ranges',
@@ -25,7 +24,9 @@ const INLINE_CONTENT_TYPES = new Set([
     'text/markdown',
     'text/plain',
 ]);
-const INLINE_CONTENT_TYPE_PREFIXES = ['audio/', 'video/'];
+const INLINE_CONTENT_TYPE_PREFIXES = ['audio/', 'image/', 'video/'];
+const MIME_TYPE_REGEX = /^[\w!#$%&'*+.^`|~-]+\/[\w!#$%&'*+.^`|~-]+$/;
+const CHARSET_REGEX = /^charset=[\w.:-]+$/;
 
 /**
  * Serve a file of a site that isn't public without exposing its storage URL.
@@ -79,17 +80,21 @@ export async function serveProxiedFile(
     if (upstream.headers.has('content-encoding')) {
         responseHeaders.delete('content-length');
     }
+    // Browsers merge these headers into the response they cached: never change how it's shown.
+    if (upstream.status === 304) {
+        return new Response(null, { status: 304, headers: responseHeaders });
+    }
 
-    const contentType =
-        upstream.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? '';
-    const disposition = isInlineContentType(contentType) ? 'inline' : 'attachment';
+    const contentType = getContentType(upstream.headers.get('content-type'));
+    responseHeaders.set('content-type', contentType.header);
+    const disposition = isInlineContentType(contentType.type) ? 'inline' : 'attachment';
     responseHeaders.set(
         'content-disposition',
         `${disposition}; filename*=UTF-8''${encodeRFC5987(file.name.toWellFormed())}`
     );
     // The file is served on the site's origin: never let it run scripts there.
     // PDFs are spared as some browsers won't display them in a sandbox.
-    if (contentType !== 'application/pdf') {
+    if (contentType.type !== 'application/pdf') {
         responseHeaders.set('content-security-policy', 'sandbox');
     }
 
@@ -133,6 +138,22 @@ async function fetchFile(
         // The timeout bounds the wait for headers: the body then streams for as long as it takes.
         clearTimeout(timeout);
     }
+}
+
+/**
+ * The type to serve the file as, rebuilt from the storage's so browsers read the one checked here.
+ * A list of types is refused: browsers would read its last type, which could be HTML.
+ */
+function getContentType(header: string | null): { type: string; header: string } {
+    const [essence = '', ...parameters] = header?.includes(',') ? [] : (header ?? '').split(';');
+    const type = essence.trim().toLowerCase();
+    if (!MIME_TYPE_REGEX.test(type)) {
+        return { type: 'application/octet-stream', header: 'application/octet-stream' };
+    }
+    const charset = parameters
+        .map((parameter) => parameter.trim().toLowerCase())
+        .find((parameter) => CHARSET_REGEX.test(parameter));
+    return { type, header: charset ? `${type}; ${charset}` : type };
 }
 
 function isInlineContentType(contentType: string): boolean {

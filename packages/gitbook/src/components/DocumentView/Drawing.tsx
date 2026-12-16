@@ -4,7 +4,7 @@ import { Image } from '../utils';
 import type { BlockProps } from './Block';
 import { Caption } from './Caption';
 import { imageBlockSizes } from './Images';
-import { getContentRefImageURL, resolveContentRefInDocument } from '@/lib/references';
+import { resolveContentRefInDocument } from '@/lib/references';
 
 export async function Drawing(props: BlockProps<DocumentBlockDrawing>) {
     const { document, block, context } = props;
@@ -22,7 +22,7 @@ export async function Drawing(props: BlockProps<DocumentBlockDrawing>) {
             <Image
                 sources={{
                     light: {
-                        src: getContentRefImageURL(resolved),
+                        src: resolved.imageURL,
                         size: resolved.file?.dimensions,
                     },
                 }}

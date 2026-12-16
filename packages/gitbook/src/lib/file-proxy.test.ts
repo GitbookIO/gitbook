@@ -1,8 +1,14 @@
 import { afterAll, describe, expect, it, mock } from 'bun:test';
 
-import { type Revision, type RevisionFile, type Space, SiteVisibility } from '@gitbook/api';
+import {
+    type Revision,
+    type RevisionFile,
+    type SiteSpace,
+    type Space,
+    SiteVisibility,
+} from '@gitbook/api';
 
-import type { GitBookAnyContext } from '@/lib/context';
+import type { GitBookAnyContext, GitBookSiteContext } from '@/lib/context';
 import type { GitBookDataFetcher } from '@/lib/data';
 import { createLinker } from '@/lib/links';
 
@@ -10,11 +16,14 @@ afterAll(() => mock.restore());
 
 // The secret is read at module load, so it must be mocked before importing the module.
 const realEnv = await import('@/lib/env');
-mock.module('@/lib/env', () => ({ ...realEnv, GITBOOK_FILE_PROXY_SECRET: 'test-secret' }));
+const mockSecret = (secret: string | undefined) =>
+    mock.module('@/lib/env', () => ({ ...realEnv, GITBOOK_FILE_PROXY_SECRET: secret }));
+mockSecret('test-secret');
 
 const { decryptFileProxyToken, encryptFileProxyToken, getFileProxyToken, getFileURL } =
     await import('./file-proxy');
-const { getContentRefImageURL, resolveContentRef } = await import('./references');
+const { resolveContentRef } = await import('./references');
+const { fetchSiteContextForSiteSpace } = await import('./context');
 
 const pdf: RevisionFile = {
     id: 'file-1',
@@ -78,6 +87,60 @@ describe('getFileURL', () => {
             downloadURL: `https://files.example.com/o/${encodeURIComponent(name)}?alt=media`,
         });
         expect(new URL(url).pathname.length).toBeLessThan(300);
+    });
+
+    it('never falls back to the storage URL without the secret', async () => {
+        mockSecret(undefined);
+        try {
+            // A fresh module, as the keys are derived once.
+            const freshModule = './file-proxy?without-secret';
+            const withoutSecret: typeof import('./file-proxy') = await import(freshModule);
+            await expect(
+                withoutSecret.getFileURL(siteContext(SiteVisibility.VisitorAuth), pdf)
+            ).rejects.toThrow('GITBOOK_FILE_PROXY_SECRET is required');
+        } finally {
+            mockSecret('test-secret');
+        }
+    });
+
+    it('links under the site space it renders, once switched to another one', async () => {
+        const siteSpace = (id: string, isDefault: boolean) =>
+            ({
+                id,
+                path: id,
+                default: isDefault,
+                space: { id: `space-${id}`, revision: `rev-${id}` },
+            }) as unknown as SiteSpace;
+        const [first, second] = [siteSpace('first', true), siteSpace('second', false)];
+        const linker = createLinker({
+            host: 'docs.example.com',
+            siteBasePath: '/',
+            spaceBasePath: '/',
+        });
+        const context = await fetchSiteContextForSiteSpace(
+            {
+                ...siteContext(SiteVisibility.VisitorAuth),
+                linker,
+                siteLinker: linker,
+                siteSpace: first,
+                structure: { type: 'siteSpaces', structure: [first, second] },
+                dataFetcher: {
+                    getSpace: async () => ({
+                        data: { id: 'space-second', revision: 'rev-second' },
+                    }),
+                    getRevision: async () => ({ data: { id: 'rev-second', pages: [], files: [] } }),
+                },
+            } as unknown as GitBookSiteContext,
+            second
+        );
+
+        const url = await getFileURL(context, pdf);
+        expect(url).toStartWith('https://docs.example.com/second/~gitbook/file/');
+        const token = getFileProxyToken(new URL(url).pathname.slice('/second'.length));
+        expect(await decryptFileProxyToken(token ?? '')).toMatchObject({
+            siteSpaceId: 'second',
+            spaceId: 'space-second',
+        });
     });
 
     it('keeps the storage URL outside of a site', async () => {
@@ -200,6 +263,6 @@ describe('resolveContentRef for files', () => {
         const resolved = await resolveContentRef({ kind: 'file', file: 'file-current' }, context);
 
         expect(resolved?.href).toStartWith('https://docs.example.com/section/~gitbook/file/');
-        expect(resolved && getContentRefImageURL(resolved)).toBe(pdf.downloadURL);
+        expect(resolved?.imageURL).toBe(pdf.downloadURL);
     });
 });

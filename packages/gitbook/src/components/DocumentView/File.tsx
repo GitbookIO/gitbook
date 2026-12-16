@@ -50,7 +50,7 @@ export async function File(props: BlockProps<DocumentBlockFile>) {
                             resize={context.contentContext?.imageResizer}
                             sources={{
                                 light: {
-                                    src: file.downloadURL,
+                                    src: contentRef.imageURL,
                                     size: file.dimensions,
                                 },
                             }}

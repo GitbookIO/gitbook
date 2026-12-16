@@ -5,7 +5,7 @@ import React from 'react';
 
 import { NavigationStatusContext, scrollToHash } from '../hooks';
 import { type TrackEventInput, useTrackEvent } from '../Insights';
-import { isExternalLink, isSiteAuthLink, toNonEmbedLink } from '../utils/link';
+import { isExternalLink, isSiteAuthLink, isSiteFileLink, toNonEmbedLink } from '../utils/link';
 import { type DesignTokenName, useClassnames } from './StyleProvider';
 import { tcls } from '@/lib/tailwind';
 import { getSamePageAnchor, resolveAnchorURL } from '@/lib/urls';
@@ -92,7 +92,10 @@ export function Link(props: LinkProps) {
     const { onNavigationClick } = React.useContext(NavigationStatusContext);
     const trackEvent = useTrackEvent();
     const forwardedClassNames = useClassnames(classNames || []);
-    const isExternal = isExternalServer(href);
+    // A file link stands in for the file's storage URL, so it behaves like that external link:
+    // never prefetched, which would download the file, and opened like other external links.
+    const isFileLink = isSiteFileLink(href);
+    const isExternal = isFileLink || isExternalServer(href);
     // Auth routes must not be prefetched (it would log the visitor out) and always leave the
     // page for the upstream provider, so they get a plain anchor like external links.
     const isAuthLink = isSiteAuthLink(href);
@@ -114,7 +117,7 @@ export function Link(props: LinkProps) {
             }
         }
 
-        const isExternalOnClient = isExternalClient(href);
+        const isExternalOnClient = isFileLink || isExternalClient(href);
 
         if (insights) {
             trackEvent(insights, undefined, { immediate: isExternalOnClient || isAuthLink });

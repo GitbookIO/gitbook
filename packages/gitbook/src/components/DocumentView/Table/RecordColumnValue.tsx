@@ -24,7 +24,7 @@ import { StyledLink } from '@/components/primitives';
 import { Image } from '@/components/utils';
 import { getNodeFragmentByName } from '@/lib/document';
 import { getSimplifiedContentType } from '@/lib/files';
-import { getContentRefImageURL, resolveContentRefInDocument } from '@/lib/references';
+import { resolveContentRefInDocument } from '@/lib/references';
 import { tcls } from '@/lib/tailwind';
 import { filterOutNullable } from '@/lib/typescript';
 
@@ -228,7 +228,7 @@ export async function RecordColumnValue<Tag extends React.ElementType = 'div'>(
                                         resize={context.contentContext?.imageResizer}
                                         sources={{
                                             light: {
-                                                src: getContentRefImageURL(ref),
+                                                src: ref.imageURL,
                                                 size: {
                                                     width: 24,
                                                     height: 24,
@@ -411,7 +411,7 @@ export async function RecordColumnValue<Tag extends React.ElementType = 'div'>(
                             resize={context.contentContext?.imageResizer}
                             sources={{
                                 light: {
-                                    src: getContentRefImageURL(image),
+                                    src: image.imageURL,
                                     size: image.file?.dimensions,
                                 },
                             }}

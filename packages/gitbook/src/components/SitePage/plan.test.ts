@@ -64,13 +64,14 @@ function setup(options: {
             return ref.kind === 'file'
                 ? {
                       href: 'https://files/image.png',
+                      imageURL: 'https://files/download.png',
                       file: {
                           dimensions: undefined,
                           contentType: 'image/png',
                           downloadURL: 'https://files/download.png',
                       },
                   }
-                : { href: '/x' };
+                : { href: '/x', imageURL: '/x' };
         }
     );
     const loadIcons = mock(async () => ({}));

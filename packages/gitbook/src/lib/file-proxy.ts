@@ -1,6 +1,6 @@
 import type { RevisionFile } from '@gitbook/api';
 
-import type { GitBookAnyContext } from '@/lib/context';
+import type { GitBookAnyContext, GitBookSiteContext } from '@/lib/context';
 import { GITBOOK_FILE_PROXY_SECRET } from '@/lib/env';
 import { removeLeadingSlash, removeTrailingSlash } from '@/lib/paths';
 import { isPubliclyReachableVisibility } from '@/lib/seo';
@@ -25,11 +25,18 @@ export type FileProxyTarget = {
 type FileProxyKeys = { cipher: CryptoKey; nonce: CryptoKey };
 
 /**
- * URL visitors open a file at. Files have a public storage URL, so on a site that isn't public
- * we link to the site instead, where the visitor must be signed in to read them.
+ * Whether files are opened through the site. They have a public storage URL, so on a site that
+ * isn't public we link to the site instead, where the visitor must be signed in to read them.
+ */
+export function opensFilesThroughSite(context: GitBookAnyContext): context is GitBookSiteContext {
+    return 'site' in context && !isPubliclyReachableVisibility(context.site.visibility);
+}
+
+/**
+ * URL visitors open a file at.
  */
 export async function getFileURL(context: GitBookAnyContext, file: RevisionFile): Promise<string> {
-    if (!('site' in context) || isPubliclyReachableVisibility(context.site.visibility)) {
+    if (!opensFilesThroughSite(context)) {
         return file.downloadURL;
     }
 
@@ -41,8 +48,7 @@ export async function getFileURL(context: GitBookAnyContext, file: RevisionFile)
         fileId: file.id,
     });
     const { siteLinker } = context;
-    // Absolute, like the storage URL it replaces, so links open it as a plain anchor and
-    // never prefetch it as a page.
+    // Absolute, like the storage URL it replaces, so it works wherever that one did.
     return siteLinker.toAbsoluteURL(
         siteLinker.toPathInSpace(`${FILE_PROXY_PATH}/${token}/${getFileProxyPathName(file)}`)
     );

@@ -84,6 +84,11 @@ export interface ResolvedContentRef {
     ancestors?: { icon?: React.ReactNode; label: string; href?: string }[];
     /** URL to open for the content ref */
     href: string;
+    /**
+     * URL to load the content ref as an image from. The image resizer loads it without the
+     * visitor's session, so a file keeps its storage URL where `href` needs the session.
+     */
+    imageURL: string;
     /** True if the content ref is active */
     active: boolean;
     /** True if the content ref is a URL outside the spaces of the site */
@@ -110,16 +115,7 @@ export interface ResolvedContentRef {
     };
 }
 
-/**
- * URL to load a resolved image from. Images keep their storage URL: the image resizer loads them
- * without the visitor's session, so the link to a file of a site that isn't public would break them.
- */
-export function getContentRefImageURL(resolved: {
-    href: string;
-    file?: { downloadURL?: string };
-}): string {
-    return resolved.file?.downloadURL ?? resolved.href;
-}
+type ContentRefTarget = Omit<ResolvedContentRef, 'imageURL'>;
 
 export interface ResolveContentRefOptions {
     /**
@@ -178,6 +174,19 @@ export async function resolveContentRef(
     context: GitBookAnyContext,
     options: ResolveContentRefOptions = {}
 ): Promise<ResolvedContentRef | null> {
+    const resolved = await resolveContentRefTarget(contentRef, context, options);
+    return resolved && withImageURL(resolved);
+}
+
+function withImageURL(resolved: ContentRefTarget): ResolvedContentRef {
+    return { ...resolved, imageURL: resolved.file?.downloadURL ?? resolved.href };
+}
+
+async function resolveContentRefTarget(
+    contentRef: ContentRef,
+    context: GitBookAnyContext,
+    options: ResolveContentRefOptions
+): Promise<ContentRefTarget | null> {
     const { resolveAnchorText = false, iconStyle } = options;
     const { linker, dataFetcher, space, revision } = context;
 
@@ -496,11 +505,11 @@ export function isContentRefInDifferentSpace<Ref extends ContentRef>(
  */
 export function resolveContentRefFallback(contentRef: ContentRef): ResolvedContentRef | null {
     if ('space' in contentRef && contentRef.space) {
-        return {
+        return withImageURL({
             href: getGitBookAppHref(`/s/${contentRef.space}`),
             text: 'space',
             active: false,
-        };
+        });
     }
     return null;
 }
