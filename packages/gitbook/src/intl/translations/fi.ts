@@ -189,6 +189,13 @@ export const fi: TranslationLanguage = {
     connect_with_mcp: 'Yhdistä MCP:llä',
     copy_mcp_url: 'Lisää tämä MCP mihin tahansa yhteensopivaan asiakasohjelmaan',
     copy_mcp_install_command: 'Käytä tätä MCP:tä sovelluksessa ${1}',
+    mcp_connect_description:
+        'Tekoälytyökalut voivat käyttää tätä MCP-palvelinta tämän dokumentaation hakemiseen ja lukemiseen.',
+    mcp_server_url: 'MCP-palvelimen URL-osoite',
+    mcp_one_click_install: 'Asennus yhdellä napsautuksella',
+    mcp_command_line: 'Komentorivi',
+    mcp_machine_readable_files: 'Koneluettavat tiedostot',
+    connect: 'Yhdistä',
     press_to_confirm: 'Vahvista painamalla ${1}',
     tool_call_skipped: 'Ohitettiin "${1}"',
     ai_control_submitted_answer: 'Vastaus lähetetty',

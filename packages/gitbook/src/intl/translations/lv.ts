@@ -187,6 +187,13 @@ export const lv: TranslationLanguage = {
     connect_with_mcp: 'Savienot ar MCP',
     copy_mcp_url: 'Pievienot šo MCP jebkuram saderīgam klientam',
     copy_mcp_install_command: 'Izmantot šo MCP ${1}',
+    mcp_connect_description:
+        'MI rīki var izmantot šo MCP serveri, lai meklētu un lasītu šo dokumentāciju.',
+    mcp_server_url: 'MCP servera URL',
+    mcp_one_click_install: 'Instalēšana ar vienu klikšķi',
+    mcp_command_line: 'Komandrinda',
+    mcp_machine_readable_files: 'Mašīnlasāmi faili',
+    connect: 'Savienot',
     press_to_confirm: 'Nospiediet ${1}, lai apstiprinātu',
     tool_call_skipped: 'Izlaists "${1}"',
     ai_control_submitted_answer: 'Atbilde iesniegta',

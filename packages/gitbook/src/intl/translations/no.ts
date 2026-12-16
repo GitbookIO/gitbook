@@ -188,6 +188,13 @@ export const no: TranslationLanguage = {
     connect_with_mcp: 'Koble til MCP',
     copy_mcp_url: 'Legg til denne MCP i enhver kompatibel klient',
     copy_mcp_install_command: 'Bruk denne MCP i ${1}',
+    mcp_connect_description:
+        'AI-verktøy kan bruke denne MCP-serveren til å søke i og lese denne dokumentasjonen.',
+    mcp_server_url: 'URL til MCP-server',
+    mcp_one_click_install: 'Installasjon med ett klikk',
+    mcp_command_line: 'Kommandolinje',
+    mcp_machine_readable_files: 'Maskinlesbare filer',
+    connect: 'Koble til',
     press_to_confirm: 'Trykk ${1} for å bekrefte',
     tool_call_skipped: 'Hoppet over "${1}"',
     ai_control_submitted_answer: 'Svar sendt',

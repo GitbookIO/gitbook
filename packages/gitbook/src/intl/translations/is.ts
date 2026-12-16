@@ -189,6 +189,13 @@ export const is: TranslationLanguage = {
     connect_with_mcp: 'Tengja með MCP',
     copy_mcp_url: 'Bæta þessum MCP við hvaða samhæfa biðlara sem er',
     copy_mcp_install_command: 'Nota þennan MCP í ${1}',
+    mcp_connect_description:
+        'Gervigreindartól geta notað þennan MCP-netþjón til að leita í og lesa þessi skjöl.',
+    mcp_server_url: 'Vefslóð MCP-netþjóns',
+    mcp_one_click_install: 'Uppsetning með einum smelli',
+    mcp_command_line: 'Skipanalína',
+    mcp_machine_readable_files: 'Tölvulesanlegar skrár',
+    connect: 'Tengja',
     press_to_confirm: 'Ýttu á ${1} til að staðfesta',
     tool_call_skipped: 'Sleppti "${1}"',
     ai_control_submitted_answer: 'Svar sent',

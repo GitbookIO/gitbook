@@ -188,6 +188,13 @@ export const uk: TranslationLanguage = {
     connect_with_mcp: 'Підключитися через MCP',
     copy_mcp_url: 'Додати цей MCP до будь-якого сумісного клієнта',
     copy_mcp_install_command: 'Використати цей MCP у ${1}',
+    mcp_connect_description:
+        'ШІ-інструменти можуть використовувати цей MCP-сервер для пошуку й читання цієї документації.',
+    mcp_server_url: 'URL MCP-сервера',
+    mcp_one_click_install: 'Встановлення в один клік',
+    mcp_command_line: 'Командний рядок',
+    mcp_machine_readable_files: 'Машинозчитувані файли',
+    connect: 'Підключити',
     press_to_confirm: 'Натисніть ${1}, щоб підтвердити',
     tool_call_skipped: 'Пропущено "${1}"',
     ai_control_submitted_answer: 'Відповідь надіслано',

@@ -191,6 +191,13 @@ export const ro: TranslationLanguage = {
     connect_with_mcp: 'Conectează cu MCP',
     copy_mcp_url: 'Adaugă acest MCP la orice client compatibil',
     copy_mcp_install_command: 'Folosește acest MCP în ${1}',
+    mcp_connect_description:
+        'Instrumentele AI pot folosi acest server MCP pentru a căuta și a citi această documentație.',
+    mcp_server_url: 'URL-ul serverului MCP',
+    mcp_one_click_install: 'Instalare cu un clic',
+    mcp_command_line: 'Linie de comandă',
+    mcp_machine_readable_files: 'Fișiere care pot fi citite de mașini',
+    connect: 'Conectează',
     press_to_confirm: 'Apasă ${1} pentru confirmare',
     tool_call_skipped: 'S-a omis "${1}"',
     ai_control_submitted_answer: 'Răspuns trimis',

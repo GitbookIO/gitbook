@@ -192,6 +192,13 @@ export const de: TranslationLanguage = {
     connect_with_mcp: 'Mit MCP verbinden',
     copy_mcp_url: 'Dieses MCP zu jedem kompatiblen Client hinzufügen',
     copy_mcp_install_command: 'Dieses MCP in ${1} verwenden',
+    mcp_connect_description:
+        'KI-Tools können diesen MCP-Server nutzen, um diese Dokumentation zu durchsuchen und zu lesen.',
+    mcp_server_url: 'URL des MCP-Servers',
+    mcp_one_click_install: 'Installation mit einem Klick',
+    mcp_command_line: 'Befehlszeile',
+    mcp_machine_readable_files: 'Maschinenlesbare Dateien',
+    connect: 'Verbinden',
     press_to_confirm: 'Drücke ${1} zum Bestätigen',
     tool_call_skipped: 'Übersprungen "${1}"',
     ai_control_submitted_answer: 'Antwort übermittelt',

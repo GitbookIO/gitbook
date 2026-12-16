@@ -189,6 +189,13 @@ export const lt: TranslationLanguage = {
     connect_with_mcp: 'Prisijungti su MCP',
     copy_mcp_url: 'Pridėti šį MCP prie bet kurio suderinamo kliento',
     copy_mcp_install_command: 'Naudoti šį MCP ${1}',
+    mcp_connect_description:
+        'DI įrankiai gali naudotis šiuo MCP serveriu, kad ieškotų ir skaitytų šią dokumentaciją.',
+    mcp_server_url: 'MCP serverio URL',
+    mcp_one_click_install: 'Įdiegimas vienu spustelėjimu',
+    mcp_command_line: 'Komandinė eilutė',
+    mcp_machine_readable_files: 'Mašininiu būdu nuskaitomi failai',
+    connect: 'Prijungti',
     press_to_confirm: 'Paspauskite ${1}, kad patvirtintumėte',
     tool_call_skipped: 'Praleista "${1}"',
     ai_control_submitted_answer: 'Atsakymas pateiktas',

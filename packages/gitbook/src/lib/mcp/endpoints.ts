@@ -22,6 +22,23 @@ export function isMcpPageActionEnabled(
     );
 }
 
+export function isMcpConnectButtonEnabled(
+    context: Pick<GitBookSiteContext, 'customization'>
+): boolean {
+    return (
+        isSiteMcpEnabled(context) &&
+        // @ts-expect-error -- `connectButton` isn't in the pinned @gitbook/api yet; remove when bumping it.
+        context.customization.mcp?.connectButton === true
+    );
+}
+
+// Logged-in visitors of adaptive sites get the endpoint that returns the content they can access.
+export function getVisitorMcpURL(context: GitBookSiteContext): string {
+    const useAuthenticatedEndpoint = hasAdaptiveMcpEndpoint(context) && context.isLoggedInVisitor;
+    const endpoint = useAuthenticatedEndpoint ? '~gitbook/mcp/auth' : '~gitbook/mcp';
+    return context.linker.toAbsoluteURL(context.linker.toPathInSite(endpoint));
+}
+
 /**
  * Absolute URL of the site's public MCP endpoint.
  */

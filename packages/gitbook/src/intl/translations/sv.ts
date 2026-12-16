@@ -191,6 +191,13 @@ export const sv: TranslationLanguage = {
     connect_with_mcp: 'Anslut med MCP',
     copy_mcp_url: 'Lägg till denna MCP i valfri kompatibel klient',
     copy_mcp_install_command: 'Använd denna MCP i ${1}',
+    mcp_connect_description:
+        'AI-verktyg kan använda den här MCP-servern för att söka i och läsa den här dokumentationen.',
+    mcp_server_url: 'URL till MCP-server',
+    mcp_one_click_install: 'Installation med ett klick',
+    mcp_command_line: 'Kommandorad',
+    mcp_machine_readable_files: 'Maskinläsbara filer',
+    connect: 'Anslut',
     press_to_confirm: 'Tryck på ${1} för att bekräfta',
     tool_call_skipped: 'Hoppade över "${1}"',
     ai_control_submitted_answer: 'Svar skickat',

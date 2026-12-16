@@ -188,6 +188,13 @@ export const hr: TranslationLanguage = {
     connect_with_mcp: 'Poveži s MCP-om',
     copy_mcp_url: 'Dodaj ovaj MCP bilo kojem kompatibilnom klijentu',
     copy_mcp_install_command: 'Upotrijebi ovaj MCP u ${1}',
+    mcp_connect_description:
+        'AI alati mogu koristiti ovaj MCP poslužitelj za pretraživanje i čitanje ove dokumentacije.',
+    mcp_server_url: 'URL MCP poslužitelja',
+    mcp_one_click_install: 'Instalacija jednim klikom',
+    mcp_command_line: 'Naredbeni redak',
+    mcp_machine_readable_files: 'Strojno čitljive datoteke',
+    connect: 'Poveži',
     press_to_confirm: 'Pritisnite ${1} za potvrdu',
     tool_call_skipped: 'Preskočeno "${1}"',
     ai_control_submitted_answer: 'Odgovor poslan',

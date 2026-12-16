@@ -188,6 +188,13 @@ export const cs: TranslationLanguage = {
     connect_with_mcp: 'Připojit pomocí MCP',
     copy_mcp_url: 'Přidat tento MCP do libovolného kompatibilního klienta',
     copy_mcp_install_command: 'Použít tento MCP v ${1}',
+    mcp_connect_description:
+        'Nástroje AI mohou pomocí tohoto serveru MCP prohledávat a číst tuto dokumentaci.',
+    mcp_server_url: 'URL serveru MCP',
+    mcp_one_click_install: 'Instalace jedním kliknutím',
+    mcp_command_line: 'Příkazový řádek',
+    mcp_machine_readable_files: 'Strojově čitelné soubory',
+    connect: 'Připojit',
     press_to_confirm: 'Potvrďte stisknutím ${1}',
     tool_call_skipped: 'Přeskočeno "${1}"',
     ai_control_submitted_answer: 'Odpověď odeslána',

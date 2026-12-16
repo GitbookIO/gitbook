@@ -188,6 +188,13 @@ export const da: TranslationLanguage = {
     connect_with_mcp: 'Opret forbindelse med MCP',
     copy_mcp_url: 'Føj denne MCP til en kompatibel klient',
     copy_mcp_install_command: 'Brug denne MCP i ${1}',
+    mcp_connect_description:
+        'AI-værktøjer kan bruge denne MCP-server til at søge i og læse denne dokumentation.',
+    mcp_server_url: 'URL til MCP-server',
+    mcp_one_click_install: 'Installation med ét klik',
+    mcp_command_line: 'Kommandolinje',
+    mcp_machine_readable_files: 'Maskinlæsbare filer',
+    connect: 'Forbind',
     press_to_confirm: 'Tryk på ${1} for at bekræfte',
     tool_call_skipped: 'Sprang "${1}" over',
     ai_control_submitted_answer: 'Svar sendt',

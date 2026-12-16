@@ -191,6 +191,13 @@ export const bg: TranslationLanguage = {
     connect_with_mcp: 'Свързване с MCP',
     copy_mcp_url: 'Добавяне на този MCP към всеки съвместим клиент',
     copy_mcp_install_command: 'Използване на този MCP в ${1}',
+    mcp_connect_description:
+        'AI инструментите могат да използват този MCP сървър, за да търсят и четат тази документация.',
+    mcp_server_url: 'URL адрес на MCP сървъра',
+    mcp_one_click_install: 'Инсталиране с едно щракване',
+    mcp_command_line: 'Команден ред',
+    mcp_machine_readable_files: 'Машинночетими файлове',
+    connect: 'Свързване',
     press_to_confirm: 'Натиснете ${1} за потвърждение',
     tool_call_skipped: 'Пропуснато "${1}"',
     ai_control_submitted_answer: 'Отговорът е изпратен',

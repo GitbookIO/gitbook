@@ -186,6 +186,13 @@ export const ar: TranslationLanguage = {
     connect_with_mcp: 'الاتصال عبر MCP',
     copy_mcp_url: 'إضافة MCP هذا إلى أي عميل متوافق',
     copy_mcp_install_command: 'استخدام MCP هذا في ${1}',
+    mcp_connect_description:
+        'يمكن لأدوات الذكاء الاصطناعي استخدام خادم MCP هذا للبحث في هذه الوثائق وقراءتها.',
+    mcp_server_url: 'عنوان URL لخادم MCP',
+    mcp_one_click_install: 'التثبيت بنقرة واحدة',
+    mcp_command_line: 'سطر الأوامر',
+    mcp_machine_readable_files: 'ملفات قابلة للقراءة آليًا',
+    connect: 'اتصال',
     press_to_confirm: 'اضغط ${1} للتأكيد',
     tool_call_skipped: 'تم تخطي "${1}"',
     ai_control_submitted_answer: 'تم إرسال الإجابة',

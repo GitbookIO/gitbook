@@ -10,6 +10,10 @@ export function getLLMsTxtURL(context: GitBookSiteContext): string {
     return context.linker.toAbsoluteURL(context.linker.toPathInSite('llms.txt'));
 }
 
+export function getLLMsFullTxtURL(context: GitBookSiteContext): string {
+    return context.linker.toAbsoluteURL(context.linker.toPathInSite('llms-full.txt'));
+}
+
 /**
  * Return the URL for the markdown version of a page.
  */

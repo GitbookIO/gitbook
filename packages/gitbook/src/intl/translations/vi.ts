@@ -188,6 +188,13 @@ export const vi: TranslationLanguage = {
     connect_with_mcp: 'Kết nối với MCP',
     copy_mcp_url: 'Thêm MCP này vào bất kỳ ứng dụng khách tương thích nào',
     copy_mcp_install_command: 'Dùng MCP này trong ${1}',
+    mcp_connect_description:
+        'Các công cụ AI có thể dùng máy chủ MCP này để tìm kiếm và đọc tài liệu này.',
+    mcp_server_url: 'URL máy chủ MCP',
+    mcp_one_click_install: 'Cài đặt bằng một cú nhấp',
+    mcp_command_line: 'Dòng lệnh',
+    mcp_machine_readable_files: 'Tệp máy có thể đọc',
+    connect: 'Kết nối',
     press_to_confirm: 'Nhấn ${1} để xác nhận',
     tool_call_skipped: 'Đã bỏ qua "${1}"',
     ai_control_submitted_answer: 'Đã gửi câu trả lời',

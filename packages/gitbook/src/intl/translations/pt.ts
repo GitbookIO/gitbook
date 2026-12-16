@@ -189,6 +189,13 @@ export const pt: TranslationLanguage = {
     connect_with_mcp: 'Ligar com MCP',
     copy_mcp_url: 'Adicionar este MCP a qualquer cliente compatível',
     copy_mcp_install_command: 'Usar este MCP em ${1}',
+    mcp_connect_description:
+        'As ferramentas de IA podem usar este servidor MCP para pesquisar e ler esta documentação.',
+    mcp_server_url: 'URL do servidor MCP',
+    mcp_one_click_install: 'Instalação com um clique',
+    mcp_command_line: 'Linha de comandos',
+    mcp_machine_readable_files: 'Ficheiros legíveis por máquina',
+    connect: 'Conectar',
     press_to_confirm: 'Prima ${1} para confirmar',
     tool_call_skipped: 'Ignorado "${1}"',
     ai_control_submitted_answer: 'Resposta enviada',

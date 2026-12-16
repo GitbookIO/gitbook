@@ -189,6 +189,13 @@ export const ms: TranslationLanguage = {
     connect_with_mcp: 'Sambung dengan MCP',
     copy_mcp_url: 'Tambah MCP ini kepada mana-mana klien yang serasi',
     copy_mcp_install_command: 'Gunakan MCP ini dalam ${1}',
+    mcp_connect_description:
+        'Alat AI boleh menggunakan pelayan MCP ini untuk mencari dan membaca dokumentasi ini.',
+    mcp_server_url: 'URL pelayan MCP',
+    mcp_one_click_install: 'Pemasangan satu klik',
+    mcp_command_line: 'Baris arahan',
+    mcp_machine_readable_files: 'Fail boleh dibaca mesin',
+    connect: 'Sambung',
     press_to_confirm: 'Tekan ${1} untuk mengesahkan',
     tool_call_skipped: 'Melangkau "${1}"',
     ai_control_submitted_answer: 'Jawapan dihantar',

@@ -193,6 +193,13 @@ export const el: TranslationLanguage = {
     connect_with_mcp: 'Σύνδεση με MCP',
     copy_mcp_url: 'Προσθέστε αυτό το MCP σε οποιονδήποτε συμβατό πελάτη',
     copy_mcp_install_command: 'Χρήση αυτού του MCP στο ${1}',
+    mcp_connect_description:
+        'Τα εργαλεία AI μπορούν να χρησιμοποιούν αυτόν τον διακομιστή MCP για αναζήτηση και ανάγνωση αυτής της τεκμηρίωσης.',
+    mcp_server_url: 'URL διακομιστή MCP',
+    mcp_one_click_install: 'Εγκατάσταση με ένα κλικ',
+    mcp_command_line: 'Γραμμή εντολών',
+    mcp_machine_readable_files: 'Αρχεία αναγνώσιμα από μηχανές',
+    connect: 'Σύνδεση',
     press_to_confirm: 'Πατήστε ${1} για επιβεβαίωση',
     tool_call_skipped: 'Παραλείφθηκε "${1}"',
     ai_control_submitted_answer: 'Η απάντηση υποβλήθηκε',

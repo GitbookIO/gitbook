@@ -188,6 +188,13 @@ export const id: TranslationLanguage = {
     connect_with_mcp: 'Hubungkan dengan MCP',
     copy_mcp_url: 'Tambahkan MCP ini ke klien yang kompatibel',
     copy_mcp_install_command: 'Gunakan MCP ini di ${1}',
+    mcp_connect_description:
+        'Alat AI dapat menggunakan server MCP ini untuk mencari dan membaca dokumentasi ini.',
+    mcp_server_url: 'URL server MCP',
+    mcp_one_click_install: 'Instal sekali klik',
+    mcp_command_line: 'Baris perintah',
+    mcp_machine_readable_files: 'File yang dapat dibaca mesin',
+    connect: 'Hubungkan',
     press_to_confirm: 'Tekan ${1} untuk mengonfirmasi',
     tool_call_skipped: 'Melewati "${1}"',
     ai_control_submitted_answer: 'Jawaban dikirim',

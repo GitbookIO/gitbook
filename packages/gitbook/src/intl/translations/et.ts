@@ -189,6 +189,13 @@ export const et: TranslationLanguage = {
     connect_with_mcp: 'Ühenda MCP-ga',
     copy_mcp_url: 'Lisa see MCP mis tahes ühilduvasse klienti',
     copy_mcp_install_command: 'Kasuta seda MCP-d rakenduses ${1}',
+    mcp_connect_description:
+        'Tehisintellekti tööriistad saavad selle MCP-serveri abil seda dokumentatsiooni otsida ja lugeda.',
+    mcp_server_url: 'MCP-serveri URL',
+    mcp_one_click_install: 'Paigaldus ühe klõpsuga',
+    mcp_command_line: 'Käsurida',
+    mcp_machine_readable_files: 'Masinloetavad failid',
+    connect: 'Ühenda',
     press_to_confirm: 'Kinnitamiseks vajutage ${1}',
     tool_call_skipped: 'Jäeti vahele "${1}"',
     ai_control_submitted_answer: 'Vastus saadetud',

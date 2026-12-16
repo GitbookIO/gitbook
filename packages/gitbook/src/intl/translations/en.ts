@@ -186,6 +186,13 @@ export const en = {
     connect_with_mcp: 'Connect with MCP',
     copy_mcp_url: 'Add this MCP to any compatible client',
     copy_mcp_install_command: 'Use this MCP in ${1}',
+    mcp_connect_description:
+        'AI tools can use this MCP server to search and read this documentation.',
+    mcp_server_url: 'MCP server URL',
+    mcp_one_click_install: 'One-click install',
+    mcp_command_line: 'Command line',
+    mcp_machine_readable_files: 'Machine-readable files',
+    connect: 'Connect',
     press_to_confirm: 'Press ${1} to confirm',
     tool_call_skipped: 'Skipped "${1}"',
     ai_control_submitted_answer: 'Submitted answer',

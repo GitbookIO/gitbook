@@ -190,6 +190,13 @@ export const ru: TranslationLanguage = {
     connect_with_mcp: 'Подключиться к MCP',
     copy_mcp_url: 'Добавить этот MCP в любой совместимый клиент',
     copy_mcp_install_command: 'Использовать этот MCP в ${1}',
+    mcp_connect_description:
+        'ИИ-инструменты могут использовать этот MCP-сервер для поиска и чтения этой документации.',
+    mcp_server_url: 'URL MCP-сервера',
+    mcp_one_click_install: 'Установка в один клик',
+    mcp_command_line: 'Командная строка',
+    mcp_machine_readable_files: 'Машиночитаемые файлы',
+    connect: 'Подключить',
     press_to_confirm: 'Нажмите ${1} для подтверждения',
     tool_call_skipped: 'Пропущен "${1}"',
     ai_control_submitted_answer: 'Ответ отправлен',

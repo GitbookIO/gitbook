@@ -188,6 +188,13 @@ export const tr: TranslationLanguage = {
     connect_with_mcp: 'MCP ile bağlan',
     copy_mcp_url: 'Bu MCPyi uyumlu herhangi bir istemciye ekle',
     copy_mcp_install_command: 'Bu MCPyi ${1} içinde kullan',
+    mcp_connect_description:
+        'Yapay zekâ araçları bu belgelerde arama yapmak ve okumak için bu MCP sunucusunu kullanabilir.',
+    mcp_server_url: 'MCP sunucusu URL’si',
+    mcp_one_click_install: 'Tek tıkla kurulum',
+    mcp_command_line: 'Komut satırı',
+    mcp_machine_readable_files: 'Makinece okunabilir dosyalar',
+    connect: 'Bağlan',
     press_to_confirm: 'Onaylamak için ${1} tuşuna basın',
     tool_call_skipped: '"${1}" atlandı',
     ai_control_submitted_answer: 'Yanıt gönderildi',

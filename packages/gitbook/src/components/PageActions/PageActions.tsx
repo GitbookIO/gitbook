@@ -19,7 +19,12 @@ import { Button } from '@/components/primitives/Button';
 import { DropdownMenuItem, useDropdownMenuClose } from '@/components/primitives/DropdownMenu';
 import { getURLForLLM } from '@/components/utils';
 import { tString, useLanguage } from '@/intl/client';
-import { getSiteMcpServerName } from '@/lib/mcp/naming';
+import {
+    getMcpCLICommand,
+    getVSCodeMcpInstallURL,
+    MCP_CLI_CLIENTS,
+    type McpCLIClient,
+} from '@/lib/mcp/install';
 
 type PageActionType = 'button' | 'dropdown-menu-item';
 
@@ -300,14 +305,12 @@ export function ActionOpenMCP(props: {
 
     const providerInfo = React.useMemo<{ label: string; icon: IconName; url: string }>(() => {
         switch (provider) {
-            case 'vscode': {
-                const vscodeConfig = { name: getSiteMcpServerName(siteTitle), url: mcpURL };
+            case 'vscode':
                 return {
                     label: 'VSCode',
                     icon: 'vscode',
-                    url: `vscode:mcp/install?${encodeURIComponent(JSON.stringify(vscodeConfig))}`,
+                    url: getVSCodeMcpInstallURL({ siteTitle, mcpURL }),
                 };
-            }
             default:
                 assertNever(provider);
         }
@@ -330,44 +333,21 @@ export function ActionOpenMCP(props: {
 export function ActionCopyMCPCommand(props: {
     siteTitle: string;
     mcpURL: string;
-    provider: 'claude-code' | 'codex';
+    provider: McpCLIClient;
     type: PageActionType;
 }) {
     const { siteTitle, provider, mcpURL, type } = props;
     const language = useLanguage();
 
-    const slug =
-        getSiteMcpServerName(siteTitle)
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/^-|-$/g, '') || 'docs';
-
-    const providerInfo = React.useMemo<{ label: string; icon: IconName; command: string }>(() => {
-        switch (provider) {
-            case 'claude-code':
-                return {
-                    label: 'Claude Code',
-                    icon: 'claude',
-                    command: `claude mcp add ${slug} --scope user --transport http ${mcpURL}`,
-                };
-            case 'codex':
-                return {
-                    label: 'Codex',
-                    icon: 'chatgpt',
-                    command: `codex mcp add ${slug} --url ${mcpURL}`,
-                };
-            default:
-                assertNever(provider);
-        }
-    }, [provider, slug, mcpURL]);
+    const { label, icon } = MCP_CLI_CLIENTS[provider];
 
     return (
         <CopyToClipboard
             type={type}
-            data={providerInfo.command}
-            label={tString(language, 'connect_mcp_to', providerInfo.label)}
-            description={tString(language, 'copy_mcp_install_command', providerInfo.label)}
-            icon={providerInfo.icon}
+            data={getMcpCLICommand({ client: provider, siteTitle, mcpURL })}
+            label={tString(language, 'connect_mcp_to', label)}
+            description={tString(language, 'copy_mcp_install_command', label)}
+            icon={icon}
         />
     );
 }

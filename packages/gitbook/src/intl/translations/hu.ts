@@ -191,6 +191,13 @@ export const hu: TranslationLanguage = {
     connect_with_mcp: 'Csatlakozás MCP-vel',
     copy_mcp_url: 'MCP hozzáadása bármely kompatibilis klienshez',
     copy_mcp_install_command: 'MCP használata itt: ${1}',
+    mcp_connect_description:
+        'Az AI-eszközök ezen az MCP-szerveren keresztül kereshetnek és olvashatnak ebben a dokumentációban.',
+    mcp_server_url: 'MCP-szerver URL-címe',
+    mcp_one_click_install: 'Telepítés egy kattintással',
+    mcp_command_line: 'Parancssor',
+    mcp_machine_readable_files: 'Géppel olvasható fájlok',
+    connect: 'Csatlakozás',
     press_to_confirm: 'Nyomja meg a(z) ${1} gombot a megerősítéshez',
     tool_call_skipped: '"${1}" kihagyva',
     ai_control_submitted_answer: 'Válasz beküldve',

@@ -189,6 +189,13 @@ export const sk: TranslationLanguage = {
     connect_with_mcp: 'Pripojiť pomocou MCP',
     copy_mcp_url: 'Pridať tento MCP do ľubovoľného kompatibilného klienta',
     copy_mcp_install_command: 'Použiť tento MCP v ${1}',
+    mcp_connect_description:
+        'Nástroje AI môžu pomocou tohto servera MCP prehľadávať a čítať túto dokumentáciu.',
+    mcp_server_url: 'URL servera MCP',
+    mcp_one_click_install: 'Inštalácia jedným kliknutím',
+    mcp_command_line: 'Príkazový riadok',
+    mcp_machine_readable_files: 'Strojovo čitateľné súbory',
+    connect: 'Pripojiť',
     press_to_confirm: 'Stlačte ${1} na potvrdenie',
     tool_call_skipped: 'Preskočené "${1}"',
     ai_control_submitted_answer: 'Odpoveď odoslaná',

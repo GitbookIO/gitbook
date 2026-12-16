@@ -187,6 +187,13 @@ export const ja: TranslationLanguage = {
     connect_with_mcp: 'MCPに接続',
     copy_mcp_url: '互換性のあるクライアントにこのMCPを追加',
     copy_mcp_install_command: '${1} でこのMCPを使用',
+    mcp_connect_description:
+        'AIツールはこのMCPサーバーを使って、このドキュメントを検索・閲覧できます。',
+    mcp_server_url: 'MCPサーバーのURL',
+    mcp_one_click_install: 'ワンクリックでインストール',
+    mcp_command_line: 'コマンドライン',
+    mcp_machine_readable_files: '機械可読ファイル',
+    connect: '接続',
     press_to_confirm: '確認するには${1}を押してください',
     tool_call_skipped: '"${1}" をスキップしました',
     ai_control_submitted_answer: '回答を送信しました',

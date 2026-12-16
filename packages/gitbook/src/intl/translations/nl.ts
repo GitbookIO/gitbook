@@ -189,6 +189,13 @@ export const nl: TranslationLanguage = {
     connect_with_mcp: 'Verbind met MCP',
     copy_mcp_url: 'Voeg deze MCP toe aan elke compatibele client',
     copy_mcp_install_command: 'Gebruik deze MCP in ${1}',
+    mcp_connect_description:
+        'AI-tools kunnen deze MCP-server gebruiken om deze documentatie te doorzoeken en te lezen.',
+    mcp_server_url: 'URL van de MCP-server',
+    mcp_one_click_install: 'Installatie met één klik',
+    mcp_command_line: 'Opdrachtregel',
+    mcp_machine_readable_files: 'Machineleesbare bestanden',
+    connect: 'Verbinden',
     press_to_confirm: 'Druk op ${1} om te bevestigen',
     tool_call_skipped: '"${1}" overgeslagen',
     ai_control_submitted_answer: 'Antwoord verzonden',
