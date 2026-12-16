@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { SiteInsightsAskTrigger } from '@gitbook/api';
+
 import { addRecentSearchQuery } from './recent-queries';
 import { SearchResultItem } from './SearchResultItem';
 import { useSearchLink } from './useSearch';
@@ -46,7 +48,7 @@ export const SearchQuestionResultItem = React.forwardRef(function SearchQuestion
                           if (assistant.mode === 'search' && siteSpaceId) {
                               addRecentSearchQuery(siteSpaceId, question, 'ask');
                           }
-                          assistant.open(question);
+                          assistant.open(question, SiteInsightsAskTrigger.Search);
                       }
                     : undefined
             )}

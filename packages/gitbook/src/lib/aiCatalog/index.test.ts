@@ -33,14 +33,14 @@ function makeContext(
         siteId = 'site_123',
         visibility = SiteVisibility.Public,
         pageActions = [CustomizationPageActionType.Mcp],
-        mcpEnabled,
+        mcpEnabled = true,
     } = options;
 
     return {
         site: { id: siteId, title: 'Acme', visibility },
         customization: {
             pageActions: { items: pageActions },
-            ...(mcpEnabled === undefined ? {} : { mcp: { enabled: mcpEnabled } }),
+            mcp: { enabled: mcpEnabled },
         },
         linker: createLinker({ host, siteBasePath, spaceBasePath: siteBasePath }),
     } as unknown as GitBookSiteContext;

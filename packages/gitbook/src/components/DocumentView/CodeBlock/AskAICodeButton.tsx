@@ -1,5 +1,4 @@
 'use client';
-
 import { SiteInsightsAskTrigger } from '@gitbook/api';
 
 import { getCodeTextFromId } from './utils';

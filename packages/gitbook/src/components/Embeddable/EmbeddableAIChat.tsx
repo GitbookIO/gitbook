@@ -49,7 +49,7 @@ export function EmbeddableAIChat(props: EmbeddableAIChatProps) {
     const language = useLanguage();
 
     React.useEffect(() => {
-        chatController.open();
+        chatController.open(api.SiteInsightsAskTrigger.Embed);
     }, [chatController]);
 
     // Track the view of the AI chat, once the reader is actually shown the frame

@@ -9,6 +9,7 @@ import { Icon, type IconName } from '@gitbook/icons';
 
 import { type AskAITrigger, useAIChatController, useAIChatState } from '.';
 import { AIChatIcon, AISearchIcon, getAIChatName } from '../AIChat';
+import { useTrackEvent } from '../Insights';
 import { useIntegrationAssistants } from '../Integrations';
 import { useSetSearchState } from '../Search/useSearch';
 import { isAIChatEnabled, isAISearchEnabled } from '@/components/utils/isAIChatEnabled';
@@ -160,5 +161,18 @@ export function useAI(): AIContext {
     return {
         config,
         assistants,
+    };
+}
+
+export function useOpenAssistant() {
+    const trackEvent = useTrackEvent();
+
+    return (input: { assistant: Assistant; query?: string; trigger: AskAITrigger }) => {
+        const { assistant, query, trigger } = input;
+        // Ask insights describe the GitBook Assistant, not custom assistants.
+        if (assistant.id === 'gitbook-assistant') {
+            trackEvent({ type: 'ask_trigger_click', trigger });
+        }
+        assistant.open(query, trigger);
     };
 }
