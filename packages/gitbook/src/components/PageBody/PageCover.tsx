@@ -52,15 +52,16 @@ export async function PageCover(props: {
 
     const getImage = async (resolved: ResolvedContentRef | null, returnNull = false) => {
         if (!resolved && returnNull) return;
+        const src = resolved?.imageURL ?? '';
         // If we don't have a size for the image, we want to calculate it so that we can use srcSet
         const size =
             resolved?.file?.dimensions ??
-            (await context.imageResizer?.getImageSize(resolved?.href || defaultPageCover.src, {}));
+            (await context.imageResizer?.getImageSize(src || defaultPageCover.src, {}));
         const attrs = await getImageAttributes({
             sizes,
             source: resolved
                 ? {
-                      src: resolved.href,
+                      src,
                       size: size ?? null,
                   }
                 : {

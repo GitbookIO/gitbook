@@ -34,6 +34,11 @@ function createContext(): GitBookSiteContext {
         space: { id: 'space-1', revision: 'revision-1' },
         urls: { published: 'https://docs.example.com/' },
     };
+    const linker = createLinker({
+        host: 'docs.example.com',
+        siteBasePath: '/',
+        spaceBasePath: '/',
+    });
 
     return {
         organizationId: 'org-1',
@@ -44,11 +49,8 @@ function createContext(): GitBookSiteContext {
         revision: { pages: [homePage, targetPage] },
         structure: { type: 'siteSpaces', structure: [siteSpace] },
         siteSpaces: [siteSpace],
-        linker: createLinker({
-            host: 'docs.example.com',
-            siteBasePath: '/',
-            spaceBasePath: '/',
-        }),
+        linker,
+        siteLinker: linker,
         dataFetcher: {
             getSpace: async () => ({
                 data: { id: 'space-1', revision: 'revision-1', organization: 'org-1' },

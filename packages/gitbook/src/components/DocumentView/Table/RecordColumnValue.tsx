@@ -228,7 +228,7 @@ export async function RecordColumnValue<Tag extends React.ElementType = 'div'>(
                                         resize={context.contentContext?.imageResizer}
                                         sources={{
                                             light: {
-                                                src: ref.href,
+                                                src: ref.imageURL,
                                                 size: {
                                                     width: 24,
                                                     height: 24,
@@ -411,7 +411,7 @@ export async function RecordColumnValue<Tag extends React.ElementType = 'div'>(
                             resize={context.contentContext?.imageResizer}
                             sources={{
                                 light: {
-                                    src: image.href,
+                                    src: image.imageURL,
                                     size: image.file?.dimensions,
                                 },
                             }}

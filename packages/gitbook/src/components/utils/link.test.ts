@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
-import { isExternalLink, isSiteAuthLink, toNonEmbedLink } from './link';
+import { isExternalLink, isSiteAuthLink, isSiteFileLink, toNonEmbedLink } from './link';
 
 describe('isExternalLink', () => {
     it('treats anchor links as internal', () => {
@@ -91,5 +91,21 @@ describe('isSiteAuthLink', () => {
         expect(isSiteAuthLink('/docs/logout')).toBe(false);
         expect(isSiteAuthLink('/docs/~gitbook/auth/logout-page')).toBe(false);
         expect(isSiteAuthLink('#section')).toBe(false);
+    });
+});
+
+describe('isSiteFileLink', () => {
+    it('matches links to files of the site', () => {
+        expect(isSiteFileLink('https://example.com/docs/~gitbook/file/abc_-1/report.pdf')).toBe(
+            true
+        );
+        expect(isSiteFileLink('/section/~gitbook/file/abc/report.pdf')).toBe(true);
+    });
+
+    it('does not match other links', () => {
+        expect(isSiteFileLink('https://example.com/docs/~gitbook/file/abc')).toBe(false);
+        expect(isSiteFileLink('/docs/~gitbook/file/abc/report.pdf/more')).toBe(false);
+        expect(isSiteFileLink('/docs/files/abc/report.pdf')).toBe(false);
+        expect(isSiteFileLink('#section')).toBe(false);
     });
 });

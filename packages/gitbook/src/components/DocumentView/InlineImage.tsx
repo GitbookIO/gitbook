@@ -48,12 +48,12 @@ export async function InlineImage(props: InlineProps<DocumentInlineImage>) {
                 resize={context.contentContext?.imageResizer}
                 sources={{
                     light: {
-                        src: src.href,
+                        src: src.imageURL,
                         size: src.file?.dimensions,
                     },
                     dark: darkSrc
                         ? {
-                              src: darkSrc.href,
+                              src: darkSrc.imageURL,
                               size: darkSrc.file?.dimensions,
                           }
                         : null,
@@ -77,7 +77,7 @@ async function getImageSizes(
         case 'line': {
             const imageSize =
                 src.file?.dimensions ??
-                (await context?.imageResizer?.getImageSize(src.href, {
+                (await context?.imageResizer?.getImageSize(src.imageURL, {
                     dpr: 3,
                 }));
             // We estimate that the maximum height of the line will be 40px

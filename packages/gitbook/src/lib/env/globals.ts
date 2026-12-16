@@ -147,6 +147,12 @@ export const GITBOOK_ICONS_TOKEN = process.env.GITBOOK_ICONS_TOKEN;
 export const GITBOOK_SECRET = process.env.GITBOOK_SECRET ?? null;
 
 /**
+ * Secret used to encrypt the links to files of sites that aren't public. Kept apart from
+ * `GITBOOK_SECRET` so rotating that one doesn't break the file links of cached pages.
+ */
+export const GITBOOK_FILE_PROXY_SECRET = process.env.GITBOOK_FILE_PROXY_SECRET ?? null;
+
+/**
  * Shared secret used to sign server-to-server requests to the sites OAuth server consent endpoints.
  * This must match the sites OAuth provider signing secret (`functionsConfig.sitesOAuth.signingSecret`
  * in gitbook-x); it is a dedicated secret and must not be confused with `GITBOOK_SECRET`.

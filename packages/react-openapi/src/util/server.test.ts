@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 
 import type { OpenAPIV3 } from '@gitbook/openapi-parser';
 
-import { getDefaultServerURL, interpolateServerURL } from './server';
+import { extractOrigin, getDefaultServerURL, interpolateServerURL } from './server';
 
 describe('#interpolateServerURL', () => {
     it('interpolates the server URL with the default values of the variables', () => {
@@ -75,5 +75,15 @@ describe('#getDefaultServerURL', () => {
         const servers: OpenAPIV3.ServerObject[] = [];
         const result = getDefaultServerURL(servers);
         expect(result).toBe('');
+    });
+});
+
+describe('#extractOrigin', () => {
+    it('keeps the host and path of an absolute URL', () => {
+        expect(extractOrigin('https://api.example.com/v1/')).toBe('api.example.com/v1');
+    });
+
+    it('has no origin for a relative URL', () => {
+        expect(extractOrigin('/docs/~gitbook/file/abc/spec.yaml')).toBeNull();
     });
 });

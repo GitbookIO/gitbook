@@ -142,6 +142,12 @@ export type GitBookBaseContext = {
     linker: GitBookLinker;
 
     /**
+     * Linker of the site the request is served on. Content from another site swaps `linker` for
+     * one of that site, while some URLs, like those of files, must stay on this one.
+     */
+    siteLinker: GitBookLinker;
+
+    /**
      * Image resizer to resize images.
      */
     imageResizer?: ImageResizer;
@@ -315,6 +321,7 @@ export function getBaseContext(input: {
     return {
         dataFetcher,
         linker,
+        siteLinker: linker,
         imageResizer,
         directSearch,
     };
@@ -569,15 +576,16 @@ export async function fetchSiteContextForSiteSpace(
             ? baseContext.structure.structure
             : (found.siteSection?.siteSpaces ?? baseContext.siteSpaces);
 
-    const siteSpaceLinker = baseContext.linker.withOtherSiteSpace({
-        spaceBasePath: getFallbackSiteSpacePath(baseContext, siteSpace),
-    });
+    const spaceBasePath = getFallbackSiteSpacePath(baseContext, siteSpace);
+    const siteSpaceLinker = baseContext.linker.withOtherSiteSpace({ spaceBasePath });
 
     return {
         ...baseContext,
         ...spaceContext,
         locale: siteSpace.space.language ?? spaceContext.locale,
         linker: getLinkerForSiteSpace(siteSpaceLinker, siteSpace, spaceContext.revision.pages),
+        // Files open under the path of their site space, where the visitor's access is checked.
+        siteLinker: baseContext.siteLinker.withOtherSiteSpace({ spaceBasePath }),
         siteSpace,
         siteSpaces,
         visibleSiteSpaces: filterHiddenSiteSpaces(siteSpaces),
