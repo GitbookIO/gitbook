@@ -208,6 +208,7 @@ function MCPFileLink(props: { href: string; label: string }) {
         <Link
             href={href}
             target="_blank"
+            prefetch={false}
             className="inline-flex items-center gap-1 font-mono text-xs hover:text-tint-strong"
         >
             {label}
