@@ -1,5 +1,11 @@
 # @gitbook/cache-tags
 
+## 0.3.5
+
+### Patch Changes
+
+- 9c87e20: Open site change request previews by number or public ID and refresh both cached URLs when the change request's saved revision advances.
+
 ## 0.3.4
 
 ### Patch Changes

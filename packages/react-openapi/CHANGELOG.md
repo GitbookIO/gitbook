@@ -1,5 +1,14 @@
 # @gitbook/react-openapi
 
+## 2.0.4
+
+### Patch Changes
+
+- fffac63: Leave relative URLs out of the origins the OpenAPI proxy allows.
+- Updated dependencies [f84c90c]
+- Updated dependencies [7c6f07b]
+  - @gitbook/openapi-parser@3.3.0
+
 ## 2.0.3
 
 ### Patch Changes
