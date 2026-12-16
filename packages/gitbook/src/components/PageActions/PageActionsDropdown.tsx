@@ -11,18 +11,17 @@ import type {
 import { type Assistant, useAI } from '../AI';
 import { ToggleChevron } from '../primitives';
 import {
-    ActionCopyMCPCommand,
-    ActionCopyMCPURL,
+    ActionConnectMCP,
     ActionCopyMarkdown,
     ActionOpenAssistant,
     ActionOpenEditOnGit,
     ActionOpenInLLM,
-    ActionOpenMCP,
     ActionViewAsMarkdown,
     ActionViewAsPDF,
     ActionViewAsRSS,
     type PageActionAssistantContext,
 } from './PageActions';
+import { useMCPConnectDialog } from '@/components/MCPConnect/MCPConnectButton';
 import { Button, ButtonGroup } from '@/components/primitives/Button';
 import { DropdownMenu, DropdownMenuSeparator } from '@/components/primitives/DropdownMenu';
 import { tString, useLanguage } from '@/intl/client';
@@ -35,6 +34,8 @@ type PageActionType = `${CustomizationPageActionType}`;
 export type PageActionsDropdownURLs = {
     html: string;
     markdown: string;
+    llmsTxt: string;
+    llmsFullTxt: string;
     mcp?: string;
     pdf?: string;
     rss?: string;
@@ -70,6 +71,16 @@ export function PageActionsDropdown(props: PageActionsDropdownProps) {
         (assistant) => assistant.ui === true && assistant.pageAction
     );
     const items = props.actions.items;
+    const mcpDialog = useMCPConnectDialog(
+        urls.mcp
+            ? {
+                  mcpURL: urls.mcp,
+                  siteTitle,
+                  llmsTxtURL: urls.llmsTxt,
+                  llmsFullTxtURL: urls.llmsFullTxt,
+              }
+            : null
+    );
 
     let defaultAction: ReactNode = null;
     let markdownIsDefault = false;
@@ -84,10 +95,10 @@ export function PageActionsDropdown(props: PageActionsDropdownProps) {
         );
         if (defaultActionType) {
             defaultAction = renderDefaultActionForType(defaultActionType, {
-                siteTitle,
                 urls,
                 assistants,
                 page: props.page,
+                onOpenMCP: mcpDialog.openDialog,
             });
             markdownIsDefault = defaultActionType === 'markdown';
         }
@@ -100,11 +111,11 @@ export function PageActionsDropdown(props: PageActionsDropdownProps) {
               .map((type) => ({
                   key: type,
                   items: renderDropdownActionsForType(type, {
-                      siteTitle,
                       urls,
                       markdownIsDefault,
                       assistants,
                       page: props.page,
+                      onOpenMCP: mcpDialog.openDialog,
                   }),
               }))
               .filter((group) => group.items.length > 0)
@@ -128,29 +139,36 @@ export function PageActionsDropdown(props: PageActionsDropdownProps) {
         ...group.items,
     ]);
 
-    return defaultAction || menuItemCount > 0 ? (
-        <ButtonGroup ref={ref} className={props.className}>
-            {defaultAction}
-            {!defaultAction || menuItemCount > 1 ? (
-                <DropdownMenu
-                    align="end"
-                    className="!min-w-60 max-w-max"
-                    button={
-                        <Button
-                            icon={<ToggleChevron className="size-text-sm" />}
-                            label={tString(language, defaultAction ? 'more' : 'actions')}
-                            iconOnly={!!defaultAction}
-                            size="xsmall"
-                            variant="secondary"
-                            className="bg-tint-base"
-                        />
-                    }
-                >
-                    {dropdownActions}
-                </DropdownMenu>
-            ) : null}
-        </ButtonGroup>
-    ) : null;
+    if (!defaultAction && menuItemCount === 0) {
+        return null;
+    }
+
+    return (
+        <>
+            <ButtonGroup ref={ref} className={props.className}>
+                {defaultAction}
+                {!defaultAction || menuItemCount > 1 ? (
+                    <DropdownMenu
+                        align="end"
+                        className="!min-w-60 max-w-max"
+                        button={
+                            <Button
+                                icon={<ToggleChevron className="size-text-sm" />}
+                                label={tString(language, defaultAction ? 'more' : 'actions')}
+                                iconOnly={!!defaultAction}
+                                size="xsmall"
+                                variant="secondary"
+                                className="bg-tint-base"
+                            />
+                        }
+                    >
+                        {dropdownActions}
+                    </DropdownMenu>
+                ) : null}
+            </ButtonGroup>
+            {mcpDialog.dialog}
+        </>
+    );
 }
 
 /**
@@ -187,14 +205,14 @@ function isActionTypeAvailable(
 function renderDropdownActionsForType(
     type: PageActionType,
     params: {
-        siteTitle: string;
         urls: PageActionsDropdownURLs;
         markdownIsDefault: boolean;
         assistants: Assistant[];
         page: PageActionAssistantContext;
+        onOpenMCP: () => void;
     }
 ): ReactNode[] {
-    const { siteTitle, urls, markdownIsDefault, assistants, page } = params;
+    const { urls, markdownIsDefault, assistants, page, onOpenMCP } = params;
 
     switch (type) {
         case 'assistant':
@@ -239,30 +257,7 @@ function renderDropdownActionsForType(
             if (!urls.mcp) {
                 return [];
             }
-            return [
-                <ActionCopyMCPURL key="copy-mcp" mcpURL={urls.mcp} type="dropdown-menu-item" />,
-                <ActionOpenMCP
-                    key="mcp-vscode"
-                    provider="vscode"
-                    mcpURL={urls.mcp}
-                    siteTitle={siteTitle}
-                    type="dropdown-menu-item"
-                />,
-                <ActionCopyMCPCommand
-                    key="mcp-claude-code"
-                    provider="claude-code"
-                    mcpURL={urls.mcp}
-                    siteTitle={siteTitle}
-                    type="dropdown-menu-item"
-                />,
-                <ActionCopyMCPCommand
-                    key="mcp-codex"
-                    provider="codex"
-                    mcpURL={urls.mcp}
-                    siteTitle={siteTitle}
-                    type="dropdown-menu-item"
-                />,
-            ];
+            return [<ActionConnectMCP key="mcp" type="dropdown-menu-item" onOpen={onOpenMCP} />];
         case 'git':
             if (!urls.editOnGit) {
                 return [];
@@ -291,13 +286,13 @@ function renderDropdownActionsForType(
 function renderDefaultActionForType(
     type: PageActionType,
     params: {
-        siteTitle: string;
         urls: PageActionsDropdownURLs;
         assistants: Assistant[];
         page: PageActionAssistantContext;
+        onOpenMCP: () => void;
     }
 ): ReactNode {
-    const { urls, assistants, page } = params;
+    const { urls, assistants, page, onOpenMCP } = params;
 
     switch (type) {
         case 'assistant':
@@ -311,7 +306,7 @@ function renderDefaultActionForType(
                 <ActionCopyMarkdown isDefaultAction markdownPageURL={urls.markdown} type="button" />
             );
         case 'mcp':
-            return urls.mcp ? <ActionCopyMCPURL mcpURL={urls.mcp} type="button" /> : null;
+            return urls.mcp ? <ActionConnectMCP type="button" onOpen={onOpenMCP} /> : null;
         case 'git':
             return urls.editOnGit ? (
                 <ActionOpenEditOnGit

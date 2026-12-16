@@ -18,12 +18,26 @@ function preloadMCPConnectDialog() {
     void import('./MCPConnectDialog');
 }
 
+export function useMCPConnectDialog(
+    props: (MCPConnectDialogProps & { finalFocus?: React.RefObject<HTMLElement | null> }) | null
+) {
+    // `null` until the first opening; the dialog then stays mounted so it can animate out.
+    const [open, setOpen] = React.useState<boolean | null>(null);
+
+    return {
+        openDialog: () => setOpen(true),
+        dialog:
+            props && open !== null ? (
+                <MCPConnectDialog {...props} open={open} onOpenChange={setOpen} />
+            ) : null,
+    };
+}
+
 export function MCPConnectButton(props: MCPConnectDialogProps & { className?: ClassValue }) {
     const { className, ...dialogProps } = props;
     const language = useLanguage();
-    // `null` until the first opening; the dialog then stays mounted so it can animate out.
-    const [open, setOpen] = React.useState<boolean | null>(null);
     const triggerRef = React.useRef<HTMLButtonElement>(null);
+    const { openDialog, dialog } = useMCPConnectDialog({ ...dialogProps, finalFocus: triggerRef });
 
     return (
         <>
@@ -36,16 +50,9 @@ export function MCPConnectButton(props: MCPConnectDialogProps & { className?: Cl
                 className={tcls('text-sm font-semibold', className)}
                 onPointerEnter={preloadMCPConnectDialog}
                 onFocus={preloadMCPConnectDialog}
-                onClick={() => setOpen(true)}
+                onClick={openDialog}
             />
-            {open === null ? null : (
-                <MCPConnectDialog
-                    {...dialogProps}
-                    open={open}
-                    onOpenChange={setOpen}
-                    finalFocus={triggerRef}
-                />
-            )}
+            {dialog}
         </>
     );
 }

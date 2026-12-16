@@ -182,10 +182,8 @@ export const en = {
     open_in_ai: 'Open in',
     open_in_llms_pre_prompt: 'Read ${1} and answer questions about the content.',
     connect_mcp_to: 'Connect to ${1}',
-    install_mcp_on: 'Use this MCP in ${1}',
     connect_with_mcp: 'Connect with MCP',
-    copy_mcp_url: 'Add this MCP to any compatible client',
-    copy_mcp_install_command: 'Use this MCP in ${1}',
+    connect_with_mcp_description: 'Add this MCP to any compatible client',
     mcp_connect_description:
         'AI tools can use this MCP server to search and read this documentation.',
     mcp_server_url: 'MCP server URL',

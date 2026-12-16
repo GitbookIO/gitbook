@@ -184,10 +184,8 @@ export const id: TranslationLanguage = {
     open_in_ai: 'Buka di',
     open_in_llms_pre_prompt: 'Baca ${1} dan jawab pertanyaan tentang kontennya.',
     connect_mcp_to: 'Hubungkan ke ${1}',
-    install_mcp_on: 'Gunakan MCP ini di ${1}',
     connect_with_mcp: 'Hubungkan dengan MCP',
-    copy_mcp_url: 'Tambahkan MCP ini ke klien yang kompatibel',
-    copy_mcp_install_command: 'Gunakan MCP ini di ${1}',
+    connect_with_mcp_description: 'Tambahkan MCP ini ke klien yang kompatibel',
     mcp_connect_description:
         'Alat AI dapat menggunakan server MCP ini untuk mencari dan membaca dokumentasi ini.',
     mcp_server_url: 'URL server MCP',

@@ -184,10 +184,8 @@ export const uk: TranslationLanguage = {
     open_in_ai: 'Відкрити в',
     open_in_llms_pre_prompt: 'Прочитайте ${1} і дайте відповіді на запитання про вміст.',
     connect_mcp_to: 'Підключитися до ${1}',
-    install_mcp_on: 'Використати цей MCP у ${1}',
     connect_with_mcp: 'Підключитися через MCP',
-    copy_mcp_url: 'Додати цей MCP до будь-якого сумісного клієнта',
-    copy_mcp_install_command: 'Використати цей MCP у ${1}',
+    connect_with_mcp_description: 'Додати цей MCP до будь-якого сумісного клієнта',
     mcp_connect_description:
         'ШІ-інструменти можуть використовувати цей MCP-сервер для пошуку й читання цієї документації.',
     mcp_server_url: 'URL MCP-сервера',

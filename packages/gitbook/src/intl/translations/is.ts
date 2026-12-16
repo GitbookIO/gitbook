@@ -185,10 +185,8 @@ export const is: TranslationLanguage = {
     open_in_ai: 'Opna í',
     open_in_llms_pre_prompt: 'Lestu ${1} og svaraðu spurningum um efnið.',
     connect_mcp_to: 'Tengja við ${1}',
-    install_mcp_on: 'Nota þennan MCP í ${1}',
     connect_with_mcp: 'Tengja með MCP',
-    copy_mcp_url: 'Bæta þessum MCP við hvaða samhæfa biðlara sem er',
-    copy_mcp_install_command: 'Nota þennan MCP í ${1}',
+    connect_with_mcp_description: 'Bæta þessum MCP við hvaða samhæfa biðlara sem er',
     mcp_connect_description:
         'Gervigreindartól geta notað þennan MCP-netþjón til að leita í og lesa þessi skjöl.',
     mcp_server_url: 'Vefslóð MCP-netþjóns',

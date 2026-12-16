@@ -186,10 +186,8 @@ export const ru: TranslationLanguage = {
     open_in_ai: 'Открыть в',
     open_in_llms_pre_prompt: 'Прочитай ${1} и ответь на вопросы о содержимом.',
     connect_mcp_to: 'Подключиться к ${1}',
-    install_mcp_on: 'Использовать этот MCP в ${1}',
     connect_with_mcp: 'Подключиться к MCP',
-    copy_mcp_url: 'Добавить этот MCP в любой совместимый клиент',
-    copy_mcp_install_command: 'Использовать этот MCP в ${1}',
+    connect_with_mcp_description: 'Добавить этот MCP в любой совместимый клиент',
     mcp_connect_description:
         'ИИ-инструменты могут использовать этот MCP-сервер для поиска и чтения этой документации.',
     mcp_server_url: 'URL MCP-сервера',

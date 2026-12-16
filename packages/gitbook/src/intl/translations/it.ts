@@ -187,10 +187,8 @@ export const it: TranslationLanguage = {
     open_in_ai: 'Apri in',
     open_in_llms_pre_prompt: 'Leggi ${1} e rispondi alle domande sul contenuto.',
     connect_mcp_to: 'Connetti a ${1}',
-    install_mcp_on: 'Usa questo MCP in ${1}',
     connect_with_mcp: 'Connettiti con MCP',
-    copy_mcp_url: 'Aggiungi questo MCP a qualsiasi client compatibile',
-    copy_mcp_install_command: 'Usa questo MCP in ${1}',
+    connect_with_mcp_description: 'Aggiungi questo MCP a qualsiasi client compatibile',
     mcp_connect_description:
         'Gli strumenti di IA possono usare questo server MCP per cercare e leggere questa documentazione.',
     mcp_server_url: 'URL del server MCP',

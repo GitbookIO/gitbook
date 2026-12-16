@@ -8,6 +8,7 @@ import type { PageActionsDropdownURLs } from './PageActionsDropdown';
 import type { GitBookSiteContext } from '@/lib/context';
 import { getPageDocument } from '@/lib/data';
 import { hasTopLevelBlock } from '@/lib/document';
+import { getLLMsFullTxtURL, getLLMsTxtURL } from '@/lib/llms-directive';
 import { getVisitorMcpURL, isMcpPageActionEnabled } from '@/lib/mcp/endpoints';
 import { getPageRSSURL } from '@/routes/rss';
 
@@ -34,6 +35,8 @@ export async function getPageActionsURLs(
         html: context.linker.toAbsoluteURL(pagePath),
         // For the markdown URL, we use the page.path to ensure it works for the default page.
         markdown: `${context.linker.toAbsoluteURL(context.linker.toPathInSpace(page.path))}.md`,
+        llmsTxt: getLLMsTxtURL(context),
+        llmsFullTxt: getLLMsFullTxtURL(context),
         rss: withRSSFeed ? getPageRSSURL(context, page) : undefined,
         editOnGit:
             gitSync?.url && git

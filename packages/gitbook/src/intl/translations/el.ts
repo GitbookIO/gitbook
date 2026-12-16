@@ -189,10 +189,8 @@ export const el: TranslationLanguage = {
     open_in_ai: 'Άνοιγμα σε',
     open_in_llms_pre_prompt: 'Διαβάστε το ${1} και απαντήστε σε ερωτήσεις για το περιεχόμενο.',
     connect_mcp_to: 'Σύνδεση με ${1}',
-    install_mcp_on: 'Χρήση αυτού του MCP στο ${1}',
     connect_with_mcp: 'Σύνδεση με MCP',
-    copy_mcp_url: 'Προσθέστε αυτό το MCP σε οποιονδήποτε συμβατό πελάτη',
-    copy_mcp_install_command: 'Χρήση αυτού του MCP στο ${1}',
+    connect_with_mcp_description: 'Προσθέστε αυτό το MCP σε οποιονδήποτε συμβατό πελάτη',
     mcp_connect_description:
         'Τα εργαλεία AI μπορούν να χρησιμοποιούν αυτόν τον διακομιστή MCP για αναζήτηση και ανάγνωση αυτής της τεκμηρίωσης.',
     mcp_server_url: 'URL διακομιστή MCP',

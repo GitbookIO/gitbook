@@ -184,10 +184,8 @@ export const sl: TranslationLanguage = {
     open_in_ai: 'Odpri v',
     open_in_llms_pre_prompt: 'Preberite ${1} in odgovorite na vprašanja o vsebini.',
     connect_mcp_to: 'Poveži z ${1}',
-    install_mcp_on: 'Uporabi ta MCP v ${1}',
     connect_with_mcp: 'Poveži z MCP',
-    copy_mcp_url: 'Dodaj ta MCP v katerega koli združljivega odjemalca',
-    copy_mcp_install_command: 'Uporabi ta MCP v ${1}',
+    connect_with_mcp_description: 'Dodaj ta MCP v katerega koli združljivega odjemalca',
     mcp_connect_description:
         'Orodja AI lahko s tem strežnikom MCP iščejo in berejo to dokumentacijo.',
     mcp_server_url: 'URL strežnika MCP',

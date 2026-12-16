@@ -184,10 +184,8 @@ export const da: TranslationLanguage = {
     open_in_ai: 'Åbn i',
     open_in_llms_pre_prompt: 'Læs ${1}, og besvar spørgsmål om indholdet.',
     connect_mcp_to: 'Opret forbindelse til ${1}',
-    install_mcp_on: 'Brug denne MCP i ${1}',
     connect_with_mcp: 'Opret forbindelse med MCP',
-    copy_mcp_url: 'Føj denne MCP til en kompatibel klient',
-    copy_mcp_install_command: 'Brug denne MCP i ${1}',
+    connect_with_mcp_description: 'Føj denne MCP til en kompatibel klient',
     mcp_connect_description:
         'AI-værktøjer kan bruge denne MCP-server til at søge i og læse denne dokumentation.',
     mcp_server_url: 'URL til MCP-server',

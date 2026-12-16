@@ -184,10 +184,8 @@ export const vi: TranslationLanguage = {
     open_in_ai: 'Mở trong',
     open_in_llms_pre_prompt: 'Đọc ${1} và trả lời câu hỏi về nội dung.',
     connect_mcp_to: 'Kết nối với ${1}',
-    install_mcp_on: 'Dùng MCP này trong ${1}',
     connect_with_mcp: 'Kết nối với MCP',
-    copy_mcp_url: 'Thêm MCP này vào bất kỳ ứng dụng khách tương thích nào',
-    copy_mcp_install_command: 'Dùng MCP này trong ${1}',
+    connect_with_mcp_description: 'Thêm MCP này vào bất kỳ ứng dụng khách tương thích nào',
     mcp_connect_description:
         'Các công cụ AI có thể dùng máy chủ MCP này để tìm kiếm và đọc tài liệu này.',
     mcp_server_url: 'URL máy chủ MCP',

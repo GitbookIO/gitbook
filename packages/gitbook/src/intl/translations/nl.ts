@@ -185,10 +185,8 @@ export const nl: TranslationLanguage = {
     open_in_ai: 'Openen in',
     open_in_llms_pre_prompt: 'Lees ${1} en beantwoord vragen over de inhoud.',
     connect_mcp_to: 'Verbind met ${1}',
-    install_mcp_on: 'Gebruik deze MCP in ${1}',
     connect_with_mcp: 'Verbind met MCP',
-    copy_mcp_url: 'Voeg deze MCP toe aan elke compatibele client',
-    copy_mcp_install_command: 'Gebruik deze MCP in ${1}',
+    connect_with_mcp_description: 'Voeg deze MCP toe aan elke compatibele client',
     mcp_connect_description:
         'AI-tools kunnen deze MCP-server gebruiken om deze documentatie te doorzoeken en te lezen.',
     mcp_server_url: 'URL van de MCP-server',

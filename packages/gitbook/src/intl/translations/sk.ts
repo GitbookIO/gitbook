@@ -185,10 +185,8 @@ export const sk: TranslationLanguage = {
     open_in_ai: 'Otvoriť v',
     open_in_llms_pre_prompt: 'Prečítajte si ${1} a odpovedzte na otázky o obsahu.',
     connect_mcp_to: 'Pripojiť k ${1}',
-    install_mcp_on: 'Použiť tento MCP v ${1}',
     connect_with_mcp: 'Pripojiť pomocou MCP',
-    copy_mcp_url: 'Pridať tento MCP do ľubovoľného kompatibilného klienta',
-    copy_mcp_install_command: 'Použiť tento MCP v ${1}',
+    connect_with_mcp_description: 'Pridať tento MCP do ľubovoľného kompatibilného klienta',
     mcp_connect_description:
         'Nástroje AI môžu pomocou tohto servera MCP prehľadávať a čítať túto dokumentáciu.',
     mcp_server_url: 'URL servera MCP',

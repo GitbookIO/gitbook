@@ -33,7 +33,7 @@ export function MCPConnectDialog(
     props: MCPConnectDialogProps & {
         open: boolean;
         onOpenChange: (open: boolean) => void;
-        finalFocus: React.RefObject<HTMLElement | null>;
+        finalFocus?: React.RefObject<HTMLElement | null>;
     }
 ) {
     const { mcpURL, siteTitle, llmsTxtURL, llmsFullTxtURL, open, onOpenChange, finalFocus } = props;

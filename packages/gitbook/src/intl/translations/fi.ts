@@ -185,10 +185,8 @@ export const fi: TranslationLanguage = {
     open_in_ai: 'Avaa sovelluksessa',
     open_in_llms_pre_prompt: 'Lue ${1} ja vastaa sisältöä koskeviin kysymyksiin.',
     connect_mcp_to: 'Yhdistä kohteeseen ${1}',
-    install_mcp_on: 'Käytä tätä MCP:tä sovelluksessa ${1}',
     connect_with_mcp: 'Yhdistä MCP:llä',
-    copy_mcp_url: 'Lisää tämä MCP mihin tahansa yhteensopivaan asiakasohjelmaan',
-    copy_mcp_install_command: 'Käytä tätä MCP:tä sovelluksessa ${1}',
+    connect_with_mcp_description: 'Lisää tämä MCP mihin tahansa yhteensopivaan asiakasohjelmaan',
     mcp_connect_description:
         'Tekoälytyökalut voivat käyttää tätä MCP-palvelinta tämän dokumentaation hakemiseen ja lukemiseen.',
     mcp_server_url: 'MCP-palvelimen URL-osoite',

@@ -184,10 +184,8 @@ export const hr: TranslationLanguage = {
     open_in_ai: 'Otvori u',
     open_in_llms_pre_prompt: 'Pročitajte ${1} i odgovorite na pitanja o sadržaju.',
     connect_mcp_to: 'Poveži s ${1}',
-    install_mcp_on: 'Upotrijebi ovaj MCP u ${1}',
     connect_with_mcp: 'Poveži s MCP-om',
-    copy_mcp_url: 'Dodaj ovaj MCP bilo kojem kompatibilnom klijentu',
-    copy_mcp_install_command: 'Upotrijebi ovaj MCP u ${1}',
+    connect_with_mcp_description: 'Dodaj ovaj MCP bilo kojem kompatibilnom klijentu',
     mcp_connect_description:
         'AI alati mogu koristiti ovaj MCP poslužitelj za pretraživanje i čitanje ove dokumentacije.',
     mcp_server_url: 'URL MCP poslužitelja',

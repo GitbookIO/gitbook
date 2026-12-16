@@ -187,10 +187,8 @@ export const hu: TranslationLanguage = {
     open_in_llms_pre_prompt:
         'Olvassa el ezt: ${1}, és válaszoljon a tartalommal kapcsolatos kérdésekre.',
     connect_mcp_to: 'Csatlakozás ehhez: ${1}',
-    install_mcp_on: 'MCP használata itt: ${1}',
     connect_with_mcp: 'Csatlakozás MCP-vel',
-    copy_mcp_url: 'MCP hozzáadása bármely kompatibilis klienshez',
-    copy_mcp_install_command: 'MCP használata itt: ${1}',
+    connect_with_mcp_description: 'MCP hozzáadása bármely kompatibilis klienshez',
     mcp_connect_description:
         'Az AI-eszközök ezen az MCP-szerveren keresztül kereshetnek és olvashatnak ebben a dokumentációban.',
     mcp_server_url: 'MCP-szerver URL-címe',

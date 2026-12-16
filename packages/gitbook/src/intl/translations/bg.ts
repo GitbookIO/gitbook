@@ -187,10 +187,8 @@ export const bg: TranslationLanguage = {
     open_in_ai: 'Отвори в',
     open_in_llms_pre_prompt: 'Прочетете ${1} и отговорете на въпроси за съдържанието.',
     connect_mcp_to: 'Свързване към ${1}',
-    install_mcp_on: 'Използване на този MCP в ${1}',
     connect_with_mcp: 'Свързване с MCP',
-    copy_mcp_url: 'Добавяне на този MCP към всеки съвместим клиент',
-    copy_mcp_install_command: 'Използване на този MCP в ${1}',
+    connect_with_mcp_description: 'Добавяне на този MCP към всеки съвместим клиент',
     mcp_connect_description:
         'AI инструментите могат да използват този MCP сървър, за да търсят и четат тази документация.',
     mcp_server_url: 'URL адрес на MCP сървъра',

@@ -183,10 +183,8 @@ export const lv: TranslationLanguage = {
     open_in_ai: 'Atvērt ar',
     open_in_llms_pre_prompt: 'Izlasiet ${1} un atbildiet uz jautājumiem par saturu.',
     connect_mcp_to: 'Savienot ar ${1}',
-    install_mcp_on: 'Izmantot šo MCP ${1}',
     connect_with_mcp: 'Savienot ar MCP',
-    copy_mcp_url: 'Pievienot šo MCP jebkuram saderīgam klientam',
-    copy_mcp_install_command: 'Izmantot šo MCP ${1}',
+    connect_with_mcp_description: 'Pievienot šo MCP jebkuram saderīgam klientam',
     mcp_connect_description:
         'MI rīki var izmantot šo MCP serveri, lai meklētu un lasītu šo dokumentāciju.',
     mcp_server_url: 'MCP servera URL',

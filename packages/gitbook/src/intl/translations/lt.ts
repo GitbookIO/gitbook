@@ -185,10 +185,8 @@ export const lt: TranslationLanguage = {
     open_in_ai: 'Atidaryti su',
     open_in_llms_pre_prompt: 'Perskaitykite ${1} ir atsakykite į klausimus apie turinį.',
     connect_mcp_to: 'Prisijungti prie ${1}',
-    install_mcp_on: 'Naudoti šį MCP ${1}',
     connect_with_mcp: 'Prisijungti su MCP',
-    copy_mcp_url: 'Pridėti šį MCP prie bet kurio suderinamo kliento',
-    copy_mcp_install_command: 'Naudoti šį MCP ${1}',
+    connect_with_mcp_description: 'Pridėti šį MCP prie bet kurio suderinamo kliento',
     mcp_connect_description:
         'DI įrankiai gali naudotis šiuo MCP serveriu, kad ieškotų ir skaitytų šią dokumentaciją.',
     mcp_server_url: 'MCP serverio URL',

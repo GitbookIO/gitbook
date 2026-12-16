@@ -182,10 +182,8 @@ export const ar: TranslationLanguage = {
     open_in_ai: 'فتح في',
     open_in_llms_pre_prompt: 'اقرأ ${1} وأجب عن الأسئلة المتعلقة بالمحتوى.',
     connect_mcp_to: 'الاتصال بـ ${1}',
-    install_mcp_on: 'استخدام MCP هذا في ${1}',
     connect_with_mcp: 'الاتصال عبر MCP',
-    copy_mcp_url: 'إضافة MCP هذا إلى أي عميل متوافق',
-    copy_mcp_install_command: 'استخدام MCP هذا في ${1}',
+    connect_with_mcp_description: 'إضافة MCP هذا إلى أي عميل متوافق',
     mcp_connect_description:
         'يمكن لأدوات الذكاء الاصطناعي استخدام خادم MCP هذا للبحث في هذه الوثائق وقراءتها.',
     mcp_server_url: 'عنوان URL لخادم MCP',

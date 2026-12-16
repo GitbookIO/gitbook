@@ -188,10 +188,8 @@ export const de: TranslationLanguage = {
     open_in_ai: 'Öffnen in',
     open_in_llms_pre_prompt: 'Lies ${1} und beantworte Fragen zum Inhalt.',
     connect_mcp_to: 'Mit ${1} verbinden',
-    install_mcp_on: 'Dieses MCP in ${1} verwenden',
     connect_with_mcp: 'Mit MCP verbinden',
-    copy_mcp_url: 'Dieses MCP zu jedem kompatiblen Client hinzufügen',
-    copy_mcp_install_command: 'Dieses MCP in ${1} verwenden',
+    connect_with_mcp_description: 'Dieses MCP zu jedem kompatiblen Client hinzufügen',
     mcp_connect_description:
         'KI-Tools können diesen MCP-Server nutzen, um diese Dokumentation zu durchsuchen und zu lesen.',
     mcp_server_url: 'URL des MCP-Servers',

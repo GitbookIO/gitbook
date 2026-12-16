@@ -187,10 +187,8 @@ export const ro: TranslationLanguage = {
     open_in_ai: 'Deschide în',
     open_in_llms_pre_prompt: 'Citește ${1} și răspunde la întrebări despre conținut.',
     connect_mcp_to: 'Conectează la ${1}',
-    install_mcp_on: 'Folosește acest MCP în ${1}',
     connect_with_mcp: 'Conectează cu MCP',
-    copy_mcp_url: 'Adaugă acest MCP la orice client compatibil',
-    copy_mcp_install_command: 'Folosește acest MCP în ${1}',
+    connect_with_mcp_description: 'Adaugă acest MCP la orice client compatibil',
     mcp_connect_description:
         'Instrumentele AI pot folosi acest server MCP pentru a căuta și a citi această documentație.',
     mcp_server_url: 'URL-ul serverului MCP',

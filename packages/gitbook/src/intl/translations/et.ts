@@ -185,10 +185,8 @@ export const et: TranslationLanguage = {
     open_in_ai: 'Ava rakenduses',
     open_in_llms_pre_prompt: 'Lugege ${1} ja vastake sisu puudutavatele küsimustele.',
     connect_mcp_to: 'Ühenda teenusega ${1}',
-    install_mcp_on: 'Kasuta seda MCP-d rakenduses ${1}',
     connect_with_mcp: 'Ühenda MCP-ga',
-    copy_mcp_url: 'Lisa see MCP mis tahes ühilduvasse klienti',
-    copy_mcp_install_command: 'Kasuta seda MCP-d rakenduses ${1}',
+    connect_with_mcp_description: 'Lisa see MCP mis tahes ühilduvasse klienti',
     mcp_connect_description:
         'Tehisintellekti tööriistad saavad selle MCP-serveri abil seda dokumentatsiooni otsida ja lugeda.',
     mcp_server_url: 'MCP-serveri URL',
