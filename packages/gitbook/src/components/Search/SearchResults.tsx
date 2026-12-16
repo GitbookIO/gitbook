@@ -7,6 +7,7 @@ import React from 'react';
 import { Button } from '../primitives';
 import { isExternalLink } from '../utils/link';
 import { addRecentSearchQuery } from './recent-queries';
+import { setSearchHighlight } from './search-highlight';
 import type { SearchResultsLayout } from './search-types';
 import { SearchPageResultItem } from './SearchPageResultItem';
 import { SearchQuestionResultItem } from './SearchQuestionResultItem';
@@ -249,6 +250,13 @@ export const SearchResults = React.forwardRef(function SearchResults(
                                 // A click that opens elsewhere leaves the search open, and keyboard
                                 // users should keep their place in it.
                                 if (navigatesCurrentWindow(event)) {
+                                    if (item.type === 'page' && query) {
+                                        setSearchHighlight({
+                                            query,
+                                            spaceId: item.spaceId,
+                                            pageId: item.pageId,
+                                        });
+                                    }
                                     event.currentTarget.blur();
                                     onResultSelect?.();
                                 }
