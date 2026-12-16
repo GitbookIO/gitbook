@@ -6,17 +6,13 @@ import {
     GitBookAPI,
     type HttpResponse,
     type RenderIntegrationUI,
+    type SiteChangeRequest,
 } from '@gitbook/api';
 import { getCacheTag, getComputedContentSourceCacheTags } from '@gitbook/cache-tags';
 
 import { cache } from '../cache';
 import { DataFetcherError, wrapDataFetcherError } from './errors';
-import type {
-    DataFetcherResponse,
-    DataFetcherSiteRevision,
-    GitBookDataFetcher,
-    SiteChangeRequest,
-} from './types';
+import type { DataFetcherResponse, DataFetcherSiteRevision, GitBookDataFetcher } from './types';
 import { GITBOOK_API_TOKEN, GITBOOK_API_URL, GITBOOK_USER_AGENT } from '@/lib/env';
 import { toSearchSiteContentBody } from '@/lib/search-results';
 import { trace } from '@/lib/tracing';
@@ -645,9 +641,7 @@ const getSiteChangeRequest = cache(
                     }),
                     ...getCacheTagsFromResponse(res)
                 );
-                // @ts-expect-error -- siteRevision isn't in the pinned @gitbook/api yet; remove when bumping it.
-                const siteRevision: unknown = data.siteRevision;
-                return typeof siteRevision === 'string' ? { ...data, siteRevision } : data;
+                return data;
             })
         );
     }

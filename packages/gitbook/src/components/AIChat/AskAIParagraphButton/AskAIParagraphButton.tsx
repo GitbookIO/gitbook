@@ -4,6 +4,8 @@ import fnv1a from '@sindresorhus/fnv1a';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 
+import { SiteInsightsAskTrigger } from '@gitbook/api';
+
 import { AIChatIcon } from '../AIChatIcon';
 import { useAIChatController, useAIConfig } from '@/components/AI';
 import { useTrackEvent } from '@/components/Insights';
@@ -54,7 +56,7 @@ export function AskAIParagraphButton() {
     }
 
     const onClick = () => {
-        trackEvent({ type: 'ask_trigger_click', trigger: 'hover' });
+        trackEvent({ type: 'ask_trigger_click', trigger: SiteInsightsAskTrigger.Hover });
         const text = getParagraphText(target).trim();
         if (!text) {
             return;
@@ -65,7 +67,7 @@ export function AskAIParagraphButton() {
             id: `text-${fnv1a(text, { size: 32 })}`,
             content: text,
         });
-        chatController.open('hover');
+        chatController.open(SiteInsightsAskTrigger.Hover);
         chatController.setDraft(tString(language, 'ai_chat_paragraph_draft'));
         chatController.focus();
     };

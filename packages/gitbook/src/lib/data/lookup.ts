@@ -11,9 +11,7 @@ import { trace } from '@/lib/tracing';
 type ResolveBody = Parameters<API.GitBookAPI['urls']['resolvePublishedContentByUrl']>[0];
 
 export type PublishedSiteContent = API.PublishedSiteContent &
-    Partial<API.PublishedSiteContentAtRevision & API.PublishedSiteContentInChangeRequest> & {
-        siteChangeRequest?: number | string;
-    };
+    Partial<API.PublishedSiteContentAtRevision & API.PublishedSiteContentInChangeRequest>;
 
 interface LookupPublishedContentByUrlInput {
     url: string;
@@ -66,13 +64,7 @@ export async function lookupPublishedContentByUrl(
         data: { data },
     } = callResult;
 
-    if (!('redirect' in data)) {
-        // @ts-expect-error -- siteChangeRequest isn't in the pinned @gitbook/api yet; remove when bumping it.
-        const siteChangeRequest: PublishedSiteContent['siteChangeRequest'] = data.siteChangeRequest;
-        return { data: { ...data, siteChangeRequest } };
-    }
-
-    if (data.target === 'application' && isPreviewRequest(lookupURL)) {
+    if ('redirect' in data && data.target === 'application' && isPreviewRequest(lookupURL)) {
         // The cached lookup omits the query params needed after login.
         const redirect = new URL(data.redirect);
         redirect.searchParams.set('redirect', lookupURL.toString());

@@ -1,4 +1,6 @@
 'use client';
+import { SiteInsightsAskTrigger } from '@gitbook/api';
+
 import { type Assistant, useAIConfig } from '../AI';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useTrackEvent } from '../Insights';
@@ -44,9 +46,9 @@ export function AIChatButton(props: {
             aria-label={tString(language, 'ai_chat_ask', assistant.label)}
             onClick={() => {
                 if (assistant.id === 'gitbook-assistant') {
-                    trackEvent({ type: 'ask_trigger_click', trigger: 'site' });
+                    trackEvent({ type: 'ask_trigger_click', trigger: SiteInsightsAskTrigger.Site });
                 }
-                assistant.open(undefined, 'site');
+                assistant.open(undefined, SiteInsightsAskTrigger.Site);
             }}
         >
             {showLabel ? t(language, 'ask') : null}

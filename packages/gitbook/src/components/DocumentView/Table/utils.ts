@@ -22,7 +22,6 @@ export function getCellBackgroundClassName(
     record: DocumentTableRecord,
     definitionId: string
 ): ClassValue {
-    // @ts-expect-error -- `backgrounds` isn't in the pinned @gitbook/api yet; remove when bumping it.
     const background: DocumentTextColor | undefined = record.backgrounds?.[definitionId];
     return background ? backgroundColorToStyle[background] : undefined;
 }

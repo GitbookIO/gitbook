@@ -19,8 +19,6 @@ export type DataFetcherResponse<T> =
           data?: undefined;
       };
 
-export type SiteChangeRequest = api.SiteChangeRequest & { siteRevision?: string };
-
 /**
  * A site revision, as a preview URL resolves it.
  */
@@ -96,7 +94,7 @@ export interface GitBookDataFetcher {
         organizationId: string;
         siteId: string;
         changeRequestId: number | string;
-    }): Promise<DataFetcherResponse<SiteChangeRequest>>;
+    }): Promise<DataFetcherResponse<api.SiteChangeRequest>>;
 
     /**
      * Get the semantic changes for a change request.

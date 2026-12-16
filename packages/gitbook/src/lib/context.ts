@@ -8,6 +8,7 @@ import type {
     Revision,
     RevisionPageDocument,
     Site,
+    SiteChangeRequest,
     SiteCustomizationSettings,
     SiteExternalLink,
     SiteIntegrationScript,
@@ -32,7 +33,6 @@ import type { AskVisitorAgent } from '@/lib/ask-visitor';
 import {
     type GitBookDataFetcher,
     type PublishedSiteContent,
-    type SiteChangeRequest,
     createDataFetcher,
     getDataOrNull,
     throwIfDataError,
@@ -59,6 +59,7 @@ export type SiteURLData = Pick<
     | 'apiToken'
     | 'site'
     | 'siteSpace'
+    | 'siteChangeRequest'
     | 'space'
     | 'shareKey'
     | 'siteSection'
@@ -79,7 +80,6 @@ export type SiteURLData = Pick<
     revision?: string;
     changeRequest?: string;
     siteRevision?: string;
-    siteChangeRequest?: number | string;
 
     /**
      * Whether this request is a fallback rendering.
