@@ -153,7 +153,7 @@ export function runSitePagePlan(
                     );
                     // Only link cards render the icon, without a size.
                     if (embed && embed.type !== 'rich' && embed.type !== 'integration') {
-                        measure(embed.icon, { dpr: 2 });
+                        measure(embed.icon, { dpr: 1 });
                     }
                 });
             }
@@ -167,7 +167,7 @@ export function runSitePagePlan(
             }
             if (node.type === 'inline-image') {
                 // Line-sized inline images also measure the light image for their width.
-                const lineSize = data.size === 'line' ? [{ dpr: 2 }, { dpr: 3 }] : [{ dpr: 2 }];
+                const lineSize = data.size === 'line' ? [{ dpr: 1 }, { dpr: 3 }] : [{ dpr: 1 }];
                 if (data.ref) {
                     planImage(document, data.ref as ContentRef, lineSize);
                 }
@@ -208,7 +208,7 @@ export function runSitePagePlan(
     const planImage = (
         document: JSONDocument | null,
         ref: ContentRef,
-        sizes: { dpr?: number }[] = [{ dpr: 2 }]
+        sizes: { dpr?: number }[] = [{ dpr: 1 }]
     ) => {
         startSpaceRevisionFor(ref);
         start(async () => {
@@ -232,7 +232,7 @@ export function runSitePagePlan(
                 !file.dimensions &&
                 getSimplifiedContentType(file.contentType ?? '') === 'image'
             ) {
-                measure(file.downloadURL, { dpr: 2 });
+                measure(file.downloadURL, { dpr: 1 });
             }
         });
     };
@@ -307,15 +307,15 @@ export function runSitePagePlan(
         // Logos and the custom icon carry no size, so the layout measures them on every page.
         const { header, footer, favicon } = context.customization;
         if (header.logo) {
-            measure(header.logo.light, { dpr: 2 });
-            measure(header.logo.dark, { dpr: 2 });
+            measure(header.logo.light, { dpr: 1 });
+            measure(header.logo.dark, { dpr: 1 });
         } else if ('icon' in favicon && favicon.icon) {
-            measure(favicon.icon.light, { dpr: 2 });
-            measure(favicon.icon.dark, { dpr: 2 });
+            measure(favicon.icon.light, { dpr: 1 });
+            measure(favicon.icon.dark, { dpr: 1 });
         }
         if (footer.logo) {
-            measure(footer.logo.light, { dpr: 2 });
-            measure(footer.logo.dark, { dpr: 2 });
+            measure(footer.logo.light, { dpr: 1 });
+            measure(footer.logo.dark, { dpr: 1 });
         }
 
         // Same conditions as SitePage (full/background) and PageBody (hero).

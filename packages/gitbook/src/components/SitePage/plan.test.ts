@@ -260,7 +260,7 @@ describe('runSitePagePlan', () => {
         });
         await runSitePagePlan(s.context, page, s);
         expect(s.imageResizer.getImageSize).toHaveBeenCalledWith('https://files/image.png', {
-            dpr: 2,
+            dpr: 1,
         });
     });
 
@@ -410,10 +410,10 @@ describe('runSitePagePlan', () => {
         });
         await runSitePagePlan(withLogo.context, page, withLogo);
         const measured = withLogo.imageResizer.getImageSize.mock.calls as unknown[][];
-        expect(measured).toContainEqual(['https://l/h.png', { dpr: 2 }]);
-        expect(measured).toContainEqual(['https://l/hd.png', { dpr: 2 }]);
-        expect(measured).toContainEqual(['https://l/f.png', { dpr: 2 }]);
-        expect(measured).not.toContainEqual(['https://l/i.png', { dpr: 2 }]);
+        expect(measured).toContainEqual(['https://l/h.png', { dpr: 1 }]);
+        expect(measured).toContainEqual(['https://l/hd.png', { dpr: 1 }]);
+        expect(measured).toContainEqual(['https://l/f.png', { dpr: 1 }]);
+        expect(measured).not.toContainEqual(['https://l/i.png', { dpr: 1 }]);
 
         const iconOnly = setup({
             customization: {
@@ -422,8 +422,8 @@ describe('runSitePagePlan', () => {
         });
         await runSitePagePlan(iconOnly.context, page, iconOnly);
         const iconCalls = iconOnly.imageResizer.getImageSize.mock.calls as unknown[][];
-        expect(iconCalls).toContainEqual(['https://l/i.png', { dpr: 2 }]);
-        expect(iconCalls).toContainEqual(['https://l/id.png', { dpr: 2 }]);
+        expect(iconCalls).toContainEqual(['https://l/i.png', { dpr: 1 }]);
+        expect(iconCalls).toContainEqual(['https://l/id.png', { dpr: 1 }]);
     });
 
     it('measures the page cover like PageCover, only when the layout shows it', async () => {
@@ -482,9 +482,9 @@ describe('runSitePagePlan', () => {
         });
         await runSitePagePlan(s.context, page, s);
         const measured = s.imageResizer.getImageSize.mock.calls as unknown[][];
-        expect(measured).toContainEqual(['https://files/image.png', { dpr: 2 }]);
+        expect(measured).toContainEqual(['https://files/image.png', { dpr: 1 }]);
         expect(measured).toContainEqual(['https://files/image.png', { dpr: 3 }]);
-        expect(measured).toContainEqual(['https://files/download.png', { dpr: 2 }]);
+        expect(measured).toContainEqual(['https://files/download.png', { dpr: 1 }]);
     });
 
     it('measures the icon of link embeds once the embed arrives', async () => {
@@ -494,7 +494,7 @@ describe('runSitePagePlan', () => {
         });
         await runSitePagePlan(s.context, page, s);
         expect(s.imageResizer.getImageSize).toHaveBeenCalledWith('https://site/icon.png', {
-            dpr: 2,
+            dpr: 1,
         });
 
         const rich = setup({

@@ -33,7 +33,8 @@ export type ImageResponsiveSize = {
     width: number;
 };
 
-const MAX_DPR = 3;
+// Only two density variants, so each image has fewer distinct transformations to generate and cache.
+const DPRS = [1, 3];
 
 interface ImageCommonProps {
     /**
@@ -176,7 +177,7 @@ async function ImagePictureUnsized(
 ) {
     const { source, resize, ...rest } = props;
 
-    const size = resize ? await resize.getImageSize(source.src, { dpr: 2 }) : null;
+    const size = resize ? await resize.getImageSize(source.src, { dpr: 1 }) : null;
     return <ImagePictureSized {...rest} resize={resize} source={{ ...source, size }} />;
 }
 
@@ -267,7 +268,7 @@ export async function getImageAttributes(params: {
     let defaultSize: ImageResponsiveSize | undefined;
 
     for (const size of sizes) {
-        for (let dpr = 1; dpr <= MAX_DPR; dpr++) {
+        for (const dpr of DPRS) {
             const resizedURL = await getURL({
                 width: size.width,
                 quality,
