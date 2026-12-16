@@ -1,5 +1,60 @@
 # gitbook
 
+## 0.31.0
+
+### Minor Changes
+
+- 4229dee: Show an annotation its author marked as a note behind an info icon after its text, instead of underlining the text as a definition.
+- 6ec1565: Show a card's cover image as a small icon above its fields when the cards view uses the icon cover style.
+- 1e03870: Add a full-screen search, turned on by the site's full-screen search setting and off by default: it takes over the screen, with its filters beside the results on wide screens and behind a Filters button on narrower ones, and Back closes it. Sections, with their versions under them, and languages can each be checked: a language keeps only content in it, and a value that would search nothing is greyed out with the reason. With nothing checked, All docs shows that every section is searched, and checking a section greyed out by the languages unchecks them.
+- 9fd6486: Use the site's description, when it has one, as the summary at the top of llms.txt and as the meta description of pages that don't have their own.
+- 663b4af: Render the pages block, which lists the sub-pages of the page it is on as links or cards, optionally with nested sub-pages. An empty page's list of sub-pages now also leaves out hidden groups and links, like the navigation.
+
+### Patch Changes
+
+- 600075c: Report the entry point of each Assistant question in site insights, and track Ask buttons and inputs in pages.
+- 818115c: Keep code blocks and other references out of the Assistant's search query.
+- c9ae197: Bump Next.js to 16.5.2, @opennextjs/aws to 4.3.1 and @opennextjs/cloudflare to 1.21.1.
+- 1e03870: Center the sparkle inside the magnifying glass of the AI search icon.
+- 632f823: Start page groups set to collapse by default closed in the table of contents, except the group of the current page.
+- 8c102d3: Serve the published-docs MCP endpoint independently of the Connect with MCP page action.
+- 0603e63: Add a `background` option to the Docs Embed. Set it to `plain` to remove the radial gradient at the bottom of the frame. It works with the standalone script's `configure`, `frame.configure` and `<GitBookFrame>` props.
+- 79a7183: Reject requests whose `x-gitbook-url` header is not signed by the GitBook proxy.
+- 86b170f: Resolve links stored as Git page references to the page of the site they point to.
+- 357410b: Highlight matched search terms in opened articles using the CSS Custom Highlight API.
+- 41d52a7: Keep the selected variant when switching sections whenever another section has a variant with the same name, even if the sections have different sets of variants.
+- 3fb4da4: Switch content tabs with the arrow keys, Home and End, show which tab has keyboard focus, and move Tab from the tabs to the shown panel.
+- 11860b8: Resolve the live space revision when generating `llms.txt` and `llms-full.txt` so published changes across site spaces are reflected immediately instead of waiting for site-level cache expiration.
+- c036222: Show dates in the Updates block and the "Last updated" tooltip in the site language.
+- 7015f50: The MCP server asks site search for every matching section and the first section of the top pages; the search fallback route asks for one section per page.
+- b9eaabb: Update the MCP `searchDocumentation` tool description to note that it accepts both natural-language questions and specific keywords.
+- 35faebd: Show the parent pages of each page, the parent headings of each section and an excerpt of each forum or blog result in the MCP `searchDocumentation` tool.
+- 9c87e20: Open site change request previews by number or public ID and refresh both cached URLs when the change request's saved revision advances.
+- 17e33e0: Fix heading hash links not showing on OpenAPI operation titles.
+- 5c915e7: Fix an empty page header when Edit on Git is enabled without Git Sync.
+- 2977b1d: Add automatic Article JSON-LD structured data to indexable published pages.
+- 5e9a802: Show the claims of the previewed visitor in expressions on site previews.
+- d7d753e: Show background colors on table cells
+- fffac63: Open attached files of share-link and visitor-auth sites through the site, so only visitors who can access the site can read them.
+- 023980e: Read whether the MCP endpoint is served only from the published MCP setting, dropping the page action fallback.
+- 6c3eb38: Stop flagging links to the spaces of the site as external.
+- f749eea: Add the Glow, Window and Spotlight styles for generated social preview images, used when a site picks one in its social preview settings.
+- 8ab1625: Render social preview images and site icons with Takumi instead of `next/og`, and show right-to-left page titles in social preview images.
+- 6e67824: Fix sidebar group titles showing their own gradient box with the gradient theme.
+- a4ee710: Send the claims of the visitor's token with site insights events, so insights can break visitors down by any of their attributes.
+- 83276bc: Let content on wide pages without a sidebar span the header's width.
+- Updated dependencies [0603e63]
+- Updated dependencies [8ab1625]
+- Updated dependencies [9c87e20]
+- Updated dependencies [f84c90c]
+- Updated dependencies [7c6f07b]
+- Updated dependencies [fffac63]
+  - @gitbook/embed@0.9.0
+  - @gitbook/fonts@0.2.0
+  - @gitbook/cache-tags@0.3.5
+  - @gitbook/openapi-parser@3.3.0
+  - @gitbook/react-openapi@2.0.4
+
 ## 0.30.0
 
 ### Minor Changes
