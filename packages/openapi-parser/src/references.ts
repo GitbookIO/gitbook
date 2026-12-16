@@ -33,14 +33,18 @@ export function locateUnresolvedReferences(args: {
     };
     visit(specification, '');
 
-    // Scalar reports a reference once per place it reaches it from; the places replace those.
+    // Scalar reports a missing target once: its first place takes that error's position, and the
+    // other places come last, so a cap on the list drops them before any other error.
     const reported = new Set<string>();
-    return errors.flatMap((error) => {
+    const otherPlaces: ErrorObject[] = [];
+    const located = errors.flatMap((error) => {
         const ref = getUnresolvedReference(error);
-        const paths = ref ? sites.get(ref) : undefined;
-        if (!ref || !paths) return [error];
+        const [firstPath, ...otherPaths] = (ref && sites.get(ref)) || [];
+        if (!ref || !firstPath) return [error];
         if (reported.has(ref)) return [];
         reported.add(ref);
-        return paths.map((path) => ({ ...error, path }));
+        otherPlaces.push(...otherPaths.map((path) => ({ ...error, path })));
+        return [{ ...error, path: firstPath }];
     });
+    return [...located, ...otherPlaces];
 }

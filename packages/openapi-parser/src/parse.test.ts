@@ -88,13 +88,38 @@ describe('#parseOpenAPI', () => {
                 '      properties:',
                 '        customer:',
                 "          $ref: '#/components/schemas/Owner'",
+                '    Tag:',
+                '      properties:',
+                '        parent:',
+                "          $ref: '#/components/schemas/Group'",
             ].join('\n'),
             rootURL: null,
         });
+        // The second place of `Owner` comes after the other missing target.
         expect(result.errors.map((error) => error.path)).toEqual([
             '/components/schemas/Pet/properties/owner/$ref',
+            '/components/schemas/Tag/properties/parent/$ref',
             '/components/schemas/Order/properties/customer/$ref',
         ]);
+    });
+
+    it('leaves the unresolved references of a Swagger 2.0 document without a path', async () => {
+        const result = await parseOpenAPI({
+            value: [
+                "swagger: '2.0'",
+                'info:',
+                '  title: T',
+                '  version: 1.0.0',
+                'paths: {}',
+                'definitions:',
+                '  Pet:',
+                '    properties:',
+                '      owner:',
+                "        $ref: '#/definitions/Owner'",
+            ].join('\n'),
+            rootURL: null,
+        });
+        expect(result.errors.map((error) => error.path)).toEqual([undefined]);
     });
 
     it.each([

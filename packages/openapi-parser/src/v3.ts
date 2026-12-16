@@ -3,7 +3,6 @@ import { validate } from '@scalar/openapi-parser';
 import { OpenAPIParseError } from './error';
 import { createFileSystem } from './filesystem';
 import type { ParseOpenAPIInput, ParseOpenAPIResult } from './parse';
-import { locateUnresolvedReferences } from './references';
 
 /**
  * Parse a raw string into an OpenAPI document.
@@ -63,11 +62,5 @@ export async function parseOpenAPIV3(
         options,
     });
 
-    return {
-        filesystem,
-        errors: locateUnresolvedReferences({
-            errors: result.errors ?? [],
-            specification: result.specification,
-        }),
-    };
+    return { filesystem, errors: result.errors ?? [] };
 }
