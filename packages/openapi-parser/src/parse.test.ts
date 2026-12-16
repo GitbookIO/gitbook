@@ -122,6 +122,28 @@ describe('#parseOpenAPI', () => {
         expect(result.errors.map((error) => error.path)).toEqual([undefined]);
     });
 
+    it('reports the errors of a Swagger 2.0 document without a path', async () => {
+        const result = await parseOpenAPI({
+            value: [
+                "swagger: '2.0'",
+                'info:',
+                '  title: T',
+                '  version: 1.0.0',
+                'paths:',
+                '  /pets:',
+                '    get:',
+                '      responses:',
+                "        '200':",
+                '          schema:',
+                '            type: string',
+            ].join('\n'),
+            rootURL: null,
+        });
+        expect(result.errors.map((error) => [error.message, error.path])).toEqual([
+            ["must have required property 'description'", undefined],
+        ]);
+    });
+
     it.each([
         ['YAML 1.0', 'openapi: 3.0.3\ninfo:\n  title: T\n  version: 1.0\npaths: {}\n', '1.0'],
         [

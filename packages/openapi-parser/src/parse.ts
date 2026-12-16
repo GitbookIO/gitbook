@@ -64,9 +64,11 @@ export async function parseOpenAPI(input: ParseOpenAPIInput): Promise<ParseOpenA
                 specification: result.filesystem[0]?.specification,
             }),
         }))
-        .catch((error) => {
+        .catch(async (error) => {
             if (error instanceof OpenAPIParseError && error.code === 'parse-v2-in-v3') {
-                return convertOpenAPIV2ToOpenAPIV3(input);
+                const result = await convertOpenAPIV2ToOpenAPIV3(input);
+                // The paths point into the converted document, so they'd name the wrong place in the source.
+                return { ...result, errors: result.errors.map(({ path: _path, ...rest }) => rest) };
             }
             throw error;
         });
