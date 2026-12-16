@@ -35,7 +35,7 @@ export function SearchAskBar(props: {
                 addRecentSearchQuery(siteSpaceId, query, 'ask');
             }
             onSelect?.();
-            assistant.open(query);
+            assistant.open(query, 'search');
         }
     );
 

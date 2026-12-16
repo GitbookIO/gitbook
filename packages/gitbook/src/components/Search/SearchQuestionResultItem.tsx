@@ -46,7 +46,7 @@ export const SearchQuestionResultItem = React.forwardRef(function SearchQuestion
                           if (assistant.mode === 'search' && siteSpaceId) {
                               addRecentSearchQuery(siteSpaceId, question, 'ask');
                           }
-                          assistant.open(question);
+                          assistant.open(question, 'search');
                       }
                     : undefined
             )}

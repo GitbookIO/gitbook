@@ -527,7 +527,7 @@ export function useSearchController(
                 scope: state?.scope ?? 'default',
                 open: assistant.mode === 'search',
             });
-            assistant.open(normalizedQuery);
+            assistant.open(normalizedQuery, 'search');
         },
         [abort, assistants, normalizedQuery, setSearchState, siteSpace.id, state?.scope]
     );
