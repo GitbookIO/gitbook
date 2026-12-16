@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 
-import { getPageResultHref, getPageResultPresentation } from './getPageResultHref';
+import {
+    addQueryTextFragment,
+    getPageResultHref,
+    getPageResultPresentation,
+} from './getPageResultHref';
 
 const pageResult = {
     href: '/operations/analyst-guidance/understanding-vectra-ai-detections',
@@ -80,5 +84,30 @@ describe('getPageResultHref', () => {
             href: '/operations/analyst-guidance/understanding-vectra-ai-detections',
             description: '',
         });
+    });
+});
+
+describe('addQueryTextFragment', () => {
+    it('keeps a multi-word query as one phrase when the excerpt contains it', () => {
+        expect(
+            addQueryTextFragment(
+                '/analytics#page-views',
+                'page popularity',
+                'Page popularity: the relative popularity of pages.'
+            )
+        ).toBe('/analytics#page-views:~:text=page%20popularity');
+    });
+
+    it('falls back to individual terms and encodes text-fragment delimiters', () => {
+        expect(addQueryTextFragment('/analytics', '"real-time analytics" metrics')).toBe(
+            '/analytics#:~:text=real%2Dtime%20analytics&text=metrics'
+        );
+    });
+
+    it('leaves the link unchanged for empty queries and embedded docs links', () => {
+        expect(addQueryTextFragment('/analytics#page-views', '   ')).toBe('/analytics#page-views');
+        expect(
+            addQueryTextFragment('/~gitbook/embed/page/analytics#page-views', 'page popularity')
+        ).toBe('/~gitbook/embed/page/analytics#page-views');
     });
 });

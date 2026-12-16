@@ -83,7 +83,7 @@ function matchWordInParts(parts: TextMatch[], word: string): TextMatch[] {
     }, [] as TextMatch[]);
 }
 
-function splitQuery(text: string): string[] {
+export function splitQuery(text: string): string[] {
     const phrases: string[] = [];
     const words: string[] = [];
 
