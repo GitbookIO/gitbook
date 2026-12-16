@@ -1,5 +1,7 @@
 import { afterAll, afterEach, describe, expect, it, mock } from 'bun:test';
 
+import type { SiteURLData } from '@/lib/context';
+
 const cacheLife = mock((_profile: unknown) => {});
 const cacheTag = mock((..._tags: string[]) => {});
 
@@ -13,16 +15,19 @@ mock.module('@/lib/env/globals', () => ({
 }));
 
 const { createDataFetcher } = await import('./api');
+const { fetchSiteContextByURLLookup, getBaseContext } = await import('@/lib/context');
+const { servePageMarkdown } = await import('@/routes/markdownPage');
 
 const originalFetch = globalThis.fetch;
 
 afterAll(() => mock.restore());
+afterEach(() => {
+    globalThis.fetch = originalFetch;
+    cacheLife.mockClear();
+    cacheTag.mockClear();
+});
 
 describe('searchSiteContent', () => {
-    afterEach(() => {
-        globalThis.fetch = originalFetch;
-    });
-
     it('reaches the API through the gateway on every search, without caching', async () => {
         const fetchMock = mock((_input: unknown, _init?: RequestInit) =>
             Promise.resolve(Response.json({ items: [] }))
@@ -47,5 +52,112 @@ describe('searchSiteContent', () => {
         expect(new Headers(init?.headers).get('authorization')).toBe('Bearer site-token');
         expect(cacheLife).not.toHaveBeenCalled();
         expect(cacheTag).not.toHaveBeenCalled();
+    });
+});
+
+describe('site change request previews', () => {
+    it('renders the Markdown pinned by the change request when the live space differs', async () => {
+        const sitePath = '/cache/v1/orgs/org-1/sites/site-1';
+        const spacePath = '/cache/v1/spaces/space-1';
+        const liveRevisionPath = `${spacePath}/revisions/live-space-revision`;
+        const savedRevisionPath = `${sitePath}/revisions/saved-site-revision/content/space-1`;
+        const siteURL = 'https://docs.example.com';
+        const urls = { app: 'https://app.example.com', published: siteURL };
+        const space = {
+            id: 'space-1',
+            organization: 'org-1',
+            title: 'Docs',
+            revision: 'live-space-revision',
+            urls,
+        };
+        const guide = {
+            id: 'guide-1',
+            type: 'document',
+            title: 'Guide',
+            path: 'guide',
+            pages: [],
+        };
+        const responses = new Map<string, object>([
+            [
+                `${sitePath}/published`,
+                {
+                    site: { id: 'site-1', title: 'Docs', visibility: 'public', urls },
+                    structure: {
+                        type: 'siteSpaces',
+                        structure: [{ id: 'variant-1', space, path: '', default: true }],
+                    },
+                    customizations: { siteSpaces: { 'variant-1': {} }, site: {} },
+                    scripts: [],
+                },
+            ],
+            [spacePath, space],
+            [
+                liveRevisionPath,
+                {
+                    id: 'computed-live-space-revision',
+                    type: 'computed',
+                    sourceRevision: 'live-space-revision',
+                    pages: [guide],
+                },
+            ],
+            [`${liveRevisionPath}/page/guide-1`, { markdown: '# Guide\n\nLive content.\n' }],
+            [
+                `${sitePath}/change-requests/42`,
+                { id: 'cr_1', number: 42, siteRevision: 'saved-site-revision' },
+            ],
+            [
+                savedRevisionPath,
+                {
+                    id: 'computed-saved-space-revision',
+                    type: 'computed',
+                    sourceRevision: 'saved-space-revision',
+                    pages: [guide],
+                },
+            ],
+            [`${savedRevisionPath}/page/guide-1`, { markdown: '# Guide\n\nSaved content.\n' }],
+        ]);
+        const fetchMock = mock(async (input: string | URL | Request) => {
+            const pathname = new URL(input instanceof Request ? input.url : input).pathname;
+            const data = responses.get(pathname);
+            if (!data) {
+                throw new Error(`Unexpected API request: ${pathname}`);
+            }
+            return Response.json(data);
+        });
+        globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+        const liveURLData: SiteURLData = {
+            apiToken: 'site-token',
+            organization: 'org-1',
+            site: 'site-1',
+            siteSpace: 'variant-1',
+            space: 'space-1',
+            siteBasePath: '/',
+            basePath: '/',
+            imagesContextId: 'image-context',
+            displayAgentInstructions: false,
+        };
+        const loadContext = (siteURLData: SiteURLData) =>
+            fetchSiteContextByURLLookup(
+                getBaseContext({ siteURL, siteURLData, urlMode: 'url-host' }),
+                siteURLData
+            );
+
+        const liveContext = await loadContext(liveURLData);
+        const livePage = await servePageMarkdown(liveContext, 'guide');
+        expect(livePage.status).toBe(200);
+        expect(await livePage.text()).toContain('Live content.');
+
+        const previewPath = '/~/change-requests/42/';
+        const previewContext = await loadContext({
+            ...liveURLData,
+            siteChangeRequest: 42,
+            siteBasePath: previewPath,
+            basePath: previewPath,
+        });
+        expect(previewContext.revisionId).toBe('saved-space-revision');
+        const previewPage = await servePageMarkdown(previewContext, 'guide');
+        expect(previewPage.status).toBe(200);
+        expect(await previewPage.text()).toContain('Saved content.');
     });
 });
