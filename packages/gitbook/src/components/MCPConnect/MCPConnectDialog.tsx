@@ -175,7 +175,7 @@ function MCPCommandRow(props: MCPClientInfo & { command: string }) {
                     </CollapsibleTrigger>
                     <MCPCopyButton value={command} />
                 </div>
-                <CollapsibleContent className="px-4 pb-3">
+                <CollapsibleContent className="px-4 py-3">
                     <code className="block overflow-x-auto whitespace-nowrap border border-tint-subtle bg-tint-base px-3 py-2 font-mono text-xs text-tint-strong rounded-corners:rounded-lg circular-corners:rounded-xl">
                         {command}
                     </code>
