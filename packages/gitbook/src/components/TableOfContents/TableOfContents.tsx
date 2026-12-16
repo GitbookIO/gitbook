@@ -170,7 +170,7 @@ export async function TableOfContents(props: {
                             siteTitle={context.site.title}
                             llmsTxtURL={getLLMsTxtURL(context)}
                             llmsFullTxtURL={getLLMsFullTxtURL(context)}
-                            className="layout-wide:no-sidebar:lg:max-[132rem]:hidden m-2 mt-auto max-lg:hidden layout-default:no-sidebar:lg:max-xl:hidden"
+                            className="layout-wide:no-sidebar:lg:max-[132rem]:hidden m-2 mt-auto px-4 py-3.5 max-lg:hidden layout-default:no-sidebar:lg:max-xl:hidden"
                         />
                     ) : null}
                     {withTrademark && customization.trademark.enabled ? (
