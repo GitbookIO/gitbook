@@ -3,14 +3,10 @@ import { CustomizationPageActionType, SiteVisibility } from '@gitbook/api';
 import type { GitBookSiteContext } from '@/lib/context';
 
 /**
- * Whether the site serves its MCP endpoint. Falls back to the `mcp` page action for cached
- * customizations that predate the setting.
+ * Whether the site serves its MCP endpoint.
  */
 export function isSiteMcpEnabled(context: Pick<GitBookSiteContext, 'customization'>): boolean {
-    const enabled: boolean | undefined = context.customization.mcp?.enabled;
-    return (
-        enabled ?? context.customization.pageActions.items.includes(CustomizationPageActionType.Mcp)
-    );
+    return context.customization.mcp?.enabled === true;
 }
 
 /**
