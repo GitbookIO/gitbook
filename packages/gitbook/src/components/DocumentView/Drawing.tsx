@@ -22,7 +22,7 @@ export async function Drawing(props: BlockProps<DocumentBlockDrawing>) {
             <Image
                 sources={{
                     light: {
-                        src: resolved.href,
+                        src: resolved.imageURL,
                         size: resolved.file?.dimensions,
                     },
                 }}

@@ -18,6 +18,7 @@ import type { Filesystem } from '@gitbook/openapi-parser';
 
 import { getGitBookAppHref } from './app';
 import { getBlockById, getBlockTitle } from './document';
+import { getFileURL } from './file-proxy';
 import {
     findGitPageSpace,
     formatGitPageRef,
@@ -83,6 +84,11 @@ export interface ResolvedContentRef {
     ancestors?: { icon?: React.ReactNode; label: string; href?: string }[];
     /** URL to open for the content ref */
     href: string;
+    /**
+     * URL to load the content ref as an image from. The image resizer loads it without the
+     * visitor's session, so a file keeps its storage URL where `href` needs the session.
+     */
+    imageURL: string;
     /** True if the content ref is active */
     active: boolean;
     /** True if the content ref is a URL outside the spaces of the site */
@@ -108,6 +114,8 @@ export interface ResolvedContentRef {
         publicURL: string | null;
     };
 }
+
+type ContentRefTarget = Omit<ResolvedContentRef, 'imageURL'>;
 
 export interface ResolveContentRefOptions {
     /**
@@ -166,6 +174,19 @@ export async function resolveContentRef(
     context: GitBookAnyContext,
     options: ResolveContentRefOptions = {}
 ): Promise<ResolvedContentRef | null> {
+    const resolved = await resolveContentRefTarget(contentRef, context, options);
+    return resolved && withImageURL(resolved);
+}
+
+function withImageURL(resolved: ContentRefTarget): ResolvedContentRef {
+    return { ...resolved, imageURL: resolved.file?.downloadURL ?? resolved.href };
+}
+
+async function resolveContentRefTarget(
+    contentRef: ContentRef,
+    context: GitBookAnyContext,
+    options: ResolveContentRefOptions
+): Promise<ContentRefTarget | null> {
     const { resolveAnchorText = false, iconStyle } = options;
     const { linker, dataFetcher, space, revision } = context;
 
@@ -209,7 +230,7 @@ export async function resolveContentRef(
             const file = getRevisionFile({ revision, fileId: contentRef.file });
             if (file) {
                 return {
-                    href: file.downloadURL,
+                    href: await getFileURL(context, file),
                     text: file.name,
                     active: false,
                     file,
@@ -484,11 +505,11 @@ export function isContentRefInDifferentSpace<Ref extends ContentRef>(
  */
 export function resolveContentRefFallback(contentRef: ContentRef): ResolvedContentRef | null {
     if ('space' in contentRef && contentRef.space) {
-        return {
+        return withImageURL({
             href: getGitBookAppHref(`/s/${contentRef.space}`),
             text: 'space',
             active: false,
-        };
+        });
     }
     return null;
 }

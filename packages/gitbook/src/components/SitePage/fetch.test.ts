@@ -604,16 +604,18 @@ describe('resolveSitePageFromURL', () => {
     };
 
     function createURLContext(siteRedirectTarget: string) {
+        const linker = createLinker({
+            host: 'docs.example.com',
+            siteBasePath: '/',
+            spaceBasePath: '/',
+        });
         return {
             organizationId: 'org-1',
             site: { id: 'site-1' },
             structure: { type: 'siteSpaces', structure: [siteSpace] },
             siteSpaces: [siteSpace],
-            linker: createLinker({
-                host: 'docs.example.com',
-                siteBasePath: '/',
-                spaceBasePath: '/',
-            }),
+            linker,
+            siteLinker: linker,
             dataFetcher: {
                 getSpace: async () => ({
                     data: { id: 'space-1', revision: 'revision-1', organization: 'org-1' },

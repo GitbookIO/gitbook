@@ -25,11 +25,13 @@ export async function getSpacePDFContext(
         apiToken: apiToken,
     });
 
+    const linker = createLinker({
+        spaceBasePath: basePath,
+        siteBasePath: basePath,
+    });
     const baseContext: GitBookBaseContext = {
-        linker: createLinker({
-            spaceBasePath: basePath,
-            siteBasePath: basePath,
-        }),
+        linker,
+        siteLinker: linker,
         dataFetcher,
     };
 

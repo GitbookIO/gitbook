@@ -980,6 +980,7 @@ describe('repository page links', () => {
             const result = await resolveContentRef(ref, context);
             expect(result).toEqual({
                 href: ref.url,
+                imageURL: ref.url,
                 text: ref.url,
                 active: false,
                 external: true,

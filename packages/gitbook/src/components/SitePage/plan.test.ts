@@ -64,13 +64,14 @@ function setup(options: {
             return ref.kind === 'file'
                 ? {
                       href: 'https://files/image.png',
+                      imageURL: 'https://files/download.png',
                       file: {
                           dimensions: undefined,
                           contentType: 'image/png',
                           downloadURL: 'https://files/download.png',
                       },
                   }
-                : { href: '/x' };
+                : { href: '/x', imageURL: '/x' };
         }
     );
     const loadIcons = mock(async () => ({}));
@@ -259,7 +260,7 @@ describe('runSitePagePlan', () => {
             ]),
         });
         await runSitePagePlan(s.context, page, s);
-        expect(s.imageResizer.getImageSize).toHaveBeenCalledWith('https://files/image.png', {
+        expect(s.imageResizer.getImageSize).toHaveBeenCalledWith('https://files/download.png', {
             dpr: 2,
         });
     });
@@ -441,7 +442,7 @@ describe('runSitePagePlan', () => {
         const refs = s.resolveRef.mock.calls.map(([d, ref]) => [d, ref]);
         expect(refs).toContainEqual([null, cover.ref]);
         expect(refs).toContainEqual([null, cover.refDark]);
-        expect(s.imageResizer.getImageSize).toHaveBeenCalledWith('https://files/image.png', {});
+        expect(s.imageResizer.getImageSize).toHaveBeenCalledWith('https://files/download.png', {});
 
         const hidden = setup({});
         await runSitePagePlan(
@@ -482,9 +483,10 @@ describe('runSitePagePlan', () => {
         });
         await runSitePagePlan(s.context, page, s);
         const measured = s.imageResizer.getImageSize.mock.calls as unknown[][];
-        expect(measured).toContainEqual(['https://files/image.png', { dpr: 2 }]);
-        expect(measured).toContainEqual(['https://files/image.png', { dpr: 3 }]);
+        // Images load from their storage URL, like the file block's preview.
         expect(measured).toContainEqual(['https://files/download.png', { dpr: 2 }]);
+        expect(measured).toContainEqual(['https://files/download.png', { dpr: 3 }]);
+        expect(measured).not.toContainEqual(['https://files/image.png', { dpr: 2 }]);
     });
 
     it('measures the icon of link embeds once the embed arrives', async () => {

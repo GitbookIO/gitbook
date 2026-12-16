@@ -23,7 +23,7 @@ import { tcls } from '@/lib/tailwind';
 export function AnnouncementBanner(props: {
     announcement: CustomizationAnnouncement;
     locale: TranslationLanguage | undefined;
-    contentRef: ResolvedContentRef | null;
+    contentRef: Pick<ResolvedContentRef, 'href' | 'icon' | 'external'> | null;
 }) {
     const { announcement, locale, contentRef } = props;
 

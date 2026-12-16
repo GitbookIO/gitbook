@@ -18,8 +18,10 @@ import type {
     ResolveOpenAPIBlockArgs,
 } from './types';
 import type { FetchOpenAPIFilesystemResult } from './types';
+import type { GitBookAnyContext } from '@/lib/context';
 import { DataFetcherError, noCacheFetchOptions } from '@/lib/data';
-import { resolveContentRef } from '@/lib/references';
+import { opensFilesThroughSite } from '@/lib/file-proxy';
+import { type ResolvedContentRef, resolveContentRef } from '@/lib/references';
 
 type AnyOpenAPIBlock = AnyOpenAPIOperationsBlock | OpenAPISchemasBlock | OpenAPIWebhookBlock;
 
@@ -47,7 +49,8 @@ export async function fetchOpenAPIFilesystem(
             );
         }
         // For legacy blocks ("swagger"), we need to fetch the file system.
-        return fetchFilesystem(resolved.href, context.space.id);
+        // A file's link can require signing in to the site, so fetch it from its storage.
+        return fetchFilesystem(resolved.file?.downloadURL ?? resolved.href, context.space.id);
     })();
 
     if ('error' in result) {
@@ -60,8 +63,8 @@ export async function fetchOpenAPIFilesystem(
             return resolved.openapi.publicURL;
         }
 
-        // For legacy "swagger" refs, the href is the public spec URL itself.
-        return resolved.href;
+        // For legacy "swagger" refs, the href is the spec URL visitors open.
+        return getLegacySpecPublicURL(resolved, context);
     })();
 
     return {
@@ -69,6 +72,20 @@ export async function fetchOpenAPIFilesystem(
         specUrl: resolved.href,
         publicURL,
     };
+}
+
+/**
+ * A spec opened through the site is relative, so "Try it" loads it with the visitor's session:
+ * its proxy would load an absolute URL without it.
+ */
+export function getLegacySpecPublicURL(
+    resolved: Pick<ResolvedContentRef, 'href' | 'file'>,
+    context: GitBookAnyContext
+): string {
+    if (resolved.file && opensFilesThroughSite(context) && URL.canParse(resolved.href)) {
+        return new URL(resolved.href).pathname;
+    }
+    return resolved.href;
 }
 
 /**

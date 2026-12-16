@@ -56,13 +56,13 @@ export async function RecordCard(
               alt: 'Cover',
               sources: {
                   light: {
-                      src: lightCover.href,
+                      src: lightCover.imageURL,
                       size: lightCover.file?.dimensions,
                       alt: light.alt,
                   },
                   dark: darkCover
                       ? {
-                            src: darkCover.href,
+                            src: darkCover.imageURL,
                             size: darkCover.file?.dimensions,
                             alt: dark.alt,
                         }

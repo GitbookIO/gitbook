@@ -98,6 +98,11 @@ describe('fetchSiteContextForSiteSpace', () => {
             data: { id: revisionId, pages: [] },
         }));
 
+        const linker = createLinker({
+            host: 'docs.example.com',
+            siteBasePath: '/',
+            spaceBasePath: '/',
+        });
         const baseContext = {
             structure: { type: 'siteSpaces', structure: [rootSpace, targetSpace] },
             siteSpace: rootSpace,
@@ -105,11 +110,8 @@ describe('fetchSiteContextForSiteSpace', () => {
             sections: null,
             visibleSections: null,
             shareKey: undefined,
-            linker: createLinker({
-                host: 'docs.example.com',
-                siteBasePath: '/',
-                spaceBasePath: '/',
-            }),
+            linker,
+            siteLinker: linker,
             dataFetcher: { getSpace, getRevision },
         } as unknown as GitBookSiteContext;
 

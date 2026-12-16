@@ -1,15 +1,10 @@
 import type { NextRequest } from 'next/server';
 
-import {
-    type RevisionPage,
-    type RevisionPageDocument,
-    type RevisionPageGroup,
-    SiteVisibility,
-} from '@gitbook/api';
+import { type RevisionPage, type RevisionPageDocument, type RevisionPageGroup } from '@gitbook/api';
 
 import { type RouteLayoutParams, getStaticSiteContext } from '@/app/utils';
 import { throwIfDataError } from '@/lib/data';
-import { isPageIndexable } from '@/lib/seo';
+import { isPageIndexable, isPubliclyReachableVisibility } from '@/lib/seo';
 import {
     findSiteSpaceBy,
     getFallbackSiteSpacePath,
@@ -166,9 +161,7 @@ export async function GET(
 
     // We only cache the search index on the client if the site is public or unlisted, to avoid leaking information about private sites.
     // For private sites, we set `Cache-Control: no-store` to prevent caching at all.
-    const shouldCacheOnClient =
-        context.site.visibility === SiteVisibility.Public ||
-        context.site.visibility === SiteVisibility.Unlisted;
+    const shouldCacheOnClient = isPubliclyReachableVisibility(context.site.visibility);
 
     return new Response(
         JSON.stringify({
