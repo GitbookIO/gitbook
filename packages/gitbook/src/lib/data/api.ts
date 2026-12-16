@@ -6,12 +6,13 @@ import {
     GitBookAPI,
     type HttpResponse,
     type RenderIntegrationUI,
+    type SiteChangeRequest,
 } from '@gitbook/api';
 import { getCacheTag, getComputedContentSourceCacheTags } from '@gitbook/cache-tags';
 
 import { cache } from '../cache';
 import { DataFetcherError, wrapDataFetcherError } from './errors';
-import type { DataFetcherResponse, GitBookDataFetcher } from './types';
+import type { DataFetcherResponse, DataFetcherSiteRevision, GitBookDataFetcher } from './types';
 import { GITBOOK_API_TOKEN, GITBOOK_API_URL, GITBOOK_USER_AGENT } from '@/lib/env';
 import { toSearchSiteContentBody } from '@/lib/search-results';
 import { trace } from '@/lib/tracing';
@@ -26,20 +27,6 @@ interface DataFetcherInput {
      * Site revision being previewed. The site's spaces and OpenAPI specs are read at it.
      */
     siteRevision?: DataFetcherSiteRevision;
-}
-
-/**
- * A site revision, as a preview URL resolves it.
- */
-export interface DataFetcherSiteRevision {
-    organizationId: string;
-    siteId: string;
-    siteRevisionId: string;
-    /**
-     * Spaces of the site, read at the site revision. Other spaces are read live. Until the site
-     * structure is known, every space is read at the site revision.
-     */
-    spaceIds?: string[];
 }
 
 /**
@@ -68,6 +55,10 @@ export function createDataFetcher(
                 ...input,
                 apiToken,
             });
+        },
+
+        withSiteRevision(siteRevision) {
+            return createDataFetcher({ ...input, siteRevision });
         },
 
         withSiteRevisionSpaces(spaceIds) {
@@ -230,6 +221,9 @@ export function createDataFetcher(
                 spaceId: params.spaceId,
                 changeRequestId: params.changeRequestId,
             });
+        },
+        getSiteChangeRequest(params) {
+            return getSiteChangeRequest(input.apiToken, params);
         },
         getChangeRequestChanges(params) {
             return getChangeRequestChanges(input, {
@@ -619,6 +613,37 @@ const getChangeRequest = cache(
                 }
             );
         });
+    }
+);
+
+const getSiteChangeRequest = cache(
+    async (
+        apiToken: string | null,
+        params: Parameters<GitBookDataFetcher['getSiteChangeRequest']>[0]
+    ): Promise<DataFetcherResponse<SiteChangeRequest>> => {
+        'use cache';
+        cacheLife('minutes');
+
+        return wrapDataFetcherError(() =>
+            trace('getSiteChangeRequestById', async () => {
+                const res = await apiClient({ apiToken }).orgs.getSiteChangeRequestById(
+                    params.organizationId,
+                    params.siteId,
+                    String(params.changeRequestId),
+                    noCacheFetchOptions
+                );
+                const { data } = res;
+                cacheTag(
+                    getCacheTag({
+                        tag: 'site-change-request',
+                        site: params.siteId,
+                        changeRequest: data.id,
+                    }),
+                    ...getCacheTagsFromResponse(res)
+                );
+                return data;
+            })
+        );
     }
 );
 

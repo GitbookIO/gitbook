@@ -43,7 +43,9 @@ export async function serveOGImage(baseContext: GitBookSiteContext, params: Page
         ...fontOptions,
         headers: {
             // We don't want to cache the image for too long in the browser
-            'cache-control': 'public, max-age=300, s-maxage=31536000',
+            'cache-control': baseContext.siteChangeRequest
+                ? 'private, no-store'
+                : 'public, max-age=300, s-maxage=31536000',
             'cache-tag': [
                 getCacheTag({
                     tag: 'site',

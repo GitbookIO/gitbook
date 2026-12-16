@@ -647,8 +647,7 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         // Render and serve the content
         //
 
-        // The route is static, except when using dynamic parameters from query params
-        // (customization override, theme, etc)
+        // Query parameters such as a customization override or theme can require a dynamic route.
         let routeType: 'dynamic' | 'static' = 'static';
 
         // We pick only stable data from the siteURL data to prevent re-rendering of
@@ -875,7 +874,7 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         // noindex search/assistant deep links, kept crawlable so Google sees the directive.
         if (rewrittenURL.searchParams.has('ask') || rewrittenURL.searchParams.has('q')) {
             response.headers.set('x-robots-tag', 'none');
-        } else if (hasRevisionSelector(siteURLData.basePath)) {
+        } else if (siteURLData.siteChangeRequest || hasRevisionSelector(siteURLData.basePath)) {
             response.headers.set('x-robots-tag', REVISION_ROBOTS_TAG);
         } else if (rewrittenURL.searchParams.has(UPDATES_FILTER_SEARCH_PARAM)) {
             response.headers.set('x-robots-tag', 'noindex, follow');
@@ -1594,16 +1593,19 @@ function isPublishedContentRedirect(
 }
 
 /**
- * The revision, change request or site revision a URL previews: at most one of them.
+ * The preview selected by the URL.
  */
 function getPreviewedContent(
     content: PublishedSiteContent
-): Pick<SiteURLData, 'revision' | 'changeRequest' | 'siteRevision'> {
+): Pick<SiteURLData, 'revision' | 'changeRequest' | 'siteRevision' | 'siteChangeRequest'> {
     if (Object.hasOwn(content, 'revision') && 'revision' in content) {
         return { revision: content.revision };
     }
     if (Object.hasOwn(content, 'changeRequest') && 'changeRequest' in content) {
         return { changeRequest: content.changeRequest };
+    }
+    if (content.siteChangeRequest) {
+        return { siteChangeRequest: content.siteChangeRequest };
     }
     if (Object.hasOwn(content, 'siteRevision') && 'siteRevision' in content) {
         return { siteRevision: content.siteRevision };

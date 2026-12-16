@@ -36,6 +36,12 @@ export function getCacheTag(
               space: string;
               changeRequest: string;
           }
+        /** A site change request, keyed by its public ID for both preview URL aliases. */
+        | {
+              tag: 'site-change-request';
+              site: string;
+              changeRequest: string;
+          }
         /**
          * Immutable data related to a revision
          * @deprecated - in v2, no tag as this is an immutable data
@@ -103,6 +109,8 @@ export function getCacheTag(
             return `space:${spec.space}`;
         case 'change-request':
             return `space:${spec.space}:change-request:${spec.changeRequest}`;
+        case 'site-change-request':
+            return `site-change-request:${spec.site}:${spec.changeRequest}`;
         case 'revision':
             return `space:${spec.space}:revision:${spec.revision}`;
         case 'document':
