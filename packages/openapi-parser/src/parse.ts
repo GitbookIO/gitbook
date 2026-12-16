@@ -3,6 +3,7 @@ import type { ErrorObject } from '@scalar/openapi-parser';
 import { parseDocument } from 'yaml';
 
 import { OpenAPIParseError } from './error';
+import { locateUnresolvedReferences } from './references';
 import type { AnyObject, Filesystem, OpenAPIV3xDocument } from './types';
 import { convertOpenAPIV2ToOpenAPIV3 } from './v2';
 import { parseOpenAPIV3 } from './v3';
@@ -54,12 +55,21 @@ export interface ParseOpenAPIResult {
  * It can throw an `OpenAPIParseError` if the document is invalid.
  */
 export async function parseOpenAPI(input: ParseOpenAPIInput): Promise<ParseOpenAPIResult> {
-    const { filesystem, errors } = await parseOpenAPIV3(input).catch((error) => {
-        if (error instanceof OpenAPIParseError && error.code === 'parse-v2-in-v3') {
-            return convertOpenAPIV2ToOpenAPIV3(input);
-        }
-        throw error;
-    });
+    const { filesystem, errors } = await parseOpenAPIV3(input)
+        // Only for the document as written: paths in a converted Swagger 2.0 one aren't in its source.
+        .then((result) => ({
+            ...result,
+            errors: locateUnresolvedReferences({
+                errors: result.errors,
+                specification: result.filesystem[0]?.specification,
+            }),
+        }))
+        .catch((error) => {
+            if (error instanceof OpenAPIParseError && error.code === 'parse-v2-in-v3') {
+                return convertOpenAPIV2ToOpenAPIV3(input);
+            }
+            throw error;
+        });
     return { filesystem, errors, infoVersion: getInfoVersion({ filesystem, value: input.value }) };
 }
 
