@@ -66,6 +66,24 @@ describe('servePageMarkdown', () => {
         );
     });
 
+    it('puts the agent directive under the page title', async () => {
+        const context = createContext({});
+        const response = await servePageMarkdown(
+            {
+                ...context,
+                displayAgentInstructions: true,
+                customization: { ai: {}, pageActions: { items: [] } },
+            } as unknown as GitBookSiteContext,
+            'new-page'
+        );
+
+        // Content above the title would make a copy pushed back through the Content API lose its
+        // title and save every heading one level lower.
+        expect(await response.text()).toStartWith(
+            '# New page\n\n> For the complete documentation index, see [llms.txt]'
+        );
+    });
+
     it('serves the current revision by selector with a noindex header for AI agents', async () => {
         const context = createContext({});
         const response = await servePageMarkdown(

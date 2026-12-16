@@ -72,10 +72,23 @@ export async function servePageMarkdown(baseContext: GitBookSiteContext, pagePat
             return { markdown: markdownPage, robots };
         }
         return {
-            markdown: `${renderLLMsTxtMarkdownDirective(context, pageLookup.page)}\n\n${markdownPage}${renderAskFooter(context, pageLookup)}`,
+            markdown: `${insertAfterTitle(markdownPage, renderLLMsTxtMarkdownDirective(context, pageLookup.page))}${renderAskFooter(context, pageLookup)}`,
             robots,
         };
     });
+}
+
+/**
+ * Put a block right under the page's `# Title` line, or first when the page has no title.
+ * Agents copy this markdown back into the Content API, which reads a page's title and heading
+ * levels from its first block: anything above the title shifts every heading one level down.
+ */
+function insertAfterTitle(markdown: string, block: string) {
+    const title = /^# .*\n+/.exec(markdown);
+    if (!title) {
+        return `${block}\n\n${markdown}`;
+    }
+    return `${title[0]}${block}\n\n${markdown.slice(title[0].length)}`;
 }
 
 /**
