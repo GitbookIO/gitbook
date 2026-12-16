@@ -640,6 +640,7 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         // Render and serve the content
         //
 
+        // Query parameters such as a customization override or theme can require a dynamic route.
         let routeType: 'dynamic' | 'static' = 'static';
 
         // We pick only stable data from the siteURL data to prevent re-rendering of

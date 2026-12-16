@@ -633,6 +633,7 @@ export async function fetchSpaceContextByIds(
         notFound();
     }
 
+    // A site-change-request fetcher reads the space revision from the selected site revision.
     const revisionId = ids.revision ?? changeRequest?.revision ?? space.revision;
 
     const revision = await getDataOrNull(

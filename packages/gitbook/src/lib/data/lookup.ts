@@ -68,15 +68,8 @@ export async function lookupPublishedContentByUrl(
 
     if (!('redirect' in data)) {
         // @ts-expect-error -- siteChangeRequest isn't in the pinned @gitbook/api yet; remove when bumping it.
-        const siteChangeRequest: unknown = data.siteChangeRequest;
-        const selector =
-            (typeof siteChangeRequest === 'number' &&
-                Number.isSafeInteger(siteChangeRequest) &&
-                siteChangeRequest > 0) ||
-            (typeof siteChangeRequest === 'string' && /^cr_[A-Za-z0-9]+$/.test(siteChangeRequest))
-                ? siteChangeRequest
-                : undefined;
-        return { data: { ...data, siteChangeRequest: selector } };
+        const siteChangeRequest: PublishedSiteContent['siteChangeRequest'] = data.siteChangeRequest;
+        return { data: { ...data, siteChangeRequest } };
     }
 
     if (data.target === 'application' && isPreviewRequest(lookupURL)) {
