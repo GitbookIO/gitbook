@@ -80,7 +80,7 @@ export function createSiteMcpTools(
     const tools: SiteMcpTool[] = [
         defineTool({
             name: 'searchDocumentation',
-            description: `Search across the documentation to find relevant information, code examples, API references, and guides. Use this tool when you need to answer questions about ${site.title}, find specific documentation, understand how features work, or locate implementation details. It is a keyword search: query with the words the documentation would use, such as a feature, setting, option, function or error message, rather than a full question. Each result links to its best-matching sections; pass a link to \`getPage\` to read that section.${aiEnabled ? ' To get a direct answer to a question in natural language, use `askQuestion`.' : ''}`,
+            description: `Search across the documentation to find relevant information, code examples, API references, and guides. Use this tool when you need to answer questions about ${site.title}, find specific documentation, understand how features work, or locate implementation details. Accepts both natural-language questions and specific keywords (features, settings, functions, or error messages). Each result links to its best-matching sections; pass a link to \`getPage\` to read that section.${aiEnabled ? ' To get a synthesized answer instead of matching pages, use `askQuestion`.' : ''}`,
             inputSchema: {
                 query: z.string(),
                 ...languageArgument(siteLanguages, endpointLanguage),
@@ -101,7 +101,7 @@ export function createSiteMcpTools(
                         siteId: site.id,
                         query,
                         scope: getLanguageSearchScope(context.structure, searchLanguage),
-                        // Agents read results in full: ask for every matching section and the first section of the top pages.
+                        // Agents read results in full: request expanded sections and richer excerpts.
                         expandSections: true,
                     })
                 );
