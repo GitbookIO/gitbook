@@ -70,6 +70,33 @@ describe('#parseOpenAPI', () => {
         expect(result.errors).toHaveLength(1);
     });
 
+    it('reports an unresolved reference where each $ref to it is written', async () => {
+        const result = await parseOpenAPI({
+            value: [
+                'openapi: 3.0.3',
+                'info:',
+                '  title: T',
+                '  version: 1.0.0',
+                'paths: {}',
+                'components:',
+                '  schemas:',
+                '    Pet:',
+                '      properties:',
+                '        owner:',
+                "          $ref: '#/components/schemas/Owner'",
+                '    Order:',
+                '      properties:',
+                '        customer:',
+                "          $ref: '#/components/schemas/Owner'",
+            ].join('\n'),
+            rootURL: null,
+        });
+        expect(result.errors.map((error) => error.path)).toEqual([
+            '/components/schemas/Pet/properties/owner/$ref',
+            '/components/schemas/Order/properties/customer/$ref',
+        ]);
+    });
+
     it.each([
         ['YAML 1.0', 'openapi: 3.0.3\ninfo:\n  title: T\n  version: 1.0\npaths: {}\n', '1.0'],
         [
