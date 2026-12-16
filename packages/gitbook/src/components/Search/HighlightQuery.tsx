@@ -1,3 +1,4 @@
+import { splitQuery } from './splitQuery';
 import { type ClassValue, tcls } from '@/lib/tailwind';
 
 /**
@@ -81,29 +82,4 @@ function matchWordInParts(parts: TextMatch[], word: string): TextMatch[] {
         result.push({ text });
         return result;
     }, [] as TextMatch[]);
-}
-
-function splitQuery(text: string): string[] {
-    const phrases: string[] = [];
-    const words: string[] = [];
-
-    for (const [index, part] of text
-        .toLowerCase()
-        .split(/["“”]/)
-        .entries()) {
-        if (index % 2 === 1) {
-            const phrase = part.trim();
-            if (phrase.length > 0) {
-                phrases.push(phrase);
-            }
-            continue;
-        }
-        for (const word of part.split(' ')) {
-            if (word.length > 0) {
-                words.push(word);
-            }
-        }
-    }
-
-    return [...phrases, ...words];
 }

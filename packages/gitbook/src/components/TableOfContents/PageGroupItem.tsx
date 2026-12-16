@@ -2,19 +2,43 @@
 
 import React from 'react';
 
+import { useCurrentPagePath } from '../hooks';
 import { ToggleChevron } from '../primitives';
-import type { ClientTOCPageGroup } from './encodeClientTableOfContents';
+import type { ClientTOCPage, ClientTOCPageGroup } from './encodeClientTableOfContents';
 import { PagesList } from './PagesList';
 import { ToCButtonItemStyles } from './styles';
 import { TOCPageIcon } from './TOCPageIcon';
 import { tcls } from '@/lib/tailwind';
 
+const NO_PAGES: ClientTOCPage[] = [];
+
 export function PageGroupItem(props: { page: ClientTOCPageGroup; isFirst?: boolean }) {
     const { page, isFirst } = props;
-    const descendants = page.descendants ?? [];
+    const descendants = page.descendants ?? NO_PAGES;
     const hasDescendants = descendants.length > 0;
-    const [isOpen, setIsOpen] = React.useState(true);
+    const currentPagePath = useCurrentPagePath();
+    // Sub-pages' paths extend their parent's, so checking the group's own pages is enough.
+    const holdsCurrentPage =
+        Boolean(page.collapsed) &&
+        descendants.some(
+            (child) =>
+                child.type === 'document' &&
+                child.pathnames.some(
+                    (pathname) =>
+                        pathname === currentPagePath || currentPagePath.startsWith(`${pathname}/`)
+                )
+        );
+    const [isOpen, setIsOpen] = React.useState(!page.collapsed || holdsCurrentPage);
+    // The group re-renders on every navigation: a stable list keeps that to the group's header.
+    const pagesList = React.useMemo(() => <PagesList pages={descendants} />, [descendants]);
     const { sentinelRef, isSticking } = useIsSticking();
+
+    // Open a collapsed group when the reader moves to one of its pages, and leave it open after.
+    React.useEffect(() => {
+        if (holdsCurrentPage) {
+            setIsOpen(true);
+        }
+    }, [holdsCurrentPage]);
 
     const handleToggle = () => {
         if (!hasDescendants) {
@@ -94,9 +118,7 @@ export function PageGroupItem(props: { page: ClientTOCPageGroup; isFirst?: boole
                         isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
                     )}
                 >
-                    <div className="overflow-hidden">
-                        <PagesList pages={descendants} />
-                    </div>
+                    <div className="overflow-hidden">{pagesList}</div>
                 </div>
             ) : null}
         </li>

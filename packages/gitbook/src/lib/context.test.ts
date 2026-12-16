@@ -1,12 +1,15 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
 
-import type { SiteExternalLink, SiteSection, SiteSectionGroup } from '@gitbook/api';
+import type { SiteExternalLink, SiteSection, SiteSectionGroup, SiteSpace } from '@gitbook/api';
 
 import {
+    type GitBookSiteContext,
     type SiteURLData,
+    fetchSiteContextForSiteSpace,
     filterSectionsAndGroupsWithHiddenSiteSpaces,
     getBaseContext,
 } from './context';
+import { createLinker } from './links';
 
 function makeExternalLink(id: string): SiteExternalLink {
     return {
@@ -62,5 +65,64 @@ describe('getBaseContext', () => {
                 urlMode: 'url-host',
             })
         ).toThrow('Missing site API token');
+    });
+});
+
+describe('fetchSiteContextForSiteSpace', () => {
+    it('resolves the space live revision instead of using stale siteSpace.space.revision', async () => {
+        const rootSpace = {
+            object: 'site-space',
+            id: 'ss-root',
+            title: 'Root',
+            path: 'root',
+            default: true,
+            hidden: false,
+            space: { id: 'space-root', revision: 'root-rev', language: 'en' },
+            urls: { published: 'https://docs.example.com/' },
+        } as unknown as SiteSpace;
+        const targetSpace = {
+            object: 'site-space',
+            id: 'ss-other',
+            title: 'Other',
+            path: 'other',
+            default: false,
+            hidden: false,
+            space: { id: 'space-other', revision: 'stale-rev', language: 'en' },
+            urls: { published: 'https://docs.example.com/other/' },
+        } as unknown as SiteSpace;
+
+        const getSpace = mock(async ({ spaceId }: { spaceId: string }) => ({
+            data: { id: spaceId, organization: 'org_1', revision: 'fresh-rev', language: 'en' },
+        }));
+        const getRevision = mock(async ({ revisionId }: { revisionId: string }) => ({
+            data: { id: revisionId, pages: [] },
+        }));
+
+        const baseContext = {
+            structure: { type: 'siteSpaces', structure: [rootSpace, targetSpace] },
+            siteSpace: rootSpace,
+            siteSpaces: [rootSpace, targetSpace],
+            sections: null,
+            visibleSections: null,
+            shareKey: undefined,
+            linker: createLinker({
+                host: 'docs.example.com',
+                siteBasePath: '/',
+                spaceBasePath: '/',
+            }),
+            dataFetcher: { getSpace, getRevision },
+        } as unknown as GitBookSiteContext;
+
+        const result = await fetchSiteContextForSiteSpace(baseContext, targetSpace);
+
+        expect(getSpace).toHaveBeenCalledWith({
+            spaceId: 'space-other',
+            shareKey: undefined,
+        });
+        expect(getRevision).toHaveBeenCalledWith({
+            spaceId: 'space-other',
+            revisionId: 'fresh-rev',
+        });
+        expect(result.revisionId).toBe('fresh-rev');
     });
 });

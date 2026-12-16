@@ -81,7 +81,7 @@ export function AnnouncementBanner(props: {
                                     {linkTitle ? <span className="mr-1">{linkTitle}</span> : null}
                                     <Icon
                                         icon={
-                                            announcement.link?.to.kind === 'url'
+                                            contentRef?.external
                                                 ? 'arrow-up-right'
                                                 : 'chevron-right'
                                         }
