@@ -88,6 +88,7 @@ describe('serveProxiedFile', () => {
         expect(response.headers.get('cache-control')).toBe('private, no-cache');
         expect(response.headers.get('x-content-type-options')).toBe('nosniff');
         expect(response.headers.get('set-cookie')).toBeNull();
+        expect(response.headers.get('content-security-policy')).toBe("frame-ancestors 'self'");
     });
 
     it.each([
@@ -123,7 +124,9 @@ describe('serveProxiedFile', () => {
         const response = await serve();
 
         expect(response.headers.get('content-disposition')).toStartWith('attachment;');
-        expect(response.headers.get('content-security-policy')).toBe('sandbox');
+        expect(response.headers.get('content-security-policy')).toBe(
+            "sandbox; frame-ancestors 'self'"
+        );
     });
 
     it.each(['audio/mpeg', 'image/png', 'video/mp4'])('shows %s in the browser', async (type) => {
@@ -132,7 +135,9 @@ describe('serveProxiedFile', () => {
 
         expect(response.headers.get('content-type')).toBe(type);
         expect(response.headers.get('content-disposition')).toStartWith('inline;');
-        expect(response.headers.get('content-security-policy')).toBe('sandbox');
+        expect(response.headers.get('content-security-policy')).toBe(
+            "sandbox; frame-ancestors 'self'"
+        );
     });
 
     it.each(['application/pdf;x=1, text/html', 'text/html;x="a,b"', 'pdf', null])(
@@ -146,7 +151,9 @@ describe('serveProxiedFile', () => {
 
             expect(response.headers.get('content-type')).toBe('application/octet-stream');
             expect(response.headers.get('content-disposition')).toStartWith('attachment;');
-            expect(response.headers.get('content-security-policy')).toBe('sandbox');
+            expect(response.headers.get('content-security-policy')).toBe(
+                "sandbox; frame-ancestors 'self'"
+            );
         }
     );
 
@@ -199,6 +206,16 @@ describe('serveProxiedFile', () => {
         expect(storageCall().init?.redirect).toBe('manual');
         expect(storageCall().init?.signal).toBeInstanceOf(AbortSignal);
         expect(response.status).toBe(502);
+    });
+
+    it('stops reading the storage when the visitor cancels', async () => {
+        const visitor = new AbortController();
+        await serve({ signal: visitor.signal });
+        const signal = storageCall().init?.signal;
+
+        expect(signal?.aborted).toBe(false);
+        visitor.abort();
+        expect(signal?.aborted).toBe(true);
     });
 
     it('hides upstream errors', async () => {

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:te
 import { forceDownload } from './DownloadButton';
 
 const FILE_URL = 'https://docs.example.com/~gitbook/file/abc/report.pdf';
+const STORAGE_URL = 'https://files.example.com/o/report.pdf?alt=media';
 
 let fetchSpy: ReturnType<typeof spyOn<typeof globalThis, 'fetch'>>;
 let browser: {
@@ -39,12 +40,22 @@ describe('forceDownload', () => {
         expect(browser.location.assign).toHaveBeenCalledWith(FILE_URL);
     });
 
-    it('opens it in a new tab from an iframe, where the sign-in page would not load', async () => {
+    it("opens a site's file in a new tab from an iframe, without waiting for a fetch", () => {
         browser.top = {};
-        fetchSpy.mockRejectedValue(new TypeError('Failed to fetch'));
-        await forceDownload(FILE_URL, 'report.pdf');
+        void forceDownload(FILE_URL, 'report.pdf');
 
         expect(browser.open).toHaveBeenCalledWith(FILE_URL, '_blank', 'noopener');
+        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(browser.location.assign).not.toHaveBeenCalled();
+    });
+
+    it('opens another file it cannot download in a new tab from an iframe', async () => {
+        browser.top = {};
+        fetchSpy.mockRejectedValue(new TypeError('Failed to fetch'));
+        await forceDownload(STORAGE_URL, 'report.pdf');
+
+        expect(fetchSpy).toHaveBeenCalledWith(STORAGE_URL);
+        expect(browser.open).toHaveBeenCalledWith(STORAGE_URL, '_blank', 'noopener');
         expect(browser.location.assign).not.toHaveBeenCalled();
     });
 

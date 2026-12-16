@@ -92,11 +92,14 @@ export async function serveProxiedFile(
         'content-disposition',
         `${disposition}; filename*=UTF-8''${encodeRFC5987(file.name.toWellFormed())}`
     );
-    // The file is served on the site's origin: never let it run scripts there.
-    // PDFs are spared as some browsers won't display them in a sandbox.
-    if (contentType.type !== 'application/pdf') {
-        responseHeaders.set('content-security-policy', 'sandbox');
-    }
+    // The file is served on the site's origin: never let it run scripts there, or another site
+    // frame it. PDFs aren't sandboxed as some browsers won't display them in a sandbox.
+    responseHeaders.set(
+        'content-security-policy',
+        contentType.type === 'application/pdf'
+            ? "frame-ancestors 'self'"
+            : "sandbox; frame-ancestors 'self'"
+    );
 
     return new Response(upstream.body, {
         status: upstream.status,
@@ -113,6 +116,11 @@ async function fetchFile(
     apiToken: string
 ): Promise<{ file: RevisionFile; upstream: Response }> {
     const controller = new AbortController();
+    // Stop reading the storage when the visitor cancels, e.g. a download or a video seek.
+    request.signal.addEventListener('abort', () => controller.abort(), { once: true });
+    if (request.signal.aborted) {
+        controller.abort();
+    }
     const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
     try {
         const { data: file } = await apiClient({ apiToken }).spaces.getFileInRevisionById(

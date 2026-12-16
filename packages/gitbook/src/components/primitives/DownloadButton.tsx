@@ -1,5 +1,6 @@
 'use client';
 import { useTrackEvent } from '../Insights';
+import { isSiteFileLink } from '../utils/link';
 import { Button, type ButtonProps } from './Button';
 
 /**
@@ -29,6 +30,13 @@ export function DownloadButton(
  * Force download a file from a given URL with a specified filename.
  */
 export async function forceDownload(url: string, filename: string) {
+    // An iframe may not send the site's session, and a tab opened after the fetch would be
+    // blocked as a popup: open the site's file now, while the click still allows it.
+    if (isSiteFileLink(url) && window.self !== window.top) {
+        openURL(url);
+        return;
+    }
+
     const blob = await fetch(url)
         .then((response) => (response.ok ? response.blob() : null))
         .catch(() => null);
