@@ -5,7 +5,11 @@ import QuickLRU from 'quick-lru';
 import React from 'react';
 import { createStore, useStore } from 'zustand';
 
-import { type GitSyncState, SiteInsightsMarkdownSource } from '@gitbook/api';
+import {
+    type GitSyncState,
+    SiteInsightsAskTrigger,
+    SiteInsightsMarkdownSource,
+} from '@gitbook/api';
 import { Icon, type IconName, IconStyle } from '@gitbook/icons';
 
 import { useAIChatController, useAIChatState } from '@/components/AI';
@@ -58,7 +62,7 @@ export function ActionOpenAssistant(props: {
             )}
             disabled={chat.responding}
             onClick={() => {
-                trackEvent({ type: 'ask_trigger_click', trigger: 'page' });
+                trackEvent({ type: 'ask_trigger_click', trigger: SiteInsightsAskTrigger.Page });
                 // Stage a reference to the current page so the assistant is informed about
                 // the context the user is asking from. Only the sidebar GitBook Assistant
                 // uses the chat reference system.
@@ -71,7 +75,7 @@ export function ActionOpenAssistant(props: {
                         href: page.href,
                     });
                 }
-                assistant.open(undefined, 'page');
+                assistant.open(undefined, SiteInsightsAskTrigger.Page);
             }}
         />
     );

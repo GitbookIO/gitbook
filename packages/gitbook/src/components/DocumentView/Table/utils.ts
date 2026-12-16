@@ -9,7 +9,6 @@ import type {
     DocumentTableImageRecord,
     DocumentTableRecord,
     DocumentTableViewCards,
-    DocumentTextColor,
 } from '@gitbook/api';
 
 import { backgroundColorToStyle } from '@/lib/colors';
@@ -22,8 +21,7 @@ export function getCellBackgroundClassName(
     record: DocumentTableRecord,
     definitionId: string
 ): ClassValue {
-    // @ts-expect-error -- `backgrounds` isn't in the pinned @gitbook/api yet; remove when bumping it.
-    const background: DocumentTextColor | undefined = record.backgrounds?.[definitionId];
+    const background = record.backgrounds?.[definitionId];
     return background ? backgroundColorToStyle[background] : undefined;
 }
 

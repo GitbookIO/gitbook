@@ -1,5 +1,7 @@
 'use client';
 
+import { SiteInsightsAskTrigger } from '@gitbook/api';
+
 import { getCodeTextFromId } from './utils';
 import { useAIChatController, useAIConfig } from '@/components/AI';
 import { AIChatIcon } from '@/components/AIChat';
@@ -27,7 +29,7 @@ export function AskAICodeButton(props: {
     }
 
     const onClick = () => {
-        trackEvent({ type: 'ask_trigger_click', trigger: 'code' });
+        trackEvent({ type: 'ask_trigger_click', trigger: SiteInsightsAskTrigger.Code });
         const codeText = getCodeTextFromId(codeId);
         if (!codeText?.trim()) {
             return;
@@ -40,7 +42,7 @@ export function AskAICodeButton(props: {
             content: codeText,
             syntax,
         });
-        chatController.open('code');
+        chatController.open(SiteInsightsAskTrigger.Code);
         chatController.focus();
     };
 

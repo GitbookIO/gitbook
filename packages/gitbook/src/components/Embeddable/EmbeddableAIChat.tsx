@@ -61,7 +61,7 @@ export function EmbeddableAIChat(props: EmbeddableAIChatProps) {
         }
 
         trackEvent(
-            { type: 'ask_view', trigger: 'embed' },
+            { type: 'ask_view', trigger: api.SiteInsightsAskTrigger.Embed },
             {
                 pageId: null,
                 displayContext: api.SiteInsightsDisplayContext.Embed,
