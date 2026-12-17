@@ -246,7 +246,7 @@ describe('renderIntegrationUi caching', () => {
 
     it('caches renders the API marks as cacheable for days', async () => {
         const fetchMock = mockRenderResponse({
-            'x-gitbook-cache-control': 's-maxage=3600',
+            'x-gitbook-cache-control': 'private, s-maxage=3600, must-revalidate',
             'x-gitbook-cache-tag': 'integration:cacheable-integration',
         });
 
@@ -258,10 +258,19 @@ describe('renderIntegrationUi caching', () => {
         expect(cacheLife.mock.calls).toEqual([['days']]);
     });
 
-    it('keeps renders without a cache policy short-lived, as for integrations in development mode', async () => {
-        mockRenderResponse({});
+    // Renders of an integration in development mode come without a cache policy. The cache
+    // gateway forwards that as `no-store`; a direct API call leaves the header out.
+    it.each([
+        ['no-store from the cache gateway', { 'x-gitbook-cache-control': 'no-store' }],
+        ['no-cache', { 'x-gitbook-cache-control': 'no-cache' }],
+        ['a zero lifetime', { 'x-gitbook-cache-control': 's-maxage=0' }],
+        ['no cache policy', {}],
+    ])('keeps renders with %s short-lived', async (label, headers) => {
+        mockRenderResponse(headers);
 
-        expect(await renderIntegration('dev-mode-integration')).toEqual({ data: output });
+        expect(await renderIntegration(`uncacheable-${label.replaceAll(' ', '-')}`)).toEqual({
+            data: output,
+        });
 
         expect(cacheLife.mock.calls).toEqual([['seconds']]);
     });

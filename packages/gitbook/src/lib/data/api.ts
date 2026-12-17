@@ -595,6 +595,19 @@ function cacheLifeFromResponse(
     }
 }
 
+/**
+ * Whether the API response carries a cache policy that allows caching it.
+ * A missing policy, `no-store`, `no-cache` or a zero lifetime all mean it should not be cached.
+ */
+function isCacheableResponse(response: HttpResponse<unknown, unknown>): boolean {
+    const parsed = parseCacheControl(response.headers.get('x-gitbook-cache-control') || '');
+    if (!parsed || parsed.noStore || parsed.noCache) {
+        return false;
+    }
+    const maxAge = parsed.sharedMaxAge ?? parsed.maxAge;
+    return typeof maxAge === 'number' && maxAge > 0;
+}
+
 const getUserById = cache(async (input: DataFetcherInput, params: { userId: string }) => {
     'use cache';
     return wrapDataFetcherError(async () => {
@@ -1239,9 +1252,9 @@ const renderIntegrationUi = cache(
                     }
                 );
                 cacheTag(...getCacheTagsFromResponse(res));
-                // The API leaves out its cache policy when a render must not be cached: an
-                // integration running in development mode, or one returning max-age=0.
-                if (res.headers.get('x-gitbook-cache-control')) {
+                // Renders of an integration in development mode must not stay cached: the API
+                // sends them without a cache policy, which the cache gateway turns into no-store.
+                if (isCacheableResponse(res)) {
                     cacheLife('days');
                 } else {
                     cacheLife('seconds');
