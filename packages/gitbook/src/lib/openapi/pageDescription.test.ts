@@ -35,6 +35,19 @@ describe('#getOpenAPIOperationDescription', () => {
         expect(description?.length).toBeLessThanOrEqual(160);
     });
 
+    it('only reads the start of long descriptions', () => {
+        expect(
+            getOpenAPIOperationDescription({
+                description: `Returns an order.\n\n${'More details. '.repeat(1000)}`,
+            })
+        ).toBe('Returns an order.');
+        expect(
+            getOpenAPIOperationDescription({
+                description: `\`\`\`\n${'x'.repeat(5000)}\n\`\`\`\n\nReturns an order.`,
+            })
+        ).toBeNull();
+    });
+
     it('ignores a blank x-page-description', () => {
         expect(
             getOpenAPIOperationDescription({

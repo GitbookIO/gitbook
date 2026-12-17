@@ -15,6 +15,9 @@ import { getPageDocument } from '@/lib/data';
 // Search engines cut snippets around this length, and SEO audits flag longer descriptions.
 const MAX_DESCRIPTION_LENGTH = 160;
 
+// Bounds the parse of long descriptions: the first paragraph is all that's kept.
+const MAX_PARSED_MARKDOWN_LENGTH = 4_000;
+
 type OpenAPIOperation = OpenAPIV3.OperationObject<OpenAPICustomOperationProperties>;
 
 // The page metadata and its structured data both ask, with the same resolved operation.
@@ -67,7 +70,7 @@ export function getOpenAPIOperationDescription(operation: OpenAPIOperation): str
         return null;
     }
 
-    const tree = fromMarkdown(operation.description, {
+    const tree = fromMarkdown(operation.description.slice(0, MAX_PARSED_MARKDOWN_LENGTH), {
         extensions: [gfm()],
         mdastExtensions: [gfmFromMarkdown()],
     });
