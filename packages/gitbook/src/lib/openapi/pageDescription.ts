@@ -3,11 +3,7 @@ import { fromMarkdown } from 'mdast-util-from-markdown';
 import { gfmFromMarkdown } from 'mdast-util-gfm';
 import { gfm } from 'micromark-extension-gfm';
 
-import type {
-    DocumentBlockOpenAPIOperation,
-    DocumentBlockOpenAPIWebhook,
-    RevisionPageDocument,
-} from '@gitbook/api';
+import type { RevisionPageDocument } from '@gitbook/api';
 import type { OpenAPICustomOperationProperties, OpenAPIV3 } from '@gitbook/openapi-parser';
 
 import { getOpenAPIOperationPageProps } from './computedSourceProps';
@@ -18,6 +14,11 @@ import { getPageDocument } from '@/lib/data';
 
 // Search engines cut snippets around this length, and SEO audits flag longer descriptions.
 const MAX_DESCRIPTION_LENGTH = 160;
+
+type OpenAPIOperation = OpenAPIV3.OperationObject<OpenAPICustomOperationProperties>;
+
+// The page metadata and its structured data both ask, with the same resolved operation.
+const descriptions = new WeakMap<OpenAPIOperation, string | null>();
 
 /**
  * Description of a page generated for an OpenAPI operation in one-operation-per-page mode,
@@ -33,8 +34,7 @@ export async function getOpenAPIOperationPageDescription(
 
     const document = await getPageDocument(context, page);
     const block = document?.nodes.find(
-        (node): node is DocumentBlockOpenAPIOperation | DocumentBlockOpenAPIWebhook =>
-            node.type === 'openapi-operation' || node.type === 'openapi-webhook'
+        (node) => node.type === 'openapi-operation' || node.type === 'openapi-webhook'
     );
     if (!block) {
         return null;
@@ -45,16 +45,19 @@ export async function getOpenAPIOperationPageDescription(
             ? await resolveOpenAPIWebhookBlock({ block, context })
             : await resolveOpenAPIOperationBlock({ block, context });
 
-    return data ? getOpenAPIOperationDescription(data.operation) : null;
+    if (!data) {
+        return null;
+    }
+
+    let description = descriptions.get(data.operation);
+    if (description === undefined) {
+        description = getOpenAPIOperationDescription(data.operation);
+        descriptions.set(data.operation, description);
+    }
+    return description;
 }
 
-/**
- * Plain-text description of an operation: its `x-page-description`, or else the first paragraph
- * of its description, shortened to fit search results.
- */
-export function getOpenAPIOperationDescription(
-    operation: OpenAPIV3.OperationObject<OpenAPICustomOperationProperties>
-): string | null {
+export function getOpenAPIOperationDescription(operation: OpenAPIOperation): string | null {
     const pageDescription = normalizeWhitespace(operation['x-page-description']);
     if (pageDescription) {
         return pageDescription;
@@ -74,7 +77,7 @@ export function getOpenAPIOperationDescription(
         }
         const text = normalizeWhitespace(getPlainText(node));
         if (text) {
-            return truncate(text, MAX_DESCRIPTION_LENGTH);
+            return truncate(text);
         }
     }
 
@@ -97,12 +100,13 @@ function normalizeWhitespace(value: unknown): string {
     return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
 }
 
-function truncate(text: string, maxLength: number): string {
-    if (text.length <= maxLength) {
+// Expects whitespace already collapsed to single spaces.
+function truncate(text: string): string {
+    if (text.length <= MAX_DESCRIPTION_LENGTH) {
         return text;
     }
 
-    const cut = text.slice(0, maxLength - 1);
+    const cut = text.slice(0, MAX_DESCRIPTION_LENGTH - 1);
     const lastSpace = cut.lastIndexOf(' ');
-    return `${(lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+    return `${lastSpace > 0 ? cut.slice(0, lastSpace) : cut}…`;
 }
