@@ -1,7 +1,8 @@
 import { GitBookAPIError, type PublishedSiteContent, type RevisionFile } from '@gitbook/api';
 
-import { apiClient } from '@/lib/data';
+import { apiClient, getRevisionFile } from '@/lib/data';
 import { type FileProxyTarget, decryptFileProxyToken } from '@/lib/file-proxy';
+import { getLogger } from '@/lib/logger';
 
 const FORWARDED_REQUEST_HEADERS = ['range', 'if-range', 'if-none-match', 'if-modified-since'];
 const FORWARDED_RESPONSE_HEADERS = [
@@ -55,21 +56,26 @@ export async function serveProxiedFile(
         return textResponse('Not found', 404);
     }
 
-    let fetched: { file: RevisionFile; upstream: Response };
+    const logger = getLogger().subLogger('file-proxy', { labels: { siteId: target.siteId } });
+    let fetched: Awaited<ReturnType<typeof fetchFile>>;
     try {
         fetched = await fetchFile(request, target, siteURLData.apiToken);
     } catch (error) {
-        return error instanceof GitBookAPIError && error.code === 404
-            ? textResponse('Not found', 404)
-            : textResponse('Failed to fetch file', 502);
+        logger.error('failed to fetch the file', error);
+        return textResponse('Failed to fetch file', 502);
+    }
+    if (!fetched) {
+        return textResponse('Not found', 404);
     }
     const { file, upstream } = fetched;
 
     if (!SERVED_STATUSES.has(upstream.status)) {
         await upstream.body?.cancel();
-        return upstream.status === 403 || upstream.status === 404
-            ? textResponse('Not found', 404)
-            : textResponse('Failed to fetch file', 502);
+        if (upstream.status === 403 || upstream.status === 404) {
+            return textResponse('Not found', 404);
+        }
+        logger.error(`the storage answered ${upstream.status}`);
+        return textResponse('Failed to fetch file', 502);
     }
 
     const responseHeaders = pickHeaders(upstream.headers, FORWARDED_RESPONSE_HEADERS);
@@ -108,13 +114,14 @@ export async function serveProxiedFile(
 }
 
 /**
- * Read the file from the API with the site's token, then request it from its storage.
+ * Read the file from its revision with the site's token, then request it from its storage.
+ * Returns null when the revision or its file is gone.
  */
 async function fetchFile(
     request: Request,
     target: FileProxyTarget,
     apiToken: string
-): Promise<{ file: RevisionFile; upstream: Response }> {
+): Promise<{ file: RevisionFile; upstream: Response } | null> {
     const controller = new AbortController();
     // Stop reading the storage when the visitor cancels, e.g. a download or a video seek.
     request.signal.addEventListener('abort', () => controller.abort(), { once: true });
@@ -123,13 +130,28 @@ async function fetchFile(
     }
     const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
     try {
-        const { data: file } = await apiClient({ apiToken }).spaces.getFileInRevisionById(
-            target.spaceId,
-            target.revisionId,
-            target.fileId,
-            { metadata: false },
-            { signal: controller.signal }
-        );
+        // The site's token is a content token: the API refuses it a file by ID, but not the
+        // revision the page was rendered from, which lists its files.
+        const revision = await apiClient({ apiToken })
+            .spaces.getRevisionById(
+                target.spaceId,
+                target.revisionId,
+                { metadata: false },
+                { signal: controller.signal }
+            )
+            .then(
+                ({ data }) => data,
+                (error) => {
+                    if (error instanceof GitBookAPIError && error.code === 404) {
+                        return null;
+                    }
+                    throw error;
+                }
+            );
+        const file = revision && getRevisionFile({ revision, fileId: target.fileId });
+        if (!file) {
+            return null;
+        }
 
         const headers = pickHeaders(request.headers, FORWARDED_REQUEST_HEADERS);
         // A compressed body would no longer match the range it answers.

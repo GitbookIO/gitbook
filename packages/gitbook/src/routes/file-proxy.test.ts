@@ -27,9 +27,32 @@ let fileName: string;
 let storageResponse: () => Response;
 let fetchSpy: ReturnType<typeof spyOn<typeof globalThis, 'fetch'>>;
 
-function isFileAPIRequest(input: Parameters<typeof fetch>[0]) {
-    const url = input instanceof Request ? input.url : input.toString();
-    return url.includes('/spaces/space-1/revisions/rev-1/files/file-1');
+function requestPathname(input: Parameters<typeof fetch>[0]) {
+    return new URL(input instanceof Request ? input.url : input.toString()).pathname;
+}
+
+function isAPIRequest(input: Parameters<typeof fetch>[0]) {
+    return requestPathname(input).includes('/spaces/space-1/');
+}
+
+/**
+ * Like the API: the site's content token can read the revision, but not a file by ID.
+ */
+function apiResponse(input: Parameters<typeof fetch>[0]) {
+    if (!requestPathname(input).endsWith('/spaces/space-1/revisions/rev-1')) {
+        return Response.json(
+            { error: { code: 403, message: 'This operation is not available to content tokens' } },
+            { status: 403 }
+        );
+    }
+    return Response.json({
+        object: 'revision',
+        id: 'rev-1',
+        files: [
+            { id: 'file-0', name: 'other.pdf', downloadURL: 'https://files.example.com/o/file-0' },
+            { id: 'file-1', name: fileName, downloadURL: STORAGE_URL },
+        ],
+    });
 }
 
 beforeEach(() => {
@@ -45,9 +68,7 @@ beforeEach(() => {
             },
         });
     fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
-        isFileAPIRequest(input)
-            ? Response.json({ id: 'file-1', name: fileName, downloadURL: STORAGE_URL })
-            : storageResponse()
+        isAPIRequest(input) ? apiResponse(input) : storageResponse()
     );
 });
 
@@ -56,7 +77,7 @@ afterEach(() => {
 });
 
 function storageCall() {
-    const call = fetchSpy.mock.calls.findLast(([input]) => !isFileAPIRequest(input));
+    const call = fetchSpy.mock.calls.findLast(([input]) => !isAPIRequest(input));
     return { url: call?.[0], init: call?.[1], headers: new Headers(call?.[1]?.headers) };
 }
 
@@ -228,7 +249,7 @@ describe('serveProxiedFile', () => {
         expect((await serve()).status).toBe(502);
     });
 
-    it('answers not found for a file the API no longer has', async () => {
+    it('answers not found for a revision the API no longer has', async () => {
         fetchSpy.mockResolvedValueOnce(
             Response.json({ error: { code: 404, message: 'Not found' } }, { status: 404 })
         );
@@ -236,6 +257,30 @@ describe('serveProxiedFile', () => {
 
         expect(response.status).toBe(404);
         expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('answers not found for a file the revision does not list', async () => {
+        const token = await encryptFileProxyToken({ ...TARGET, fileId: 'file-2' });
+        const response = await serve({ token });
+
+        expect(response.status).toBe(404);
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('logs why it failed to fetch the file', async () => {
+        const errorSpy = spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            fetchSpy.mockResolvedValueOnce(
+                Response.json({ error: { code: 500, message: 'boom' } }, { status: 500 })
+            );
+            const response = await serve();
+
+            expect(response.status).toBe(502);
+            expect(errorSpy).toHaveBeenCalledTimes(1);
+            expect(String(errorSpy.mock.calls[0]?.[0])).toContain('file-proxy');
+        } finally {
+            errorSpy.mockRestore();
+        }
     });
 
     it('names the download even when its name is not well-formed', async () => {
