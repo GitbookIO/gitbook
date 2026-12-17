@@ -1,6 +1,5 @@
 'use client';
 
-import assertNever from 'assert-never';
 import QuickLRU from 'quick-lru';
 import React from 'react';
 import { createStore, useStore } from 'zustand';
@@ -19,7 +18,6 @@ import { Button } from '@/components/primitives/Button';
 import { DropdownMenuItem, useDropdownMenuClose } from '@/components/primitives/DropdownMenu';
 import { getURLForLLM } from '@/components/utils';
 import { tString, useLanguage } from '@/intl/client';
-import { getSiteMcpServerName } from '@/lib/mcp/naming';
 
 type PageActionType = 'button' | 'dropdown-menu-item';
 
@@ -268,106 +266,17 @@ export function ActionOpenEditOnGit(props: {
     );
 }
 
-/**
- * Action to copy the MCP URL to the clipboard.
- */
-export function ActionCopyMCPURL(props: { mcpURL: string; type: PageActionType }) {
-    const { mcpURL, type } = props;
+export function ActionConnectMCP(props: { type: PageActionType; onOpen: () => void }) {
+    const { type, onOpen } = props;
     const language = useLanguage();
-
-    return (
-        <CopyToClipboard
-            type={type}
-            data={mcpURL}
-            label={tString(language, 'connect_with_mcp')}
-            description={tString(language, 'copy_mcp_url')}
-            icon="mcp"
-        />
-    );
-}
-
-/**
- * Action to open the MCP server in a specific editor.
- */
-export function ActionOpenMCP(props: {
-    siteTitle: string;
-    mcpURL: string;
-    provider: 'vscode';
-    type: PageActionType;
-}) {
-    const { siteTitle, provider, mcpURL, type } = props;
-    const language = useLanguage();
-
-    const providerInfo = React.useMemo<{ label: string; icon: IconName; url: string }>(() => {
-        switch (provider) {
-            case 'vscode': {
-                const vscodeConfig = { name: getSiteMcpServerName(siteTitle), url: mcpURL };
-                return {
-                    label: 'VSCode',
-                    icon: 'vscode',
-                    url: `vscode:mcp/install?${encodeURIComponent(JSON.stringify(vscodeConfig))}`,
-                };
-            }
-            default:
-                assertNever(provider);
-        }
-    }, [provider, mcpURL, siteTitle]);
 
     return (
         <PageActionWrapper
             type={type}
-            href={providerInfo.url}
-            label={tString(language, 'connect_mcp_to', providerInfo.label)}
-            description={tString(language, 'install_mcp_on', providerInfo.label)}
-            icon={providerInfo.icon}
-        />
-    );
-}
-
-/**
- * Action to copy the MCP install command for a CLI-based provider.
- */
-export function ActionCopyMCPCommand(props: {
-    siteTitle: string;
-    mcpURL: string;
-    provider: 'claude-code' | 'codex';
-    type: PageActionType;
-}) {
-    const { siteTitle, provider, mcpURL, type } = props;
-    const language = useLanguage();
-
-    const slug =
-        getSiteMcpServerName(siteTitle)
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/^-|-$/g, '') || 'docs';
-
-    const providerInfo = React.useMemo<{ label: string; icon: IconName; command: string }>(() => {
-        switch (provider) {
-            case 'claude-code':
-                return {
-                    label: 'Claude Code',
-                    icon: 'claude',
-                    command: `claude mcp add ${slug} --scope user --transport http ${mcpURL}`,
-                };
-            case 'codex':
-                return {
-                    label: 'Codex',
-                    icon: 'chatgpt',
-                    command: `codex mcp add ${slug} --url ${mcpURL}`,
-                };
-            default:
-                assertNever(provider);
-        }
-    }, [provider, slug, mcpURL]);
-
-    return (
-        <CopyToClipboard
-            type={type}
-            data={providerInfo.command}
-            label={tString(language, 'connect_mcp_to', providerInfo.label)}
-            description={tString(language, 'copy_mcp_install_command', providerInfo.label)}
-            icon={providerInfo.icon}
+            icon="mcp"
+            label={tString(language, 'connect_with_mcp')}
+            description={tString(language, 'connect_with_mcp_description')}
+            onClick={onOpen}
         />
     );
 }
