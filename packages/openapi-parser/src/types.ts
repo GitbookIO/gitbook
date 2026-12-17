@@ -72,6 +72,12 @@ export interface OpenAPICustomOperationProperties {
     'x-gitbook-description-document'?: object;
 
     /**
+     * Plain-text description of the operation's page, used as its meta description
+     * in place of the operation's description.
+     */
+    'x-page-description'?: string;
+
+    /**
      * Enums with name and description
      */
     'x-enumDescriptions'?: object;

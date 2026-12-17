@@ -37,6 +37,7 @@ import {
 } from '@/lib/icons/inline';
 import { getResizedImageURL } from '@/lib/images';
 import { getLogger } from '@/lib/logger';
+import { getOpenAPIOperationPageDescription } from '@/lib/openapi/pageDescription';
 import { type AncestorRevisionPage, getPagePath } from '@/lib/pages';
 import { resolveContentRef } from '@/lib/references';
 import { isPageIndexable, isSiteIndexable } from '@/lib/seo';
@@ -335,7 +336,7 @@ export async function generateSitePageMetadata(props: SitePageProps): Promise<Me
 
     return {
         title,
-        description: getPageDescription(context, page),
+        description: await getPageDescription(context, page),
         keywords: page.keywords?.length ? page.keywords : undefined,
         other: {
             'gitbook:page-tag': pageTagSlugs,
@@ -625,7 +626,7 @@ async function getSitePageStructuredData(args: {
         getPageStructuredData({
             page,
             url: getPageCanonicalURL({ context, page, pageMetaLinks, updatesPage }),
-            description: getPageDescription(context, page),
+            description: await getPageDescription(context, page),
             image: await getPageSocialImageURL(context, page),
             siteTitle: context.site.title,
         })
@@ -666,8 +667,16 @@ function getPageCanonicalURL(args: {
     return url.toString();
 }
 
-function getPageDescription(context: GitBookSiteContext, page: RevisionPageDocument): string {
-    return page.description || getSiteDescription(context) || '';
+async function getPageDescription(
+    context: GitBookSiteContext,
+    page: RevisionPageDocument
+): Promise<string> {
+    return (
+        page.description ||
+        (await getOpenAPIOperationPageDescription(context, page)) ||
+        getSiteDescription(context) ||
+        ''
+    );
 }
 
 async function getPageSocialImageURL(
