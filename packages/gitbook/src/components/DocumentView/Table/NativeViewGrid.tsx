@@ -11,7 +11,6 @@ import { RecordColumnValue } from './RecordColumnValue';
 import { StickyViewGrid } from './StickyViewGrid';
 import type { TableGridViewProps } from './Table';
 import { TableHoverTable } from './TableHoverTable';
-import { TableSearchTableBody } from './TableSearch';
 import { getCellBackgroundClassName, getColumnAlignment, type VerticalAlignment } from './utils';
 import { tcls } from '@/lib/tailwind';
 
@@ -170,7 +169,8 @@ function NativeViewGridBody(
                 // Keep authored cell colors visible while the row is hovered.
                 '[&>tbody>tr>td[data-table-hovered]:not([data-cell-background])]:bg-tint-hover',
                 '[&>tbody>tr+tr>td]:border-t',
-                '[&>tbody+tbody>tr:first-child>td]:border-t'
+                // Search hides rows rather than removing them, so only count groups with a visible row.
+                '[&>tbody:has(>tr:not([hidden]))~tbody>tr:first-child>td]:border-t'
             )}
         >
             <NativeViewGridColumns {...props} />
@@ -189,7 +189,7 @@ function NativeViewGridBody(
                 </thead>
             ) : null}
             {cellMergeLayout.recordGroups.map((recordGroup) => (
-                <TableSearchTableBody key={recordGroup[0]} recordIds={recordGroup}>
+                <tbody key={recordGroup[0]}>
                     {recordGroup.map((recordId) => {
                         const record = recordsById.get(recordId);
                         const recordIndex = recordIndexes.get(recordId);
@@ -198,7 +198,7 @@ function NativeViewGridBody(
                         }
 
                         return (
-                            <tr key={recordId}>
+                            <tr key={recordId} data-record-id={recordId}>
                                 {view.columns.map((column) => {
                                     const cellMerge = getTableCellMerge(
                                         cellMergeLayout,
@@ -278,7 +278,7 @@ function NativeViewGridBody(
                             </tr>
                         );
                     })}
-                </TableSearchTableBody>
+                </tbody>
             ))}
         </TableHoverTable>
     );

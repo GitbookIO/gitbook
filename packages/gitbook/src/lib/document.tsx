@@ -164,6 +164,8 @@ export function getNodeFragmentByType(
     return fragment ?? null;
 }
 
+const fragmentsByName = new WeakMap<DocumentFragment[], Map<string, DocumentFragment>>();
+
 /**
  * Get a fragment by its `fragment` name in a node.
  */
@@ -171,11 +173,22 @@ export function getNodeFragmentByName(
     node: DocumentInline | DocumentBlock,
     name: string
 ): DocumentFragment | null {
-    if (!('fragments' in node)) {
+    if (!('fragments' in node) || !node.fragments) {
         return null;
     }
-    const fragment = node.fragments?.find((child: any) => child.fragment === name);
-    return fragment ?? null;
+
+    // A table looks up a fragment for each of its cells, so the lookup must not scan them all.
+    let byName = fragmentsByName.get(node.fragments);
+    if (!byName) {
+        byName = new Map();
+        for (const fragment of node.fragments) {
+            if (fragment.fragment !== undefined && !byName.has(fragment.fragment)) {
+                byName.set(fragment.fragment, fragment);
+            }
+        }
+        fragmentsByName.set(node.fragments, byName);
+    }
+    return byName.get(name) ?? null;
 }
 
 /**
