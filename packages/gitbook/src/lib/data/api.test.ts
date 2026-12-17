@@ -1,5 +1,8 @@
 import { afterAll, afterEach, describe, expect, it, mock } from 'bun:test';
 
+import type { ContentKitRenderOutput } from '@gitbook/api';
+import { getCacheTag } from '@gitbook/cache-tags';
+
 import type { SiteURLData } from '@/lib/context';
 
 const cacheLife = mock((_profile: unknown) => {});
@@ -219,5 +222,57 @@ describe('document and page metadata caching', () => {
         });
         expect('document' in (result.data ?? {})).toBe(false);
         expect('markdown' in (result.data ?? {})).toBe(false);
+    });
+});
+
+describe('renderIntegrationUi caching', () => {
+    const output: ContentKitRenderOutput = { type: 'complete', returnValue: {} };
+
+    function mockRenderResponse(headers: Record<string, string>) {
+        const fetchMock = mock((_input: unknown, _init?: RequestInit) =>
+            Promise.resolve(Response.json(output, { headers }))
+        );
+        globalThis.fetch = fetchMock as unknown as typeof fetch;
+        return fetchMock;
+    }
+
+    function renderIntegration(integrationName: string) {
+        const dataFetcher = createDataFetcher({ apiToken: 'site-token' });
+        return dataFetcher.renderIntegrationUi({
+            integrationName,
+            request: { componentId: 'block', props: {}, context: { type: 'document' } },
+        } as unknown as Parameters<typeof dataFetcher.renderIntegrationUi>[0]);
+    }
+
+    it('caches renders the API marks as cacheable for days', async () => {
+        const fetchMock = mockRenderResponse({
+            'x-gitbook-cache-control': 's-maxage=3600',
+            'x-gitbook-cache-tag': 'integration:cacheable-integration',
+        });
+
+        expect(await renderIntegration('cacheable-integration')).toEqual({ data: output });
+
+        expect(String(fetchMock.mock.calls[0]![0])).toBe(
+            'https://api.example.com/cache/v1/integrations/cacheable-integration/render'
+        );
+        expect(cacheLife.mock.calls).toEqual([['days']]);
+    });
+
+    it('keeps renders without a cache policy short-lived, as for integrations in development mode', async () => {
+        mockRenderResponse({});
+
+        expect(await renderIntegration('dev-mode-integration')).toEqual({ data: output });
+
+        expect(cacheLife.mock.calls).toEqual([['seconds']]);
+    });
+
+    it('tags renders with the integration so publishing and development mode can purge them', async () => {
+        mockRenderResponse({});
+
+        await renderIntegration('tagged-integration');
+
+        expect(cacheTag.mock.calls.flat()).toContain(
+            getCacheTag({ tag: 'integration', integration: 'tagged-integration' })
+        );
     });
 });

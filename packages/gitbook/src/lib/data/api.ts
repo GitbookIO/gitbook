@@ -1239,7 +1239,13 @@ const renderIntegrationUi = cache(
                     }
                 );
                 cacheTag(...getCacheTagsFromResponse(res));
-                cacheLife('days');
+                // The API leaves out its cache policy when a render must not be cached: an
+                // integration running in development mode, or one returning max-age=0.
+                if (res.headers.get('x-gitbook-cache-control')) {
+                    cacheLife('days');
+                } else {
+                    cacheLife('seconds');
+                }
                 return res.data;
             });
         });
