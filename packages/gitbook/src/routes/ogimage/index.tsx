@@ -26,7 +26,6 @@ export async function serveOGImage(baseContext: GitBookSiteContext, params: Page
         );
     }
 
-    // @ts-expect-error -- `style` isn't in the pinned @gitbook/api yet; remove when bumping it.
     const style: unknown = customization.socialPreview.style;
     const Template =
         typeof style === 'string' && Object.hasOwn(STYLED_TEMPLATES, style)
