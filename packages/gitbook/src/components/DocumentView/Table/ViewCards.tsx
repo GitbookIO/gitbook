@@ -2,7 +2,6 @@ import type { DocumentTableViewCards } from '@gitbook/api';
 
 import { RecordCard } from './RecordCard';
 import type { TableViewProps } from './Table';
-import { TableSearchRecord } from './TableSearch';
 import { ScrollContainer } from '@/components/primitives/ScrollContainer';
 import { tcls } from '@/lib/tailwind';
 
@@ -48,13 +47,9 @@ function CardsGrid(props: TableViewProps<DocumentTableViewCards>) {
         >
             {records.map((record) => {
                 return (
-                    <TableSearchRecord
-                        key={record[0]}
-                        recordId={record[0]}
-                        visibleClassName="contents"
-                    >
+                    <div key={record[0]} data-record-id={record[0]} className="contents">
                         <RecordCard {...props} record={record} />
-                    </TableSearchRecord>
+                    </div>
                 );
             })}
         </div>
@@ -110,12 +105,12 @@ function CardsCarousel(props: TableViewProps<DocumentTableViewCards>) {
         >
             {records.map((record) => {
                 return (
-                    <TableSearchRecord
+                    <div
                         key={record[0]}
-                        recordId={record[0]}
+                        data-record-id={record[0]}
                         // `grid grid-cols-1` stretches the card to fill the fixed-width,
                         // equal-height track; `snap-start` aligns it to the left edge.
-                        visibleClassName={tcls(
+                        className={tcls(
                             'grid',
                             'grid-cols-1',
                             'shrink-0',
@@ -124,7 +119,7 @@ function CardsCarousel(props: TableViewProps<DocumentTableViewCards>) {
                         )}
                     >
                         <RecordCard {...props} record={record} />
-                    </TableSearchRecord>
+                    </div>
                 );
             })}
         </ScrollContainer>

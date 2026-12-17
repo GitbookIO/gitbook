@@ -1,7 +1,16 @@
 import type { DocumentBlockTable, DocumentTableViewGrid } from '@gitbook/api';
 
 import type { BlockProps } from '../Block';
+import {
+    type TableCellMergeLayout,
+    getMergedCellWidth,
+    getTableCellAlignment,
+    getTableCellMerge,
+} from './cellMerges';
 import type { TableHeaderCell } from './headerSpans';
+import type { TableRecordKV } from './search';
+import { getCellBackgroundClassName } from './utils';
+import { tcls } from '@/lib/tailwind';
 
 export function hasVisibleHeader({
     block,
@@ -82,6 +91,21 @@ export const getColumnWidth = ({
     /* Column was explicitly set by user or user turned off auto-sizing (in that case, columnWidth should've also been set to 100px) */
     if (columnWidth) return `${columnWidth}px`;
 
+    return getAutoColumnWidth({ columnWidths, autoSizedColumns, fixedColumns });
+};
+
+/**
+ * The width shared by every auto-sized column of a grid.
+ */
+export function getAutoColumnWidth({
+    columnWidths,
+    autoSizedColumns,
+    fixedColumns,
+}: {
+    columnWidths: Record<string, number> | undefined;
+    autoSizedColumns: string[];
+    fixedColumns: string[];
+}) {
     /* Fallback minimum width for columns, so the columns don't become unreadable from being too narrow and instead table will become scrollable. */
     const minAutoColumnWidth = '100px';
 
@@ -92,4 +116,79 @@ export const getColumnWidth = ({
     /* Column should use auto-sizing, which means it grows to fill available space */
     const availableWidth = `calc((100% - ${totalFixedWidth}px) / ${autoSizedColumns.length})`;
     return `clamp(${minAutoColumnWidth}, ${availableWidth}, 100%)`;
-};
+}
+
+export interface RecordRowCell {
+    column: string;
+    /** Set on a horizontally merged cell. */
+    colSpan?: number;
+    /** Set when the cell's width differs from the one the row group sets for auto-sized cells. */
+    width?: string;
+    className: string;
+    alignment?: ReturnType<typeof getTableCellAlignment>;
+    isMerged: boolean;
+}
+
+/**
+ * The cells a grid row renders, shared by its React and static HTML renderings.
+ */
+export function getRecordRowCells(props: {
+    block: DocumentBlockTable;
+    view: DocumentTableViewGrid;
+    headerCells: readonly TableHeaderCell[];
+    context: Pick<BlockProps<DocumentBlockTable>['context'], 'mode'>;
+    cellMergeLayout: TableCellMergeLayout;
+    record: TableRecordKV;
+    columnWidths: Record<string, number> | undefined;
+    autoSizedColumns: string[];
+    fixedColumns: string[];
+    autoColumnWidth: string;
+}): RecordRowCell[] {
+    const { block, view, cellMergeLayout, record, columnWidths, autoSizedColumns, fixedColumns } =
+        props;
+    const stickyFirstColumn = hasStickyFirstColumn(props);
+    const firstVisibleColumn = view.columns[0];
+
+    return view.columns.flatMap((column) => {
+        const cellMerge = getTableCellMerge(cellMergeLayout, record[0], column);
+        if (cellMerge && !cellMerge.isAnchor) {
+            return [];
+        }
+
+        const renderedColumns = cellMerge?.merge.columns ?? [column];
+        const columnWidth =
+            getMergedCellWidth(
+                renderedColumns.map((mergedColumn) =>
+                    getColumnWidth({
+                        column: mergedColumn,
+                        columnWidths,
+                        autoSizedColumns,
+                        fixedColumns,
+                    })
+                )
+            ) || '100px';
+        const definition = block.data.definition[column];
+
+        const cell: RecordRowCell = {
+            column,
+            className: tcls(
+                'table-grid-cell',
+                stickyFirstColumn && column === firstVisibleColumn
+                    ? 'table-grid-cell-sticky'
+                    : undefined,
+                getCellBackgroundClassName(record[1], column)
+            ),
+            isMerged: Boolean(cellMerge),
+        };
+        if (cellMerge) {
+            cell.colSpan = cellMerge.merge.colSpan;
+        }
+        if (columnWidth !== props.autoColumnWidth) {
+            cell.width = columnWidth;
+        }
+        if (definition) {
+            cell.alignment = getTableCellAlignment(definition, cellMerge?.merge);
+        }
+        return [cell];
+    });
+}

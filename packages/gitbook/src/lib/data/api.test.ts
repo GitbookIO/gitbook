@@ -161,3 +161,63 @@ describe('site change request previews', () => {
         expect(await previewPage.text()).toContain('Saved content.');
     });
 });
+
+describe('document and page metadata caching', () => {
+    it('parses raw document JSON fetched via getRevisionPageDocument', async () => {
+        const document = { object: 'document' as const, data: {}, nodes: [] };
+        const fetchMock = mock(() =>
+            Promise.resolve(
+                new Response(JSON.stringify(document), {
+                    status: 200,
+                    headers: { 'content-type': 'application/json' },
+                })
+            )
+        );
+        globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+        const dataFetcher = createDataFetcher({ apiToken: 'site-token' });
+        const result = await dataFetcher.getRevisionPageDocument({
+            spaceId: 'space-1',
+            revisionId: 'rev-1',
+            pageId: 'page-1',
+        });
+
+        expect(result).toEqual({ data: document });
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('strips embedded document and markdown from getRevisionPageByPath results', async () => {
+        const fetchMock = mock(() =>
+            Promise.resolve(
+                Response.json({
+                    id: 'page-1',
+                    type: 'document',
+                    title: 'Large Table',
+                    path: 'large-table',
+                    git: { oid: 'oid-1', path: 'large-table.md' },
+                    document: { object: 'document', data: {}, nodes: [] },
+                    markdown: '# Large Table',
+                })
+            )
+        );
+        globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+        const dataFetcher = createDataFetcher({ apiToken: 'site-token' });
+        const result = await dataFetcher.getRevisionPageByPath({
+            spaceId: 'space-1',
+            revisionId: 'rev-1',
+            path: 'large-table',
+            metadata: true,
+        });
+
+        expect(result.data as unknown).toEqual({
+            id: 'page-1',
+            type: 'document',
+            title: 'Large Table',
+            path: 'large-table',
+            git: { oid: 'oid-1', path: 'large-table.md' },
+        });
+        expect('document' in (result.data ?? {})).toBe(false);
+        expect('markdown' in (result.data ?? {})).toBe(false);
+    });
+});

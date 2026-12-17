@@ -5,7 +5,10 @@ import {
     type ComputedContentSource,
     GitBookAPI,
     type HttpResponse,
+    type JSONDocument,
     type RenderIntegrationUI,
+    type RevisionPageDocument,
+    type RevisionPageGroup,
     type SiteChangeRequest,
 } from '@gitbook/api';
 import { getCacheTag, getComputedContentSourceCacheTags } from '@gitbook/cache-tags';
@@ -37,6 +40,43 @@ export const noCacheFetchOptions: Partial<RequestInit> = {
         revalidate: 0,
     },
 };
+
+/**
+ * Fetch document JSON as raw text inside `use cache` so Next.js caches one string instead of
+ * Flight-serializing hundreds of thousands of AST nodes.
+ */
+const rawDocumentFetchOptions = {
+    ...noCacheFetchOptions,
+    format: 'text' as const,
+};
+
+function stripPageContent<T extends RevisionPageDocument | RevisionPageGroup>(page: T): T {
+    if ('document' in page || 'markdown' in page) {
+        const {
+            document: _document,
+            markdown: _markdown,
+            ...rest
+        } = page as T & {
+            document?: unknown;
+            markdown?: unknown;
+        };
+        return rest as T;
+    }
+    return page;
+}
+
+async function parseCachedDocument(
+    responsePromise: Promise<DataFetcherResponse<string | JSONDocument>>
+): Promise<DataFetcherResponse<JSONDocument>> {
+    const result = await responsePromise;
+    if (result.error) {
+        return result;
+    }
+    if (typeof result.data === 'string') {
+        return wrapDataFetcherError(async () => JSON.parse(result.data as string) as JSONDocument);
+    }
+    return { data: result.data };
+}
 
 /**
  * Create a data fetcher using an API token.
@@ -348,20 +388,27 @@ const getPageByPathAtSiteRevision = cache(
         params: { spaceId: string; path: string; metadata: boolean; cachedMetadata: boolean }
     ) => {
         'use cache';
-        return fetchAtSiteRevision(
-            input,
-            `getPageByPathAtSiteRevision(${params.spaceId}, ${params.path})`,
-            (api, { organizationId, siteId, siteRevisionId }) =>
-                api.orgs.getPageByPathInSiteRevision(
-                    organizationId,
-                    siteId,
-                    siteRevisionId,
-                    params.spaceId,
-                    encodeURIComponent(params.path),
-                    { metadata: params.metadata, cachedMetadata: params.cachedMetadata },
-                    { ...noCacheFetchOptions }
-                )
-        );
+        return wrapDataFetcherError(async () => {
+            return trace(
+                `getPageByPathAtSiteRevision(${params.spaceId}, ${params.path})`,
+                async () => {
+                    const api = apiClient(input);
+                    const { organizationId, siteId, siteRevisionId } = input.siteRevision;
+                    const res = await api.orgs.getPageByPathInSiteRevision(
+                        organizationId,
+                        siteId,
+                        siteRevisionId,
+                        params.spaceId,
+                        encodeURIComponent(params.path),
+                        { metadata: params.metadata, cachedMetadata: params.cachedMetadata },
+                        { ...noCacheFetchOptions }
+                    );
+                    cacheTag(...getCacheTagsFromResponse(res));
+                    cacheLife('max');
+                    return stripPageContent(res.data);
+                }
+            );
+        });
     }
 );
 
@@ -400,47 +447,56 @@ const getPageMarkdownAtSiteRevision = cache(
     }
 );
 
+const getPageDocumentAtSiteRevisionRaw = async (
+    input: SiteRevisionDataFetcherInput,
+    params: { spaceId: string; pageId: string }
+) => {
+    'use cache';
+    return fetchAtSiteRevision<string | JSONDocument>(
+        input,
+        `getPageDocumentAtSiteRevision(${params.spaceId}, ${params.pageId})`,
+        (api, { organizationId, siteId, siteRevisionId }) =>
+            api.orgs.getPageDocumentInSiteRevision(
+                organizationId,
+                siteId,
+                siteRevisionId,
+                params.spaceId,
+                params.pageId,
+                { evaluated: 'deterministic-only', dereferenced: 'reusable-contents' },
+                rawDocumentFetchOptions
+            )
+    );
+};
+
 const getPageDocumentAtSiteRevision = cache(
-    async (input: SiteRevisionDataFetcherInput, params: { spaceId: string; pageId: string }) => {
-        'use cache';
-        return fetchAtSiteRevision(
-            input,
-            `getPageDocumentAtSiteRevision(${params.spaceId}, ${params.pageId})`,
-            (api, { organizationId, siteId, siteRevisionId }) =>
-                api.orgs.getPageDocumentInSiteRevision(
-                    organizationId,
-                    siteId,
-                    siteRevisionId,
-                    params.spaceId,
-                    params.pageId,
-                    { evaluated: 'deterministic-only', dereferenced: 'reusable-contents' },
-                    { ...noCacheFetchOptions }
-                )
-        );
-    }
+    (input: SiteRevisionDataFetcherInput, params: { spaceId: string; pageId: string }) =>
+        parseCachedDocument(getPageDocumentAtSiteRevisionRaw(input, params))
 );
 
+const getReusableContentDocumentAtSiteRevisionRaw = async (
+    input: SiteRevisionDataFetcherInput,
+    params: { spaceId: string; reusableContentId: string }
+) => {
+    'use cache';
+    return fetchAtSiteRevision<string | JSONDocument>(
+        input,
+        `getReusableContentDocumentAtSiteRevision(${params.spaceId}, ${params.reusableContentId})`,
+        (api, { organizationId, siteId, siteRevisionId }) =>
+            api.orgs.getReusableContentDocumentInSiteRevision(
+                organizationId,
+                siteId,
+                siteRevisionId,
+                params.spaceId,
+                params.reusableContentId,
+                { evaluated: 'deterministic-only' },
+                rawDocumentFetchOptions
+            )
+    );
+};
+
 const getReusableContentDocumentAtSiteRevision = cache(
-    async (
-        input: SiteRevisionDataFetcherInput,
-        params: { spaceId: string; reusableContentId: string }
-    ) => {
-        'use cache';
-        return fetchAtSiteRevision(
-            input,
-            `getReusableContentDocumentAtSiteRevision(${params.spaceId}, ${params.reusableContentId})`,
-            (api, { organizationId, siteId, siteRevisionId }) =>
-                api.orgs.getReusableContentDocumentInSiteRevision(
-                    organizationId,
-                    siteId,
-                    siteRevisionId,
-                    params.spaceId,
-                    params.reusableContentId,
-                    { evaluated: 'deterministic-only' },
-                    { ...noCacheFetchOptions }
-                )
-        );
-    }
+    (input: SiteRevisionDataFetcherInput, params: { spaceId: string; reusableContentId: string }) =>
+        parseCachedDocument(getReusableContentDocumentAtSiteRevisionRaw(input, params))
 );
 
 const listPageMetaLinksAtSiteRevision = cache(
@@ -793,73 +849,80 @@ const getRevisionPageMarkdown = cache(
 /**
  * Get the document for a page.
  */
+const getRevisionPageDocumentRaw = async (
+    input: DataFetcherInput,
+    params: { spaceId: string; revisionId: string; pageId: string },
+    // used only to bust the cache
+    _functionName: string
+) => {
+    'use cache';
+    return wrapDataFetcherError<string | JSONDocument>(async () => {
+        return trace(
+            `getRevisionPageDocument(${params.spaceId}, ${params.revisionId}, ${params.pageId})`,
+            async () => {
+                const api = apiClient(input);
+                const res = await api.spaces.getPageDocumentInRevisionById(
+                    params.spaceId,
+                    params.revisionId,
+                    params.pageId,
+                    {
+                        evaluated: 'deterministic-only',
+                        dereferenced: 'reusable-contents',
+                    },
+                    rawDocumentFetchOptions
+                );
+
+                cacheTag(...getCacheTagsFromResponse(res));
+                cacheLifeFromResponse(res, 'max');
+
+                return res.data;
+            }
+        );
+    });
+};
+
 const getRevisionPageDocument = cache(
-    async (
+    (
         input: DataFetcherInput,
         params: { spaceId: string; revisionId: string; pageId: string },
-        // used only to bust the cache
-        _functionName: string
-    ) => {
-        'use cache';
-        return wrapDataFetcherError(async () => {
-            return trace(
-                `getRevisionPageDocument(${params.spaceId}, ${params.revisionId}, ${params.pageId})`,
-                async () => {
-                    const api = apiClient(input);
-                    const res = await api.spaces.getPageDocumentInRevisionById(
-                        params.spaceId,
-                        params.revisionId,
-                        params.pageId,
-                        {
-                            evaluated: 'deterministic-only',
-                            dereferenced: 'reusable-contents',
-                        },
-                        {
-                            ...noCacheFetchOptions,
-                        }
-                    );
-
-                    cacheTag(...getCacheTagsFromResponse(res));
-                    cacheLifeFromResponse(res, 'max');
-
-                    return res.data;
-                }
-            );
-        });
-    }
+        functionName: string
+    ) => parseCachedDocument(getRevisionPageDocumentRaw(input, params, functionName))
 );
 
+const getRevisionReusableContentDocumentRaw = async (
+    input: DataFetcherInput,
+    params: { spaceId: string; revisionId: string; reusableContentId: string }
+) => {
+    'use cache';
+    return wrapDataFetcherError<string | JSONDocument>(async () => {
+        return trace(
+            `getRevisionReusableContentDocument(${params.spaceId}, ${params.revisionId}, ${params.reusableContentId})`,
+            async () => {
+                const api = apiClient(input);
+                const res = await api.spaces.getReusableContentDocumentInRevisionById(
+                    params.spaceId,
+                    params.revisionId,
+                    params.reusableContentId,
+                    {
+                        evaluated: 'deterministic-only',
+                    },
+                    rawDocumentFetchOptions
+                );
+
+                cacheTag(...getCacheTagsFromResponse(res));
+                cacheLifeFromResponse(res, 'max');
+
+                return res.data;
+            }
+        );
+    });
+};
+
 const getRevisionReusableContentDocument = cache(
-    async (
+    (
         input: DataFetcherInput,
         params: { spaceId: string; revisionId: string; reusableContentId: string }
-    ) => {
-        'use cache';
-        return wrapDataFetcherError(async () => {
-            return trace(
-                `getRevisionReusableContentDocument(${params.spaceId}, ${params.revisionId}, ${params.reusableContentId})`,
-                async () => {
-                    const api = apiClient(input);
-                    const res = await api.spaces.getReusableContentDocumentInRevisionById(
-                        params.spaceId,
-                        params.revisionId,
-                        params.reusableContentId,
-                        {
-                            evaluated: 'deterministic-only',
-                        },
-                        {
-                            ...noCacheFetchOptions,
-                        }
-                    );
-
-                    cacheTag(...getCacheTagsFromResponse(res));
-                    cacheLifeFromResponse(res, 'max');
-
-                    return res.data;
-                }
-            );
-        });
-    }
+    ) => parseCachedDocument(getRevisionReusableContentDocumentRaw(input, params))
 );
 
 const getRevisionPageByPath = cache(
@@ -895,37 +958,83 @@ const getRevisionPageByPath = cache(
                     );
                     cacheTag(...getCacheTagsFromResponse(res));
                     cacheLife('max');
-                    return res.data;
+                    return stripPageContent(res.data);
                 }
             );
         });
     }
 );
 
+const getDocumentRaw = async (
+    input: DataFetcherInput,
+    params: { spaceId: string; documentId: string }
+) => {
+    'use cache';
+    return wrapDataFetcherError<string | JSONDocument>(async () => {
+        return trace(`getDocument(${params.spaceId}, ${params.documentId})`, async () => {
+            const api = apiClient(input);
+            const res = await api.spaces.getDocumentById(
+                params.spaceId,
+                params.documentId,
+                {},
+                rawDocumentFetchOptions
+            );
+            cacheTag(...getCacheTagsFromResponse(res));
+            cacheLifeFromResponse(res, 'max');
+            return res.data;
+        });
+    });
+};
+
 const getDocument = cache(
-    async (input: DataFetcherInput, params: { spaceId: string; documentId: string }) => {
-        'use cache';
-        return wrapDataFetcherError(async () => {
-            return trace(`getDocument(${params.spaceId}, ${params.documentId})`, async () => {
+    (input: DataFetcherInput, params: { spaceId: string; documentId: string }) =>
+        parseCachedDocument(getDocumentRaw(input, params))
+);
+
+const getComputedDocumentRaw = async (
+    input: DataFetcherInput,
+    params: {
+        spaceId: string;
+        organizationId: string;
+        source: ComputedContentSource;
+        seed: string;
+    }
+) => {
+    'use cache';
+    cacheTag(
+        ...getComputedContentSourceCacheTags(
+            {
+                spaceId: params.spaceId,
+                organizationId: params.organizationId,
+            },
+            params.source
+        )
+    );
+
+    return wrapDataFetcherError<string | JSONDocument>(async () => {
+        return trace(
+            `getComputedDocument(${params.spaceId}, ${params.organizationId}, ${params.source.type}, ${params.seed})`,
+            async () => {
                 const api = apiClient(input);
-                const res = await api.spaces.getDocumentById(
+                const res = await api.spaces.getComputedDocument(
                     params.spaceId,
-                    params.documentId,
-                    {},
                     {
-                        ...noCacheFetchOptions,
-                    }
+                        source: params.source,
+                        seed: params.seed,
+                    },
+                    {},
+                    rawDocumentFetchOptions
                 );
                 cacheTag(...getCacheTagsFromResponse(res));
                 cacheLifeFromResponse(res, 'max');
                 return res.data;
-            });
-        });
-    }
-);
+            }
+        );
+    });
+};
 
 const getComputedDocument = cache(
-    async (
+    (
         input: DataFetcherInput,
         params: {
             spaceId: string;
@@ -933,41 +1042,7 @@ const getComputedDocument = cache(
             source: ComputedContentSource;
             seed: string;
         }
-    ) => {
-        'use cache';
-        cacheTag(
-            ...getComputedContentSourceCacheTags(
-                {
-                    spaceId: params.spaceId,
-                    organizationId: params.organizationId,
-                },
-                params.source
-            )
-        );
-
-        return wrapDataFetcherError(async () => {
-            return trace(
-                `getComputedDocument(${params.spaceId}, ${params.organizationId}, ${params.source.type}, ${params.seed})`,
-                async () => {
-                    const api = apiClient(input);
-                    const res = await api.spaces.getComputedDocument(
-                        params.spaceId,
-                        {
-                            source: params.source,
-                            seed: params.seed,
-                        },
-                        {},
-                        {
-                            ...noCacheFetchOptions,
-                        }
-                    );
-                    cacheTag(...getCacheTagsFromResponse(res));
-                    cacheLifeFromResponse(res, 'max');
-                    return res.data;
-                }
-            );
-        });
-    }
+    ) => parseCachedDocument(getComputedDocumentRaw(input, params))
 );
 
 // We don't use remote cache on vercel because of the 2Mb limit on cache size that makes some route crash

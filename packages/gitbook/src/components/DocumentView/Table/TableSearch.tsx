@@ -2,6 +2,7 @@
 
 import React from 'react';
 
+import { SiteInsightsLinkPosition } from '@gitbook/api';
 import { Icon } from '@gitbook/icons';
 
 import type { TableCheckboxColumn, TableSelectColumn } from './search';
@@ -17,7 +18,9 @@ import {
     resolveSlugFilter,
     slugFilterKey,
 } from './slugFilter';
+import { useTrackEvent } from '@/components/Insights';
 import { Button, Checkbox, DropdownMenu, DropdownMenuItem, Input } from '@/components/primitives';
+import { toNonEmbedLink } from '@/components/utils/link';
 import { tString, useLanguage } from '@/intl/client';
 import { selectStore } from '@/lib/select';
 import { type ClassValue, tcls } from '@/lib/tailwind';
@@ -27,7 +30,8 @@ import { type ClassValue, tcls } from '@/lib/tailwind';
  *
  * Site pages are statically rendered and can't read `searchParams`, so filtering happens entirely
  * on the client rather than round-tripping through the server. The provider matches every record
- * once and exposes the set of visible ids; each row/card just looks itself up by id.
+ * once and hides the rows/cards (`[data-record-id]`) that don't match, so they need no client
+ * component of their own.
  */
 
 type TableSearchContextValue = {
@@ -57,16 +61,19 @@ type TableSearchContextValue = {
 const TableSearchContext = React.createContext<TableSearchContextValue | null>(null);
 
 /**
- * Holds the search query and active filters for a single table.
+ * Holds the search query and active filters for a single table, and renders its container.
  */
-export function TableSearchProvider(props: {
-    records?: TableSearchRecordData[];
-    recordGroups?: readonly (readonly string[])[];
-    /** Select columns of this table, so the reader's content selection can narrow them. */
-    selectColumns?: TableSelectColumn[];
-    children: React.ReactNode;
-}) {
-    const { records = [], recordGroups = [], selectColumns = [] } = props;
+export function TableSearchProvider(
+    props: React.HTMLAttributes<HTMLDivElement> & {
+        records?: TableSearchRecordData[];
+        recordGroups?: readonly (readonly string[])[];
+        /** Select columns of this table, so the reader's content selection can narrow them. */
+        selectColumns?: TableSelectColumn[];
+        children: React.ReactNode;
+    }
+) {
+    const { records = [], recordGroups = [], selectColumns = [], children, ...rest } = props;
+    const containerRef = React.useRef<HTMLDivElement>(null);
     const [query, setQuery] = React.useState('');
     const [selectedOptions, setSelectedOptions] = React.useState<SelectedOptions>(() => ({}));
     const [checkedColumns, setCheckedColumns] = React.useState<ReadonlySet<string>>(
@@ -158,6 +165,17 @@ export function TableSearchProvider(props: {
         [records, recordGroups, query, selectedOptions, checkedColumns]
     );
 
+    React.useLayoutEffect(() => {
+        if (!containerRef.current) {
+            return;
+        }
+        for (const row of getRecordElements(containerRef.current)) {
+            row.hidden = visibleIds !== null && !visibleIds.has(row.dataset.recordId ?? '');
+        }
+    }, [visibleIds]);
+
+    useStaticLinkClicks(containerRef);
+
     const isEmpty = visibleIds !== null && records.length > 0 && visibleIds.size === 0;
 
     const value = React.useMemo(
@@ -175,6 +193,7 @@ export function TableSearchProvider(props: {
         }),
         [
             query,
+            setQuery,
             selectedOptions,
             toggleOption,
             checkedColumns,
@@ -187,8 +206,66 @@ export function TableSearchProvider(props: {
     );
 
     return (
-        <TableSearchContext.Provider value={value}>{props.children}</TableSearchContext.Provider>
+        <TableSearchContext.Provider value={value}>
+            <div ref={containerRef} data-table-search="" {...rest}>
+                {children}
+            </div>
+        </TableSearchContext.Provider>
     );
+}
+
+/** The rows or cards of this table, leaving out those of a table nested in one of them. */
+function getRecordElements(container: HTMLElement): HTMLElement[] {
+    return Array.from(container.querySelectorAll<HTMLElement>('[data-record-id]')).filter(
+        (element) => element.closest('[data-table-search]') === container
+    );
+}
+
+/**
+ * Track clicks on the links of static rows, which `Link` would otherwise handle: they are all
+ * external, see `getStaticRecordCellsHtml`.
+ */
+function useStaticLinkClicks(containerRef: React.RefObject<HTMLDivElement | null>) {
+    const trackEvent = useTrackEvent();
+
+    React.useEffect(() => {
+        const container = containerRef.current;
+        if (!container) {
+            return;
+        }
+
+        const onClick = (event: MouseEvent) => {
+            if (!(event.target instanceof Element)) {
+                return;
+            }
+            const link = event.target.closest('a[data-table-link]');
+            const href = link?.getAttribute('href');
+            if (!link || !href || link.closest('[data-table-search]') !== container) {
+                return;
+            }
+
+            trackEvent(
+                {
+                    type: 'link_click',
+                    link: {
+                        target: { kind: 'url', url: href },
+                        position: SiteInsightsLinkPosition.Content,
+                    },
+                },
+                undefined,
+                { immediate: true }
+            );
+
+            // Embedded in an iframe, other URLs can only open in a new window.
+            if (window.self !== window.top) {
+                event.preventDefault();
+                window.open(toNonEmbedLink(href), '_blank', 'noopener noreferrer');
+            }
+        };
+
+        container.addEventListener('click', onClick);
+        return () => container.removeEventListener('click', onClick);
+    }, [containerRef, trackEvent]);
 }
 
 /**
@@ -412,39 +489,4 @@ function CheckboxFilter(props: { column: TableCheckboxColumn }) {
             {label}
         </label>
     );
-}
-
-type TableSearchRecordProps = Omit<React.HTMLAttributes<HTMLDivElement>, 'className'> & {
-    /** Record id, matching the `id` of the data passed to `<TableSearchProvider>`. */
-    recordId: string;
-    /** Display utility applied when the record matches (e.g. `flex` for rows, `contents` for cards). */
-    visibleClassName: string;
-    className?: ClassValue;
-    children: React.ReactNode;
-};
-
-/**
- * Wraps a single table record (a grid row or a card) and hides it when it doesn't match
- * the current filters. Matching happens once in the provider; here we just look up the id.
- */
-export function TableSearchRecord(props: TableSearchRecordProps) {
-    const { recordId, visibleClassName, className, children, ...rest } = props;
-    const { visibleIds } = useTableSearch();
-    const matches = visibleIds === null || visibleIds.has(recordId);
-
-    return (
-        <div className={tcls(matches ? visibleClassName : 'hidden', className)} {...rest}>
-            {children}
-        </div>
-    );
-}
-
-/** Keeps a complete native table row group visible when any of its records matches. */
-export function TableSearchTableBody(
-    props: React.HTMLAttributes<HTMLTableSectionElement> & { recordIds: readonly string[] }
-) {
-    const { recordIds, children, ...rest } = props;
-    const { visibleIds } = useTableSearch();
-    const matches = visibleIds === null || recordIds.some((recordId) => visibleIds.has(recordId));
-    return matches ? <tbody {...rest}>{children}</tbody> : null;
 }
