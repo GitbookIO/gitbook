@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { notFound, redirect } from 'next/navigation';
-import { type ReactNode, Suspense } from 'react';
+import { Suspense } from 'react';
 
 import {
     CustomizationDefaultThemeMode,
@@ -37,6 +37,7 @@ import {
 } from '@/lib/icons/inline';
 import { getResizedImageURL } from '@/lib/images';
 import { getLogger } from '@/lib/logger';
+import { getOpenAPIOperationPageDescription } from '@/lib/openapi/pageDescription';
 import { type AncestorRevisionPage, getPagePath } from '@/lib/pages';
 import { resolveContentRef } from '@/lib/references';
 import { isPageIndexable, isSiteIndexable } from '@/lib/seo';
@@ -134,27 +135,20 @@ async function SitePageContent(props: {
         pagination,
         updatesBaseHref,
     } = await loadSitePageContent(props.resolved, props.updatesPage);
-    const structuredData = await getSitePageStructuredData({
-        context,
-        page,
-        ancestors,
-        pageMetaLinks,
-        updatesPage: props.updatesPage,
-    });
-    let structuredDataScript: ReactNode = null;
-    if (structuredData) {
-        structuredDataScript = (
-            <script
-                type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: structuredData }}
-            />
-        );
-    }
     const headerOffset = { sectionsHeader: withSections, topHeader: withTopHeader };
     const filterableTagSlugs = filterableTags.map((tag) => tag.slug);
     let content = (
         <>
-            {structuredDataScript}
+            {/* OpenAPI operation pages resolve their spec for the description: stream the page meanwhile. */}
+            <Suspense fallback={null}>
+                <SitePageStructuredData
+                    context={context}
+                    page={page}
+                    ancestors={ancestors}
+                    pageMetaLinks={pageMetaLinks}
+                    updatesPage={props.updatesPage}
+                />
+            </Suspense>
             {/* Using `contents` makes the children of this div according to its parent — which keeps them in a single flex row with the TOC by default.
             If there's a page cover, we use `flex flex-col` to lay out the PageCover above the PageBody + PageAside instead. */}
             <div
@@ -335,7 +329,7 @@ export async function generateSitePageMetadata(props: SitePageProps): Promise<Me
 
     return {
         title,
-        description: getPageDescription(context, page),
+        description: await getPageDescription(context, page),
         keywords: page.keywords?.length ? page.keywords : undefined,
         other: {
             'gitbook:page-tag': pageTagSlugs,
@@ -607,28 +601,31 @@ async function resolvePageMetaLinks(
 }
 
 /**
- * Serialized JSON-LD for an indexable page, or null when search engines shouldn't index it.
+ * JSON-LD for an indexable page, or nothing when search engines shouldn't index it.
  */
-async function getSitePageStructuredData(args: {
+async function SitePageStructuredData(props: {
     context: GitBookSiteContext;
     page: RevisionPageDocument;
     ancestors: AncestorRevisionPage[];
     pageMetaLinks: PageMetaLinks;
     updatesPage: number | undefined;
-}): Promise<string | null> {
-    const { context, page, ancestors, pageMetaLinks, updatesPage } = args;
+}) {
+    const { context, page, ancestors, pageMetaLinks, updatesPage } = props;
     if (!isSiteIndexable(context) || !isPageIndexable(ancestors, page)) {
         return null;
     }
 
-    return serializeJSONLD(
+    const structuredData = serializeJSONLD(
         getPageStructuredData({
             page,
             url: getPageCanonicalURL({ context, page, pageMetaLinks, updatesPage }),
-            description: getPageDescription(context, page),
+            description: await getPageDescription(context, page),
             image: await getPageSocialImageURL(context, page),
             siteTitle: context.site.title,
         })
+    );
+    return (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData }} />
     );
 }
 
@@ -666,8 +663,16 @@ function getPageCanonicalURL(args: {
     return url.toString();
 }
 
-function getPageDescription(context: GitBookSiteContext, page: RevisionPageDocument): string {
-    return page.description || getSiteDescription(context) || '';
+async function getPageDescription(
+    context: GitBookSiteContext,
+    page: RevisionPageDocument
+): Promise<string> {
+    return (
+        page.description ||
+        (await getOpenAPIOperationPageDescription(context, page)) ||
+        getSiteDescription(context) ||
+        ''
+    );
 }
 
 async function getPageSocialImageURL(
