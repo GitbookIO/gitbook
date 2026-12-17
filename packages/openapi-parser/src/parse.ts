@@ -83,12 +83,15 @@ function getInfoVersion({
     value: ParseOpenAPIInput['value'];
 }): string | null {
     const version = filesystem[0]?.specification.info?.version ?? null;
-    if (version !== VALIDATION_DEFAULT_INFO_VERSION) {
+    if (typeof version === 'string' && version !== VALIDATION_DEFAULT_INFO_VERSION) {
         return version;
     }
-    // `0.1.0` comes from the file or from validation: only the source text can tell.
+    // `0.1.0` may come from validation, and YAML `1.0` stays a number without it: only the source text can tell.
     if (typeof value !== 'string') {
-        return version;
+        if (typeof version === 'string') {
+            return version;
+        }
+        return null;
     }
     const written = parseDocument(value, { schema: 'failsafe', uniqueKeys: false }).getIn([
         'info',

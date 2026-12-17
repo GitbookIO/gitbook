@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import vm from 'node:vm';
 
 import { OpenAPIParseError } from './error';
 import { parseOpenAPI } from './parse';
@@ -350,6 +351,49 @@ describe('#parseOpenAPI', () => {
                 expect(urls).toEqual(testCase.expected);
             })
         );
+    });
+
+    it('parses without validating where code generation is disallowed', async () => {
+        const build = await Bun.build({
+            entrypoints: [new URL('./index.ts', import.meta.url).pathname],
+            format: 'cjs',
+        });
+        const [output] = build.outputs;
+        if (!output) {
+            throw new Error('Expected bundle output');
+        }
+        const errorLogs: unknown[] = [];
+        const context = vm.createContext(
+            {
+                module: { exports: {} },
+                console: { ...console, error: (...args: unknown[]) => errorLogs.push(args) },
+                fetch,
+                structuredClone,
+                URL,
+            },
+            { codeGeneration: { strings: false } }
+        );
+        vm.runInContext(await output.text(), context);
+        const sandboxed: typeof import('./index') = context.module.exports;
+
+        await Promise.all(
+            [
+                'openapi: 3.0.3\ninfo:\n  title: T\n  version: 1.0\npaths: {}\n',
+                'openapi: 3.1.0\ninfo:\n  title: T\n  version: 1.0\npaths: {}\n',
+                'swagger: "2.0"\ninfo:\n  title: T\n  version: 1.0\npaths: {}\n',
+            ].map(async (value) => {
+                const result = await sandboxed.parseOpenAPI({ value, rootURL: null });
+                expect(result.errors).toEqual([]);
+                expect(result.infoVersion).toBe('1.0');
+            })
+        );
+        const objectResult = await sandboxed.parseOpenAPI({
+            value: { openapi: '3.0.3', info: { title: 'T', version: 12 }, paths: {} },
+            rootURL: null,
+        });
+        expect(objectResult.errors).toEqual([]);
+        expect(objectResult.infoVersion).toBeNull();
+        expect(errorLogs).toEqual([]);
     });
 });
 
