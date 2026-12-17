@@ -3,6 +3,8 @@ import { RequestCookiesAdapter } from 'next/dist/server/web/spec-extension/adapt
 import * as nextHeaders from 'next/headers';
 import { NextRequest } from 'next/server';
 
+import { GitBookAPIError } from '@gitbook/api';
+
 afterAll(() => mock.restore());
 
 const realEnv = await import('@/lib/env');
@@ -26,6 +28,7 @@ const SITE = { site: 'site-1', siteSpace: 'site-space-1', apiToken: 'content-tok
 let fileName: string;
 let storageResponse: () => Response;
 let fetchSpy: ReturnType<typeof spyOn<typeof globalThis, 'fetch'>>;
+let errorSpy: ReturnType<typeof spyOn<typeof console, 'error'>>;
 
 function isFileAPIRequest(input: Parameters<typeof fetch>[0]) {
     const url = input instanceof Request ? input.url : input.toString();
@@ -49,10 +52,12 @@ beforeEach(() => {
             ? Response.json({ id: 'file-1', name: fileName, downloadURL: STORAGE_URL })
             : storageResponse()
     );
+    errorSpy = spyOn(console, 'error').mockImplementation(() => {});
 });
 
 afterEach(() => {
     fetchSpy.mockRestore();
+    errorSpy.mockRestore();
 });
 
 function storageCall() {
@@ -240,24 +245,15 @@ describe('serveProxiedFile', () => {
 
     it('logs why the API refused the file', async () => {
         fetchSpy.mockResolvedValueOnce(
-            Response.json(
-                {
-                    error: {
-                        code: 403,
-                        message: 'This operation is not available to content tokens',
-                    },
-                },
-                { status: 403 }
-            )
+            Response.json({ error: { code: 403, message: 'Forbidden' } }, { status: 403 })
         );
-        const errorSpy = spyOn(console, 'error').mockImplementation(() => {});
-        try {
-            expect((await serve()).status).toBe(502);
-            expect(errorSpy).toHaveBeenCalledTimes(1);
-            expect(String(errorSpy.mock.calls[0]?.[0])).toContain('file-proxy');
-        } finally {
-            errorSpy.mockRestore();
-        }
+
+        expect((await serve()).status).toBe(502);
+        expect(errorSpy).toHaveBeenCalledWith(
+            expect.stringContaining('file-proxy'),
+            'failed to fetch the file',
+            expect.any(GitBookAPIError)
+        );
     });
 
     it('names the download even when its name is not well-formed', async () => {
