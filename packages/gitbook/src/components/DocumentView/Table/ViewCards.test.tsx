@@ -11,16 +11,6 @@ mock.module('./RecordCard', () => ({
     RecordCard: () => <div data-testid="record-card" />,
 }));
 
-mock.module('./TableSearch', () => ({
-    TableSearchRecord: ({
-        children,
-        visibleClassName,
-    }: {
-        children: React.ReactNode;
-        visibleClassName: string;
-    }) => <div className={visibleClassName}>{children}</div>,
-}));
-
 const { ViewCards } = await import('./ViewCards');
 
 function makeProps(wrap: boolean) {

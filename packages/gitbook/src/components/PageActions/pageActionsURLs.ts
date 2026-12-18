@@ -8,7 +8,8 @@ import type { PageActionsDropdownURLs } from './PageActionsDropdown';
 import type { GitBookSiteContext } from '@/lib/context';
 import { getPageDocument } from '@/lib/data';
 import { hasTopLevelBlock } from '@/lib/document';
-import { hasAdaptiveMcpEndpoint, isMcpPageActionEnabled } from '@/lib/mcp/endpoints';
+import { getLLMsFullTxtURL, getLLMsTxtURL } from '@/lib/llms-directive';
+import { getVisitorMcpURL, isMcpPageActionEnabled } from '@/lib/mcp/endpoints';
 import { getPageRSSURL } from '@/routes/rss';
 
 /**
@@ -34,6 +35,8 @@ export async function getPageActionsURLs(
         html: context.linker.toAbsoluteURL(pagePath),
         // For the markdown URL, we use the page.path to ensure it works for the default page.
         markdown: `${context.linker.toAbsoluteURL(context.linker.toPathInSpace(page.path))}.md`,
+        llmsTxt: getLLMsTxtURL(context),
+        llmsFullTxt: getLLMsFullTxtURL(context),
         rss: withRSSFeed ? getPageRSSURL(context, page) : undefined,
         editOnGit:
             gitSync?.url && git
@@ -51,16 +54,6 @@ export async function getPageActionsURLs(
                   }).toString()}`
               )
             : undefined,
-        mcp: isMcpPageActionEnabled(context) ? getPageActionsMCPURL(context) : undefined,
+        mcp: isMcpPageActionEnabled(context) ? getVisitorMcpURL(context) : undefined,
     };
-}
-
-/**
- * Return the MCP URL to be used in the page actions dropdown.
- */
-function getPageActionsMCPURL(context: GitBookSiteContext) {
-    const useAuthenticatedEndpoint = hasAdaptiveMcpEndpoint(context) && context.isLoggedInVisitor;
-    const endpoint = useAuthenticatedEndpoint ? '~gitbook/mcp/auth' : '~gitbook/mcp';
-
-    return context.linker.toAbsoluteURL(context.linker.toPathInSite(endpoint));
 }

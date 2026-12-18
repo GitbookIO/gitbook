@@ -57,6 +57,7 @@ const AI_PROMPT = [
 
 // Leaves room for two header links before the rest collapse into "more".
 const HEADER_OVERFLOW_VIEWPORT_WIDTH = 1024;
+const SPACE_PDF_CHANGE_REQUEST_ID = 'HrtgUd5MlFusCMv1elA7';
 
 const FULL_SCREEN_SEARCH_URL = getCustomizationURL({
     ai: {
@@ -2071,18 +2072,29 @@ const testCases: TestsCase[] = [
                 },
             },
             {
+                name: 'Change request with a scoped preview token',
+                url: async () => {
+                    const data = await getSiteAPIToken(
+                        `https://gitbook.gitbook.io/test-gitbook-open/~/changes/${SPACE_PDF_CHANGE_REQUEST_ID}/`
+                    );
+
+                    const searchParams = new URLSearchParams({ limit: '10', token: data.apiToken });
+                    return `~space/${data.space}/~/changes/${SPACE_PDF_CHANGE_REQUEST_ID}/~gitbook/pdf?${searchParams}`;
+                },
+                screenshot: false,
+                run: async (page) => {
+                    await expect(page.locator('[data-testid="print-button"]')).toBeVisible();
+                },
+            },
+            {
                 name: 'Refuse a change request with a live content token',
                 url: async () => {
-                    // A visitor token can only read the live content, so the API refuses this change request with a 403.
                     const data = await getSiteAPIToken(
                         'https://gitbook.gitbook.io/test-gitbook-open/'
                     );
 
-                    const searchParams = new URLSearchParams();
-                    searchParams.set('limit', '10');
-                    searchParams.set('token', data.apiToken);
-
-                    return `~space/${data.space}/~/changes/HrtgUd5MlFusCMv1elA7/~gitbook/pdf?${searchParams.toString()}`;
+                    const searchParams = new URLSearchParams({ limit: '10', token: data.apiToken });
+                    return `~space/${data.space}/~/changes/${SPACE_PDF_CHANGE_REQUEST_ID}/~gitbook/pdf?${searchParams}`;
                 },
                 screenshot: false,
                 run: async (page, response) => {

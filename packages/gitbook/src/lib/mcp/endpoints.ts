@@ -3,14 +3,10 @@ import { CustomizationPageActionType, SiteVisibility } from '@gitbook/api';
 import type { GitBookSiteContext } from '@/lib/context';
 
 /**
- * Whether the site serves its MCP endpoint. Falls back to the `mcp` page action for cached
- * customizations that predate the setting.
+ * Whether the site serves its MCP endpoint.
  */
 export function isSiteMcpEnabled(context: Pick<GitBookSiteContext, 'customization'>): boolean {
-    const enabled: boolean | undefined = context.customization.mcp?.enabled;
-    return (
-        enabled ?? context.customization.pageActions.items.includes(CustomizationPageActionType.Mcp)
-    );
+    return context.customization.mcp?.enabled === true;
 }
 
 /**
@@ -24,6 +20,19 @@ export function isMcpPageActionEnabled(
         isSiteMcpEnabled(context) &&
         context.customization.pageActions.items.includes(CustomizationPageActionType.Mcp)
     );
+}
+
+export function isMcpConnectButtonEnabled(
+    context: Pick<GitBookSiteContext, 'customization'>
+): boolean {
+    return isSiteMcpEnabled(context) && context.customization.mcp?.connectButton === true;
+}
+
+// Logged-in visitors of adaptive sites get the endpoint that returns the content they can access.
+export function getVisitorMcpURL(context: GitBookSiteContext): string {
+    const useAuthenticatedEndpoint = hasAdaptiveMcpEndpoint(context) && context.isLoggedInVisitor;
+    const endpoint = useAuthenticatedEndpoint ? '~gitbook/mcp/auth' : '~gitbook/mcp';
+    return context.linker.toAbsoluteURL(context.linker.toPathInSite(endpoint));
 }
 
 /**

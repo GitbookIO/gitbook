@@ -281,7 +281,7 @@ export function parseRawSVG(document: string): InlineIconSource | null {
     };
 }
 
-function getIconAssetURL(style: string, icon: string): string {
+export function getIconAssetURL(style: string, icon: string): string {
     const url = new URL(
         joinPathWithBaseURL(
             getAbsoluteIconAssetBaseURL(style),

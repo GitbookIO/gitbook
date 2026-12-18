@@ -1,5 +1,15 @@
 # @gitbook/openapi-parser
 
+## 3.3.0
+
+### Minor Changes
+
+- f84c90c: Report an unresolved `$ref` of an OpenAPI 3 document at each place it is written, with the path of that `$ref`, instead of once without a location.
+
+### Patch Changes
+
+- 7c6f07b: Report the errors of a Swagger 2.0 document without a path, as their paths point into the converted OpenAPI 3 document instead of the source.
+
 ## 3.2.0
 
 ### Minor Changes

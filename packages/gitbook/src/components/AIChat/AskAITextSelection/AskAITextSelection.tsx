@@ -1,9 +1,10 @@
 'use client';
-
 import fnv1a from '@sindresorhus/fnv1a';
 import { AnimatePresence, motion } from 'motion/react';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
+
+import { SiteInsightsAskTrigger } from '@gitbook/api';
 
 import { AIChatIcon } from '../AIChatIcon';
 import { useStableTextSelection } from './useStableTextSelection';
@@ -77,7 +78,7 @@ export function AskAITextSelection() {
 
     const onClick = () => {
         if (!isReply) {
-            trackEvent({ type: 'ask_trigger_click', trigger: 'selection' });
+            trackEvent({ type: 'ask_trigger_click', trigger: SiteInsightsAskTrigger.Selection });
         }
         if (!selection) {
             return;
@@ -93,7 +94,7 @@ export function AskAITextSelection() {
             content,
         });
         if (!isReply) {
-            chatController.open('selection');
+            chatController.open(SiteInsightsAskTrigger.Selection);
         }
         chatController.focus();
         clear();

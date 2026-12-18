@@ -53,7 +53,9 @@ const nextConfig = {
         // Content is fully static, we can cache it in the session memory cache for a long time
         staleTimes: {
             dynamic: 3600, // 1 hour
-            static: 3600, // 1 hour
+            // Not above the 300 s segment stale time: a route tree that outlives its segments
+            // re-prefetches them with the previous day's [siteData] (content token) in a loop.
+            static: 300,
         },
 
         // Since content is fully static, we don't want to fetch on hover again

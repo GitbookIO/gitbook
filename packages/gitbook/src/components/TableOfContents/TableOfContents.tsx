@@ -2,6 +2,7 @@ import type React from 'react';
 
 import { SiteInsightsTrademarkPlacement } from '@gitbook/api';
 
+import { MCPConnectButton } from '../MCPConnect/MCPConnectButton';
 import { ScrollContainer } from '../primitives/ScrollContainer';
 import { SideSheet } from '../primitives/SideSheet';
 import { BackToSpaceButton } from './BackToSpaceButton';
@@ -10,6 +11,8 @@ import { PagesList } from './PagesList';
 import { TableOfContentsScript } from './TableOfContentsScript';
 import { Trademark } from './Trademark';
 import type { GitBookSiteContext } from '@/lib/context';
+import { getLLMsFullTxtURL, getLLMsTxtURL } from '@/lib/llms-directive';
+import { getVisitorMcpURL, isMcpConnectButtonEnabled } from '@/lib/mcp/endpoints';
 import { getSiteStructureTitle } from '@/lib/sites';
 import { tcls } from '@/lib/tailwind';
 
@@ -27,6 +30,7 @@ export async function TableOfContents(props: {
     const { customization, revision } = context;
 
     const pages = await encodeClientTableOfContents(context, revision.pages, revision.pages);
+    const withMcpButton = isMcpConnectButtonEnabled(context);
 
     return (
         <>
@@ -160,6 +164,15 @@ export async function TableOfContents(props: {
                             </ScrollContainer>
                         </div>
                     </div>
+                    {withMcpButton ? (
+                        <MCPConnectButton
+                            mcpURL={getVisitorMcpURL(context)}
+                            siteTitle={context.site.title}
+                            llmsTxtURL={getLLMsTxtURL(context)}
+                            llmsFullTxtURL={getLLMsFullTxtURL(context)}
+                            className="layout-wide:no-sidebar:lg:max-[132rem]:hidden m-2 mt-auto px-4 py-3.5 max-lg:hidden layout-default:no-sidebar:lg:max-xl:hidden"
+                        />
+                    ) : null}
                     {withTrademark && customization.trademark.enabled ? (
                         <>
                             {/* Normal trademark shown when there's a TOC */}
@@ -167,7 +180,8 @@ export async function TableOfContents(props: {
                                 context={context}
                                 placement={SiteInsightsTrademarkPlacement.Sidebar}
                                 className={tcls(
-                                    'm-2 mt-auto px-4 py-3.5 layout-wide:no-sidebar:lg:max-[132rem]:hidden layout-default:no-sidebar:lg:max-xl:hidden'
+                                    'm-2 px-4 py-3.5 layout-wide:no-sidebar:lg:max-[132rem]:hidden layout-default:no-sidebar:lg:max-xl:hidden',
+                                    withMcpButton ? 'mt-0' : 'mt-auto'
                                 )}
                                 truncate={false}
                             />

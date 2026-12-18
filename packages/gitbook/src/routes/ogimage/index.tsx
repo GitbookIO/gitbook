@@ -26,7 +26,6 @@ export async function serveOGImage(baseContext: GitBookSiteContext, params: Page
         );
     }
 
-    // @ts-expect-error -- `style` isn't in the pinned @gitbook/api yet; remove when bumping it.
     const style: unknown = customization.socialPreview.style;
     const Template =
         typeof style === 'string' && Object.hasOwn(STYLED_TEMPLATES, style)
@@ -43,7 +42,9 @@ export async function serveOGImage(baseContext: GitBookSiteContext, params: Page
         ...fontOptions,
         headers: {
             // We don't want to cache the image for too long in the browser
-            'cache-control': 'public, max-age=300, s-maxage=31536000',
+            'cache-control': baseContext.siteChangeRequest
+                ? 'private, no-store'
+                : 'public, max-age=300, s-maxage=31536000',
             'cache-tag': [
                 getCacheTag({
                     tag: 'site',

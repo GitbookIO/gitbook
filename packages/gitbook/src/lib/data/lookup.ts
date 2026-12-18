@@ -64,11 +64,7 @@ export async function lookupPublishedContentByUrl(
         data: { data },
     } = callResult;
 
-    if (!Object.hasOwn(data, 'redirect') || !('redirect' in data)) {
-        return { data };
-    }
-
-    if (data.target === 'application' && isPreviewRequest(lookupURL)) {
+    if ('redirect' in data && data.target === 'application' && isPreviewRequest(lookupURL)) {
         // The cached lookup omits the query params needed after login.
         const redirect = new URL(data.redirect);
         redirect.searchParams.set('redirect', lookupURL.toString());

@@ -4,8 +4,9 @@ import dynamic from 'next/dynamic';
 import React, { useRef } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 
-import { CustomizationSearchStyle } from '@gitbook/api';
+import { CustomizationSearchStyle, SiteInsightsAskTrigger } from '@gitbook/api';
 
+import { useOpenAssistant } from '../AI';
 import { AIChatButton } from '../AIChat';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { Button, Popover } from '../primitives';
@@ -86,6 +87,7 @@ export function SearchContainer({
         scopeControl,
         filterScope,
     } = useSearchController(searchProps, { requestsEnabled: visible });
+    const openAssistant = useOpenAssistant();
     const uiAssistants = assistants.filter((assistant) => assistant.ui === true);
 
     // ⌘K, or typing right after tabbing to the input, opens it before a focus could load it.
@@ -148,10 +150,12 @@ export function SearchContainer({
                 // The assistant opens beside the page, under the full-screen search. Wait for the
                 // close to render: `setSearchState` builds on the rendered state, which some
                 // assistants update too.
-                void close().then(() => assistant.open());
+                void close().then(() =>
+                    openAssistant({ assistant, trigger: SiteInsightsAskTrigger.Shortcut })
+                );
                 return;
             }
-            assistant.open();
+            openAssistant({ assistant, trigger: SiteInsightsAskTrigger.Shortcut });
         },
         {
             enableOnFormTags: true,

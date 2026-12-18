@@ -1,5 +1,5 @@
 import assertNever from 'assert-never';
-import { notFound } from 'next/navigation';
+import { forbidden, notFound, unauthorized } from 'next/navigation';
 import { assert } from 'ts-essentials';
 
 import type {
@@ -8,6 +8,7 @@ import type {
     Revision,
     RevisionPageDocument,
     Site,
+    SiteChangeRequest,
     SiteCustomizationSettings,
     SiteExternalLink,
     SiteIntegrationScript,
@@ -58,6 +59,7 @@ export type SiteURLData = Pick<
     | 'apiToken'
     | 'site'
     | 'siteSpace'
+    | 'siteChangeRequest'
     | 'space'
     | 'shareKey'
     | 'siteSection'
@@ -72,8 +74,8 @@ export type SiteURLData = Pick<
     imagesContextId: string;
 
     /**
-     * Space revision, change request or site revision the URL previews: at most one is set. The
-     * middleware reads them from the resolved content, which types them as exclusive.
+     * The preview selected by the URL: a space revision, a space change request, a pinned site
+     * revision, or a numbered site change request.
      */
     revision?: string;
     changeRequest?: string;
@@ -160,6 +162,9 @@ export type GitBookBaseContext = {
      * Target for the browser to query the site search API directly with a search pass.
      */
     directSearch?: Omit<DirectSearchProps, 'spaces' | 'passURL' | 'proxyURL'>;
+
+    /** The site change request selected by the URL, with its current saved revision. */
+    siteChangeRequest?: SiteChangeRequest;
 };
 
 /**
@@ -301,7 +306,10 @@ export function getBaseContext(input: {
     });
 
     const directSearch: GitBookBaseContext['directSearch'] =
-        !siteURLData.revision && !siteURLData.changeRequest && !siteURLData.preview
+        !siteURLData.revision &&
+        !siteURLData.changeRequest &&
+        !siteURLData.siteChangeRequest &&
+        !siteURLData.preview
             ? {
                   apiURL: GITBOOK_API_PUBLIC_URL,
                   organizationId: siteURLData.organization,
@@ -339,6 +347,7 @@ export async function fetchSiteContextByURLLookup(
         isFallback: data.isFallback ?? false,
         noIndexSearch: data.noIndexSearch ?? false,
         siteRevision: data.siteRevision,
+        siteChangeRequest: data.siteChangeRequest,
         isLoggedInVisitor: data.isLoggedInVisitor ?? false,
         preview: data.preview ?? false,
         displayAgentInstructions: data.displayAgentInstructions,
@@ -364,6 +373,7 @@ export async function fetchSiteContextByIds(
         isFallback: boolean;
         noIndexSearch: boolean;
         siteRevision?: string;
+        siteChangeRequest?: number | string;
         isLoggedInVisitor: boolean;
         preview: boolean;
         displayAgentInstructions?: boolean;
@@ -380,7 +390,16 @@ export async function fetchSiteContextByIds(
                 siteShareKey: ids.shareKey,
             })
         ),
-        fetchSpaceContextByIds(baseContext, ids),
+        fetchSpaceContextByIds(baseContext, {
+            ...ids,
+            siteChangeRequest: ids.siteChangeRequest
+                ? {
+                      organizationId: ids.organization,
+                      siteId: ids.site,
+                      changeRequestId: ids.siteChangeRequest,
+                  }
+                : undefined,
+        }),
     ]);
     const { site: orgSite, structure: siteStructure, customizations, scripts } = publishedSite;
 
@@ -392,12 +411,13 @@ export async function fetchSiteContextByIds(
             publicChangeRequestPreviews,
             preview: ids.preview,
             changeRequest: ids.changeRequest,
+            siteChangeRequest: ids.siteChangeRequest,
             revision: ids.revision,
         })
     ) {
         getLogger().info('Refused disabled published preview', {
             site: ids.site,
-            selector: ids.changeRequest ? 'change-request' : 'revision',
+            selector: ids.changeRequest || ids.siteChangeRequest ? 'change-request' : 'revision',
         });
         notFound();
     }
@@ -498,11 +518,12 @@ export async function fetchSiteContextByIds(
     return {
         ...spaceContext,
         // Only the site's own spaces are read at the site revision it previews.
-        dataFetcher: ids.siteRevision
-            ? spaceContext.dataFetcher.withSiteRevisionSpaces(
-                  listAllSiteSpaces(siteStructure).map((entry) => entry.space.id)
-              )
-            : spaceContext.dataFetcher,
+        dataFetcher:
+            ids.siteRevision || spaceContext.siteChangeRequest
+                ? spaceContext.dataFetcher.withSiteRevisionSpaces(
+                      listAllSiteSpaces(siteStructure).map((entry) => entry.space.id)
+                  )
+                : spaceContext.dataFetcher,
         locale: siteSpace.space.language ?? spaceContext.locale,
         linker: getLinkerForSiteSpace(siteLinker, siteSpace, spaceContext.revision.pages),
         organizationId: ids.organization,
@@ -590,9 +611,13 @@ export async function fetchSpaceContextByIds(
         changeRequest: string | undefined;
         revision: string | undefined;
         revisionMetadata?: boolean;
+        siteChangeRequest?: Parameters<GitBookDataFetcher['getSiteChangeRequest']>[0];
     }
 ): Promise<GitBookSpaceContext> {
-    const { dataFetcher } = baseContext;
+    const context = ids.siteChangeRequest
+        ? await fetchSiteChangeRequestContext(baseContext, ids.siteChangeRequest)
+        : baseContext;
+    const { dataFetcher } = context;
 
     const [space, changeRequest] = await Promise.all([
         throwIfDataError(
@@ -617,6 +642,7 @@ export async function fetchSpaceContextByIds(
         notFound();
     }
 
+    // A site-change-request fetcher reads the space revision from the selected site revision.
     const revisionId = ids.revision ?? changeRequest?.revision ?? space.revision;
 
     const revision = await getDataOrNull(
@@ -634,13 +660,14 @@ export async function fetchSpaceContextByIds(
         notFound();
     }
 
+    const sourceRevisionId = revision.type === 'computed' ? revision.sourceRevision : revision.id;
     return {
-        ...baseContext,
+        ...context,
         organizationId: space.organization,
         locale: space.language,
         space,
         revision,
-        revisionId,
+        revisionId: context.siteChangeRequest ? sourceRevisionId : revisionId,
         changeRequest,
         shareKey: ids.shareKey,
     };
@@ -701,6 +728,34 @@ export function filterSectionsAndGroupsWithHiddenSiteSpaces(
             }
         })
         .filter((entry): entry is SiteStructureNode => Boolean(entry));
+}
+
+async function fetchSiteChangeRequestContext(
+    baseContext: GitBookBaseContext,
+    selector: Parameters<GitBookDataFetcher['getSiteChangeRequest']>[0]
+): Promise<GitBookBaseContext> {
+    const { dataFetcher } = baseContext;
+    const response = await dataFetcher.getSiteChangeRequest(selector);
+    if (response.error?.code === 401) {
+        unauthorized();
+    }
+    if (response.error?.code === 403) {
+        forbidden();
+    }
+    const siteChangeRequest = getDataOrNull(response);
+    if (!siteChangeRequest?.siteRevision) {
+        notFound();
+    }
+
+    return {
+        ...baseContext,
+        siteChangeRequest,
+        dataFetcher: dataFetcher.withSiteRevision({
+            organizationId: selector.organizationId,
+            siteId: selector.siteId,
+            siteRevisionId: siteChangeRequest.siteRevision,
+        }),
+    };
 }
 
 /**

@@ -88,6 +88,9 @@ export type AIChatState = {
      */
     initialQuery: string | null;
 
+    // Every question asked in the chat reports the entry point it was last opened from.
+    trigger?: AskAITrigger;
+
     /**
      * Messages in the session.
      */
@@ -321,7 +324,7 @@ export function AIChatProvider(props: {
             }
 
             const { initialQuery } = globalState.getState();
-            globalState.setState((state) => ({ ...state, opened: true }));
+            globalState.setState((state) => ({ ...state, opened: true, trigger }));
 
             // Update search state to show ask mode with first message or current ask value
             setSearchState((prev) => ({
@@ -716,7 +719,11 @@ export function AIChatProvider(props: {
                 responseToRateRef.current = { responseId: previousResponseId, query };
             }
 
-            trackEvent({ type: 'ask_question', query: input.message });
+            trackEvent({
+                type: 'ask_question',
+                query: input.message,
+                trigger: globalState.getState().trigger,
+            });
 
             // Add user message and placeholder for AI response
             globalState.setState((state) => {

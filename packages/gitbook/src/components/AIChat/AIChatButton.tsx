@@ -1,7 +1,8 @@
 'use client';
-import { type Assistant, useAIConfig } from '../AI';
+import { SiteInsightsAskTrigger } from '@gitbook/api';
+
+import { type Assistant, useAIConfig, useOpenAssistant } from '../AI';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { useTrackEvent } from '../Insights';
 import { Button } from '../primitives';
 import { KeyboardShortcut } from '../primitives/KeyboardShortcut';
 import { useLanguage } from '@/intl/client';
@@ -19,7 +20,7 @@ export function AIChatButton(props: {
 }) {
     const { assistant, showLabel = true, withShortcut = true } = props;
     const language = useLanguage();
-    const trackEvent = useTrackEvent();
+    const openAssistant = useOpenAssistant();
     const isMobile = useIsMobile(MOBILE_BREAKPOINT, '[data-gb-header-content]');
     const { prominentButton } = useAIConfig();
 
@@ -42,12 +43,7 @@ export function AIChatButton(props: {
                 </div>
             }
             aria-label={tString(language, 'ai_chat_ask', assistant.label)}
-            onClick={() => {
-                if (assistant.id === 'gitbook-assistant') {
-                    trackEvent({ type: 'ask_trigger_click', trigger: 'site' });
-                }
-                assistant.open(undefined, 'site');
-            }}
+            onClick={() => openAssistant({ assistant, trigger: SiteInsightsAskTrigger.Site })}
         >
             {showLabel ? t(language, 'ask') : null}
         </Button>

@@ -103,7 +103,9 @@ export async function GET(
         {
             headers: {
                 'Content-Type': 'application/javascript',
-                'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
+                'Cache-Control': context.siteChangeRequest
+                    ? 'private, no-store'
+                    : 'public, max-age=86400, stale-while-revalidate=604800',
             },
         }
     );

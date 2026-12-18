@@ -1,4 +1,4 @@
-import { validate } from '@scalar/openapi-parser';
+import { normalize, validate } from '@scalar/openapi-parser';
 
 import { OpenAPIParseError } from './error';
 import { createFileSystem } from './filesystem';
@@ -14,7 +14,7 @@ export async function parseOpenAPIV3(
 ): Promise<Omit<ParseOpenAPIResult, 'infoVersion'>> {
     const { value, rootURL, options = {} } = input;
 
-    const result = await validate(value).catch((error) => {
+    const result = await validateDocument(value).catch((error) => {
         throw new OpenAPIParseError('Invalid OpenAPI document', {
             code: 'invalid',
             rootURL,
@@ -22,7 +22,7 @@ export async function parseOpenAPIV3(
         });
     });
 
-    // Ajv can't compile on Cloudflare Workers (no `new Function`), and Scalar then omits the version.
+    // Scalar omits the version when validation is skipped or fails before detecting it.
     const version =
         result.version ?? result.specification?.swagger ?? result.specification?.openapi;
 
@@ -63,4 +63,27 @@ export async function parseOpenAPIV3(
     });
 
     return { filesystem, errors: result.errors ?? [] };
+}
+
+/**
+ * Validate the document with Scalar, whose Ajv validators are compiled with `new Function`.
+ * Where code generation is disallowed (Cloudflare Workers, strict CSP), only parse it.
+ */
+async function validateDocument(value: ParseOpenAPIInput['value']): ReturnType<typeof validate> {
+    if (canGenerateCode()) {
+        return validate(value);
+    }
+    const specification = normalize(value);
+    if (Array.isArray(specification)) {
+        return { valid: false, errors: [] };
+    }
+    return { valid: false, specification, errors: [] };
+}
+
+function canGenerateCode(): boolean {
+    try {
+        return typeof Function('') === 'function';
+    } catch {
+        return false;
+    }
 }
