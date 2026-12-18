@@ -1,5 +1,12 @@
 # @gitbook/openapi-parser
 
+## 3.3.1
+
+### Patch Changes
+
+- 4baa192: Use an OpenAPI operation's `x-page-description`, or else its description, as the meta description of its page.
+- 358d264: Skip Ajv schema validation when dynamic code generation is disallowed, such as on Cloudflare Workers.
+
 ## 3.3.0
 
 ### Minor Changes
