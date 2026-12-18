@@ -70,6 +70,25 @@ export function findGitPageSpace<T extends { id: string; directory: string | nul
     return new Set(owners.map((owner) => owner.id)).size === 1 ? (owners[0] ?? null) : null;
 }
 
+/** Match an API revision's nested page tree, including directory README links. */
+export function findPageByGitPath<T extends { id: string; git?: { path: string }; pages?: T[] }>(
+    pages: readonly T[],
+    filePath: string
+): T | null {
+    const paths = new Set([filePath, `${filePath.replace(/\/$/, '')}/README.md`]);
+    const matches: T[] = [];
+    const visit = (children: readonly T[]) => {
+        for (const page of children) {
+            if (page.git && paths.has(page.git.path)) {
+                matches.push(page);
+            }
+            visit(page.pages ?? []);
+        }
+    };
+    visit(pages);
+    return matches.length === 1 ? (matches[0] ?? null) : null;
+}
+
 function normalizeDirectory(directory: string): string {
     return directory.replace(/^\.\//, '').replace(/^\/+|\/+$/g, '');
 }

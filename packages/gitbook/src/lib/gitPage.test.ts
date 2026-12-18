@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 
 import type { Space } from '@gitbook/api';
 
-import { findGitPageSpace, getGitSyncDirectory } from './gitPage';
+import { findGitPageSpace, findPageByGitPath, getGitSyncDirectory } from './gitPage';
 
 const space = (value: object) => value as Pick<Space, 'gitSync' | 'previousGitSync'>;
 
@@ -67,5 +67,33 @@ describe('findGitPageSpace', () => {
                 { id: 'a', directory: 'docs' },
             ])?.id
         ).toBe('a');
+    });
+});
+
+describe('findPageByGitPath', () => {
+    it('matches nested pages, directory READMEs, and rejects ambiguous paths', () => {
+        const pages = [
+            { id: 'root', git: { path: 'api/README.md' }, pages: [] },
+            {
+                id: 'group',
+                pages: [
+                    { id: 'auth', git: { path: 'api/auth.md' }, pages: [] },
+                    { id: 'readme', git: { path: 'api/11.8/README.md' }, pages: [] },
+                ],
+            },
+        ];
+
+        expect(findPageByGitPath(pages, 'api/auth.md')?.id).toBe('auth');
+        expect(findPageByGitPath(pages, 'api/11.8/')?.id).toBe('readme');
+        expect(findPageByGitPath(pages, 'api/missing.md')).toBeNull();
+        expect(
+            findPageByGitPath(
+                [
+                    { id: 'first', git: { path: 'api/auth.md' } },
+                    { id: 'second', git: { path: 'api/auth.md' } },
+                ],
+                'api/auth.md'
+            )
+        ).toBeNull();
     });
 });
