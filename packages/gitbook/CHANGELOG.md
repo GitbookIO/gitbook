@@ -1,5 +1,21 @@
 # gitbook
 
+## 0.31.1
+
+### Patch Changes
+
+- 5d84546: Stop caching integration blocks for days when the API marks their render as uncacheable, such as for integrations in development mode.
+- 90aed53: Render pages with very large tables without running out of memory.
+- dc47fff: Log why a file of a share-link or visitor-auth site fails to load.
+- de0d5c0: Add an optional Connect with MCP button to the sidebar that shows how to connect AI tools to the site's MCP server. The MCP page action now opens the same dialog.
+- 4baa192: Use an OpenAPI operation's `x-page-description`, or else its description, as the meta description of its page.
+- 86583c9: Remove repository URL cross-space link resolution in favor of Git page references.
+- cc14767: Stop links from re-prefetching in a loop after the daily content token rotation.
+- Updated dependencies [4baa192]
+- Updated dependencies [358d264]
+  - @gitbook/openapi-parser@3.3.1
+  - @gitbook/react-openapi@2.0.5
+
 ## 0.31.0
 
 ### Minor Changes

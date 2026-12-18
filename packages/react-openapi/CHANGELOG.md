@@ -1,5 +1,13 @@
 # @gitbook/react-openapi
 
+## 2.0.5
+
+### Patch Changes
+
+- Updated dependencies [4baa192]
+- Updated dependencies [358d264]
+  - @gitbook/openapi-parser@3.3.1
+
 ## 2.0.4
 
 ### Patch Changes
