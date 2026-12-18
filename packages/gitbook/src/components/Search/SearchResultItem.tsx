@@ -2,7 +2,6 @@ import * as React from 'react';
 
 import { Icon, type IconName } from '@gitbook/icons';
 
-import { Button } from '../primitives';
 import { Link, type LinkInsightsProps } from '../primitives/Link';
 import { tcls } from '@/lib/tailwind';
 
@@ -70,6 +69,8 @@ export const SearchResultItem = React.forwardRef(function SearchResultItem(
                 className
             )}
             role="option"
+            // The input drives the results through `aria-activedescendant`, so Tab leaves the list.
+            tabIndex={-1}
             {...rest}
         >
             {leadingIcon ? (
@@ -83,14 +84,14 @@ export const SearchResultItem = React.forwardRef(function SearchResultItem(
             ) : null}
             <div className="min-w-0 grow">{children}</div>
             {disabled ? null : active ? (
-                <Button
-                    label={action}
-                    iconOnly
-                    variant="primary"
-                    size="xsmall"
-                    icon="arrow-turn-down-left"
-                    className="size-7"
-                />
+                // A hint, not a control: the option itself already does the action.
+                <div
+                    aria-hidden
+                    title={action}
+                    className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-primary-original bg-primary-original text-contrast-primary-original contrast-more:bg-primary-solid contrast-more:text-contrast-primary-solid"
+                >
+                    <Icon icon="arrow-turn-down-left" className="size-3.5" />
+                </div>
             ) : withChevron ? (
                 <div className="flex size-7 shrink-0 items-center justify-center text-tint-subtle">
                     <Icon icon="chevron-right" className="size-3" />
