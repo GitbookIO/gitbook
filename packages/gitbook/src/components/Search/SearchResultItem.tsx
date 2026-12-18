@@ -88,9 +88,10 @@ export const SearchResultItem = React.forwardRef(function SearchResultItem(
                 <div
                     aria-hidden
                     title={action}
-                    className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-primary-original bg-primary-original text-contrast-primary-original contrast-more:bg-primary-solid contrast-more:text-contrast-primary-solid"
+                    // Matches the look of the xsmall primary button it replaces.
+                    className="depth-subtle:shadow-xs flex size-7 shrink-0 items-center justify-center rounded-xl border border-primary-original bg-primary-original text-contrast-primary-original shadow-tint/6 straight-corners:rounded-none circular-corners:rounded-3xl contrast-more:bg-primary-solid contrast-more:text-contrast-primary-solid dark:shadow-tint-1"
                 >
-                    <Icon icon="arrow-turn-down-left" className="size-3.5" />
+                    <Icon icon="arrow-turn-down-left" className="size-text-base" />
                 </div>
             ) : withChevron ? (
                 <div className="flex size-7 shrink-0 items-center justify-center text-tint-subtle">
