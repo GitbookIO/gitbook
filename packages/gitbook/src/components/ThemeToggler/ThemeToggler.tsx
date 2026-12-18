@@ -28,7 +28,7 @@ export function ThemeToggler() {
     };
 
     return (
-        <ButtonGroup role="radiogroup" className="gap-2" combinedShape={false}>
+        <ButtonGroup className="gap-2" combinedShape={false}>
             <ThemeButton
                 active={mounted && theme === 'light'}
                 icon="sun-bright"
@@ -61,13 +61,13 @@ function ThemeButton(props: {
     return (
         <Button
             type="button"
-            role="radio"
             onClick={onClick}
             label={title}
-            aria-checked={active}
             variant="blank"
             size="small"
             active={active}
+            // Colour alone doesn't mark the selected theme with enough contrast (WCAG 1.4.11).
+            className={active ? 'ring-1 ring-inset ring-primary-11' : undefined}
             icon={icon}
             iconOnly
         />

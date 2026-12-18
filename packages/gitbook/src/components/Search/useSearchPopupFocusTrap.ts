@@ -1,13 +1,16 @@
 import React from 'react';
 
+// Results opt out with `tabindex="-1"`: arrow keys move through them, not Tab.
 const SEARCH_POPUP_FOCUSABLE_SELECTOR = [
     'a[href]:not([aria-disabled="true"])',
     'button:not([disabled])',
     'input:not([disabled])',
     'select:not([disabled])',
     'textarea:not([disabled])',
-    '[tabindex]:not([tabindex="-1"])',
-].join(',');
+    '[tabindex]',
+]
+    .map((selector) => `${selector}:not([tabindex="-1"])`)
+    .join(',');
 
 /**
  * Traps Tab/Shift+Tab within the search input and its popup while it's open, and hands focus
