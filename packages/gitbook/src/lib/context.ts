@@ -49,6 +49,8 @@ import {
 } from '@/lib/sites';
 import { type SiteRegions, getCountryPickerRegions } from '@/lib/visitor-country';
 
+const ENTITY_ID = /^[a-zA-Z0-9_-]+$/;
+
 /**
  * Data about the site URL. Provided by the middleware.
  * These data are stable between pages in the same site space.
@@ -614,6 +616,13 @@ export async function fetchSpaceContextByIds(
         siteChangeRequest?: Parameters<GitBookDataFetcher['getSiteChangeRequest']>[0];
     }
 ): Promise<GitBookSpaceContext> {
+    if (ids.changeRequest && !ENTITY_ID.test(ids.changeRequest)) {
+        notFound();
+    }
+    if (ids.revision && !ENTITY_ID.test(ids.revision)) {
+        notFound();
+    }
+
     const context = ids.siteChangeRequest
         ? await fetchSiteChangeRequestContext(baseContext, ids.siteChangeRequest)
         : baseContext;

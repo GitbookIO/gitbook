@@ -4,8 +4,10 @@ import type { SiteExternalLink, SiteSection, SiteSectionGroup, SiteSpace } from 
 
 import {
     type GitBookSiteContext,
+    type GitBookBaseContext,
     type SiteURLData,
     fetchSiteContextForSiteSpace,
+    fetchSpaceContextByIds,
     filterSectionsAndGroupsWithHiddenSiteSpaces,
     getBaseContext,
 } from './context';
@@ -126,5 +128,30 @@ describe('fetchSiteContextForSiteSpace', () => {
             revisionId: 'fresh-rev',
         });
         expect(result.revisionId).toBe('fresh-rev');
+    });
+});
+
+describe('fetchSpaceContextByIds', () => {
+    it.each([
+        { changeRequest: 'bad.id', revision: undefined },
+        { changeRequest: undefined, revision: 'bad!id' },
+    ])('returns not found for a malformed preview ID %o', async (preview) => {
+        const getSpace = mock(async () => ({ data: {} }));
+        const getChangeRequest = mock(async () => ({ data: {} }));
+        const getRevision = mock(async () => ({ data: {} }));
+        const baseContext = {
+            dataFetcher: { getSpace, getChangeRequest, getRevision },
+        } as unknown as GitBookBaseContext;
+
+        await expect(
+            fetchSpaceContextByIds(baseContext, {
+                space: 'space-1',
+                shareKey: undefined,
+                ...preview,
+            })
+        ).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
+        expect(getSpace).not.toHaveBeenCalled();
+        expect(getChangeRequest).not.toHaveBeenCalled();
+        expect(getRevision).not.toHaveBeenCalled();
     });
 });
