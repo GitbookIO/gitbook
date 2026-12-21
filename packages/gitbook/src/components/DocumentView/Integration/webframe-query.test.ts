@@ -69,7 +69,7 @@ describe('isAllowedScopedWebframeSource', () => {
         integrationName: 'my-explorer',
     };
 
-    it('accepts https URLs on the per-integration or legacy content origin under the integration path', () => {
+    it('accepts https URLs on the per-integration content origin under the integration path', () => {
         expect(
             isAllowedScopedWebframeSource(
                 'https://my-explorer.gitbookintegrations.com/v1/integrations/my-explorer/integration/webframe',
@@ -79,12 +79,6 @@ describe('isAllowedScopedWebframeSource', () => {
         expect(
             isAllowedWebframeQuerySource(
                 'https://my-explorer.gitbookintegrations.com/v1/integrations/my-explorer/installations/inst-1/webframe',
-                options
-            )
-        ).toBe(true);
-        expect(
-            isAllowedScopedWebframeSource(
-                'https://content.gitbookintegrations.com/v1/integrations/my-explorer/integration/webframe',
                 options
             )
         ).toBe(true);
@@ -105,7 +99,26 @@ describe('isAllowedScopedWebframeSource', () => {
         ).toBe(true);
     });
 
-    it('rejects integrations host, sibling origins, wrong paths or casing, traversal, and insecure http by default', () => {
+    it('rejects legacy content host, integrations host, sibling origins, wrong paths or casing, traversal, and insecure http by default', () => {
+        expect(
+            isAllowedScopedWebframeSource(
+                'https://content.gitbookintegrations.com/v1/integrations/my-explorer/integration/webframe',
+                options
+            )
+        ).toBe(false);
+        expect(
+            isAllowedScopedWebframeSource(
+                'https://content.gitbookintegrations.com/v1/integrations/content/integration/webframe',
+                {
+                    allowedContentHosts: getAllowedScopedWebframeHosts({
+                        integrationName: 'content',
+                        contentHost: 'gitbookintegrations.com',
+                        integrationsHost: 'integrations.gitbook.com',
+                    }),
+                    integrationName: 'content',
+                }
+            )
+        ).toBe(false);
         expect(
             isAllowedScopedWebframeSource(
                 'https://integrations.gitbook.com/v1/integrations/my-explorer/integration',

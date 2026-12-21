@@ -97,7 +97,14 @@ describe('getIntegrationFirstPartyDomains and getExpectedScopedWebframeHost', ()
                     contentHost,
                     integrationsHost: 'integrations.gitbook.com',
                 })
-            ).toEqual(['my-explorer.gitbookintegrations.com', 'content.gitbookintegrations.com']);
+            ).toEqual(['my-explorer.gitbookintegrations.com']);
+            expect(
+                getAllowedScopedWebframeHosts({
+                    integrationName: 'content',
+                    contentHost,
+                    integrationsHost: 'integrations.gitbook.com',
+                })
+            ).toEqual(['int--content-ed7002b439e9ac84.gitbookintegrations.com']);
         }
     });
 
