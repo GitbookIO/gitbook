@@ -667,7 +667,7 @@ test.describe('integration webframe per-integration origin isolation', () => {
         expect(new URL(page.url()).search).toBe('?filter=alpha');
     });
 
-    test('keeps scoped capabilities working on the legacy content host during migration when the integration path matches', async ({
+    test('denies scoped capabilities on the legacy content host while keeping resize working', async ({
         page,
     }) => {
         const legacyUrl = `https://content.${CONTENT_HOST}/v1/integrations/scoped-app/integration/webframe`;
@@ -707,8 +707,9 @@ test.describe('integration webframe per-integration origin isolation', () => {
                 contentType: 'text/html',
                 body: renderFrameHtml(`
                     window.parent.postMessage({ action: { action: '@webframe.ready' } }, '*');
+                    window.parent.postMessage({ action: { action: '@webframe.resize', size: { height: 240 } } }, '*');
                     window.parent.postMessage(
-                        { action: { action: '@webframe.updateQuery', query: { filter: 'legacy-ok' } } },
+                        { action: { action: '@webframe.updateQuery', query: { filter: 'legacy-hack' } } },
                         '*'
                     );
                 `),
@@ -719,9 +720,18 @@ test.describe('integration webframe per-integration origin isolation', () => {
 
         await expect.poll(() => page.frame({ url: legacyUrl }) !== null).toBe(true);
         const legacyFrame = page.frame({ url: legacyUrl })!;
-        await expect(legacyFrame.locator('#status')).toContainText('enterprise');
-        await expect(legacyFrame.locator('#status')).toContainText('"filter":"alpha"');
-        await expect.poll(() => new URL(page.url()).search).toBe('?filter=legacy-ok');
+        await expect(legacyFrame.locator('#status')).toContainText('"title":"Guide"');
+
+        await expect(page.locator('iframe.contentkit-webframe')).toHaveCSS('height', '240px');
+
+        const state = await legacyFrame.evaluate(() => {
+            const states = (window as unknown as { __receivedStates: Record<string, unknown>[] })
+                .__receivedStates;
+            return states[states.length - 1];
+        });
+        expect(state?.visitor).toBeUndefined();
+        expect((state?.page as Record<string, unknown> | undefined)?.query).toBeUndefined();
+        expect(new URL(page.url()).search).toBe('?filter=alpha');
     });
 
     test('discards queued visitor claims when a reused webframe switches source before ready', async ({
