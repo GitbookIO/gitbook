@@ -5,8 +5,8 @@ import { dirname } from 'node:path';
 import { getContentTestURL } from '../tests/utils';
 import { waitForCookiesDialog } from './util';
 
-/** Already covered by `customers.spec.ts`, and among the largest pages we render. */
-const LARGE_PAGE_URL = 'https://docs.snyk.io/snyk-api/reference/apps';
+/** Multi-operation OpenAPI reference on a customer site covered by `customers.spec.ts`. */
+const LARGE_PAGE_URL = 'https://docs.dexscreener.com/api/reference';
 
 /** Table rows the preview workflow pastes into a PR comment. Relative to the package, gitignored. */
 const REPORT_FILE = 'test-results/style-perf.md';

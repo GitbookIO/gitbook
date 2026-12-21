@@ -240,7 +240,7 @@ jobs:
                     echo 'body<<STYLE_PERF_EOF'
                     echo '### Style invalidation on a large API reference'
                     echo
-                    echo 'Elements restyled by opening one popup on [the Snyk API reference](https://docs.snyk.io/snyk-api/reference/apps). A share near or above 100% means the insertion restyles the whole document.'
+                    echo 'Elements restyled by opening one popup on [the DexScreener API reference](https://docs.dexscreener.com/api/reference). A share near or above 100% means the insertion restyles the whole document.'
                     echo
                     echo '| interaction | restyled | page | share | budget | |'
                     echo '| --- | ---: | ---: | ---: | ---: | :-: |'

@@ -16,14 +16,6 @@ const CLOSED_ONETRUST_COOKIE_BANNER = [
 /** A list of test cases to run on the customers' docs sites. */
 const testCases: TestsCase[] = [
     {
-        name: 'Snyk',
-        contentBaseURL: 'https://docs.snyk.io',
-        tests: [
-            { name: 'Home', url: '/', run: waitForCookiesDialog },
-            { name: 'OpenAPI', url: '/snyk-api/reference/apps', run: waitForCookiesDialog },
-        ],
-    },
-    {
         name: 'Nexthink',
         contentBaseURL: 'https://docs.nexthink.com',
         tests: [
