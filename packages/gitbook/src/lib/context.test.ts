@@ -1,6 +1,12 @@
 import { describe, expect, it, mock } from 'bun:test';
 
-import type { SiteExternalLink, SiteSection, SiteSectionGroup, SiteSpace } from '@gitbook/api';
+import type {
+    SiteExternalLink,
+    SiteSection,
+    SiteSectionGroup,
+    SiteSpace,
+    Space,
+} from '@gitbook/api';
 
 import {
     type GitBookSiteContext,
@@ -11,6 +17,7 @@ import {
     filterSectionsAndGroupsWithHiddenSiteSpaces,
     getBaseContext,
 } from './context';
+import { createDataFetcher } from './data';
 import { createLinker } from './links';
 
 function makeExternalLink(id: string): SiteExternalLink {
@@ -132,14 +139,19 @@ describe('fetchSiteContextForSiteSpace', () => {
 });
 
 function fetchPreviewWithError(code: number) {
+    const linker = createLinker({ siteBasePath: '/', spaceBasePath: '/' });
     const baseContext = {
+        linker,
+        siteLinker: linker,
         dataFetcher: {
-            getSpace: async () => ({ data: { revision: 'live' } }),
+            ...createDataFetcher(),
+            // The preview fails before the renderer reads any other space fields.
+            getSpace: async () => ({ data: { id: 'space-1', revision: 'live' } as Space }),
             getChangeRequest: async () => ({
                 error: { code, message: 'Preview lookup failed' },
             }),
         },
-    } as unknown as GitBookBaseContext;
+    } satisfies GitBookBaseContext;
 
     return fetchSpaceContextByIds(baseContext, {
         space: 'space-1',
@@ -153,9 +165,9 @@ describe('fetchSpaceContextByIds', () => {
     it.each([403, 404])(
         'returns not found when the change request lookup returns %i',
         async (code) => {
-            await expect(fetchPreviewWithError(code)).rejects.toThrow(
-                'NEXT_HTTP_ERROR_FALLBACK;404'
-            );
+            await expect(fetchPreviewWithError(code)).rejects.toMatchObject({
+                digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
+            });
         }
     );
 
