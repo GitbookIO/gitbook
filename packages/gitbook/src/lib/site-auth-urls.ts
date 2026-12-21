@@ -1,3 +1,5 @@
+import { GITBOOK_INTEGRATIONS_HOST } from './env/globals';
+
 /**
  * Resolve the URL to redirect a visitor to for an upstream auth flow (login or logout),
  * carrying the site-relative location the visitor should land on once the flow completes.
@@ -7,6 +9,7 @@
  */
 export function resolveUpstreamAuthURL(args: {
     siteAuthURL: string | undefined;
+    sharedSiteURL?: string;
     location?: string | null;
 }): string | null {
     const { siteAuthURL, location } = args;
@@ -17,7 +20,21 @@ export function resolveUpstreamAuthURL(args: {
 
     const url = new URL(siteAuthURL);
 
-    if (location) {
+    // Share links have no public base URL for Auth0 to append a relative location to.
+    if (
+        args.sharedSiteURL &&
+        url.protocol === 'https:' &&
+        url.host === GITBOOK_INTEGRATIONS_HOST &&
+        url.pathname.toLowerCase().startsWith('/v1/integrations/va-auth0/')
+    ) {
+        const root = new URL(args.sharedSiteURL);
+        if (!root.pathname.endsWith('/')) root.pathname += '/';
+        const target = new URL('./' + (location ?? '').replace(/^\/+/, ''), root);
+        url.searchParams.set(
+            'location',
+            target.pathname.startsWith(root.pathname) ? target.href : root.href
+        );
+    } else if (location) {
         url.searchParams.set('location', location);
     }
 
