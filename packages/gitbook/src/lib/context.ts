@@ -29,6 +29,7 @@ import {
     linkerForPublishedURL,
 } from './links';
 import { isPublishedPreviewAllowed } from './preview';
+import { isEntityId } from './utils';
 import type { AskVisitorAgent } from '@/lib/ask-visitor';
 import {
     type GitBookDataFetcher,
@@ -48,8 +49,6 @@ import {
     listAllSiteSpaces,
 } from '@/lib/sites';
 import { type SiteRegions, getCountryPickerRegions } from '@/lib/visitor-country';
-
-const ENTITY_ID = /^[a-zA-Z0-9_-]+$/;
 
 /**
  * Data about the site URL. Provided by the middleware.
@@ -616,10 +615,10 @@ export async function fetchSpaceContextByIds(
         siteChangeRequest?: Parameters<GitBookDataFetcher['getSiteChangeRequest']>[0];
     }
 ): Promise<GitBookSpaceContext> {
-    if (ids.changeRequest && !ENTITY_ID.test(ids.changeRequest)) {
+    if (ids.changeRequest && !isEntityId(ids.changeRequest)) {
         notFound();
     }
-    if (ids.revision && !ENTITY_ID.test(ids.revision)) {
+    if (ids.revision && !isEntityId(ids.revision)) {
         notFound();
     }
 

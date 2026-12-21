@@ -1,5 +1,14 @@
 import * as api from '@gitbook/api';
-import { CustomizationPageActionType } from '@gitbook/api';
+import { CustomizationPageActionType, ENTITY_ID_PATTERN } from '@gitbook/api';
+
+const ENTITY_ID_REGEX = new RegExp(ENTITY_ID_PATTERN);
+
+/**
+ * Return true when a value matches the API entity ID pattern.
+ */
+export function isEntityId(value: string): boolean {
+    return ENTITY_ID_REGEX.test(value);
+}
 
 /**
  * Return the default customization settings for a site.
