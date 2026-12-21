@@ -203,6 +203,7 @@ describe('OpenAPICodeSample server selection', () => {
         expect(samples.get('bash')).toContain('https://api.example.com/v2/payments');
         expect(samples.get('javascript')).toContain('https://api.example.com/v2/payments');
         expect(samples.get('python')).toContain('https://api.example.com/v2/payments');
+        expect(samples.get('powershell')).toContain("-Uri 'https://api.example.com/v2/payments'");
     });
 
     it('adds or omits the HTTP Host header when switching between relative and absolute servers', async () => {
@@ -303,5 +304,8 @@ describe('OpenAPICodeSample server selection', () => {
             "$$__X-GITBOOK-PREFILL[(`https://staging.example.com/${(user.version ?? 'v2')}`) ?? 'https://staging.example.com/v2']__$$/payments"
         );
         expect(samples.get('bash')).not.toContain('__$$/v2/payments');
+        expect(samples.get('powershell')).toContain(
+            "-Uri '$$__X-GITBOOK-PREFILL[(`https://staging.example.com/${(user.version ?? 'v2')}`) ?? 'https://staging.example.com/v2']__$$/payments'"
+        );
     });
 });
