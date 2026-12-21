@@ -2,7 +2,8 @@ import { GITBOOK_INTEGRATIONS_HOST } from './env/globals';
 
 /**
  * Resolve the URL to redirect a visitor to for an upstream auth flow (login or logout),
- * carrying the site-relative location the visitor should land on once the flow completes.
+ * carrying the location the visitor should land on once the flow completes. The location is
+ * site-relative, except for Auth0 on a share link (`sharedSiteURL`), which gets an absolute URL.
  *
  * Returns `null` when the site has no URL configured for the flow, or when it is not a
  * valid absolute URL, so callers can fall back to a chosen default URL.
