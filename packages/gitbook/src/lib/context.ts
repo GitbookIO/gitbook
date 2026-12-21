@@ -639,14 +639,14 @@ export async function fetchSpaceContextByIds(
                   dataFetcher.getChangeRequest({
                       spaceId: ids.space,
                       changeRequestId: ids.changeRequest,
-                  })
+                  }),
+                  // A missing preview can be denied before its existence is checked.
+                  [403, 404]
               )
             : null,
     ]);
 
     if (ids.changeRequest && !changeRequest) {
-        // When trying to render a change request with an invalid / non-existing ID,
-        // we should return a 404.
         notFound();
     }
 

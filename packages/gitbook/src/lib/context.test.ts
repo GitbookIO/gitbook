@@ -131,7 +131,38 @@ describe('fetchSiteContextForSiteSpace', () => {
     });
 });
 
+function fetchPreviewWithError(code: number) {
+    const baseContext = {
+        dataFetcher: {
+            getSpace: async () => ({ data: { revision: 'live' } }),
+            getChangeRequest: async () => ({
+                error: { code, message: 'Preview lookup failed' },
+            }),
+        },
+    } as unknown as GitBookBaseContext;
+
+    return fetchSpaceContextByIds(baseContext, {
+        space: 'space-1',
+        shareKey: undefined,
+        changeRequest: 'idnotfound',
+        revision: undefined,
+    });
+}
+
 describe('fetchSpaceContextByIds', () => {
+    it.each([403, 404])(
+        'returns not found when the change request lookup returns %i',
+        async (code) => {
+            await expect(fetchPreviewWithError(code)).rejects.toThrow(
+                'NEXT_HTTP_ERROR_FALLBACK;404'
+            );
+        }
+    );
+
+    it('propagates unexpected change request errors', async () => {
+        await expect(fetchPreviewWithError(503)).rejects.toMatchObject({ code: 503 });
+    });
+
     it.each([
         { changeRequest: 'bad.id', revision: undefined },
         { changeRequest: undefined, revision: 'bad!id' },
