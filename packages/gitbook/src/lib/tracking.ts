@@ -6,6 +6,7 @@ import type * as api from '@gitbook/api';
 import { apiClient } from './data/api';
 import { GITBOOK_DISABLE_INSIGHTS, GITBOOK_DISABLE_TRACKING } from './env';
 import { getLogger } from './logger';
+import { isEntityId } from './utils';
 
 /**
  * Return true if events should be tracked on the site.
@@ -115,9 +116,6 @@ export async function trackServerInsightsEvents(args: {
         }
     );
 }
-
-// o and s are interpolated into the API path, so anything beyond an ID could redirect the token-bearing request.
-const ANALYTICS_ID = /^[a-zA-Z0-9_-]+$/;
 
 // Browsers cap `keepalive` fetch bodies at 64 KiB, so real event batches always fit.
 const MAX_ANALYTICS_BODY_BYTES = 64 * 1024;
@@ -264,7 +262,8 @@ export async function serveProxyAnalyticsEvent(args: { request: Request; visitor
     if (!org || !site) {
         return textResponse('Missing required query parameters: o (org) and s (site)', 400);
     }
-    if (!ANALYTICS_ID.test(org) || !ANALYTICS_ID.test(site)) {
+    // o and s are interpolated into the API path, so anything beyond an ID could redirect the token-bearing request.
+    if (!isEntityId(org) || !isEntityId(site)) {
         return textResponse('Invalid query parameters: o (org) and s (site)', 400);
     }
 

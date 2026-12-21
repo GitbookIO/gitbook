@@ -91,6 +91,7 @@ import {
     UPDATES_PAGE_SEARCH_PARAM,
     parseUpdatesPageParam,
 } from '@/lib/updates-url';
+import { isEntityId } from '@/lib/utils';
 import { VISITOR_COUNTRY_PATH } from '@/lib/visitor-country';
 import {
     type ResponseCookies,
@@ -119,7 +120,6 @@ type URLWithMode = { url: URL; mode: 'url' | 'url-host' };
 
 const REVISION_ROBOTS_TAG = 'noindex, nofollow';
 const DIRECT_SEARCH_PATH = /\/~gitbook\/search-direct\/orgs\/([^/]*)\/sites\/([^/]*)\/?$/;
-const DIRECT_SEARCH_ID = /^[a-zA-Z0-9_-]+$/;
 const DIRECT_SEARCH_PASS =
     /^[a-zA-Z0-9_-]+\.\.[a-zA-Z0-9_-]{16}\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]{22}$/;
 const DIRECT_SEARCH_TIMEOUT_MS = 5_000;
@@ -284,7 +284,7 @@ async function serveDirectSearch(request: NextRequest, organizationId = '', site
         responseHeaders.set('Allow', 'POST');
         return new Response(null, { status: 405, headers: responseHeaders });
     }
-    if (!DIRECT_SEARCH_ID.test(organizationId) || !DIRECT_SEARCH_ID.test(siteId)) {
+    if (!isEntityId(organizationId) || !isEntityId(siteId)) {
         return new Response(null, { status: 400, headers: responseHeaders });
     }
     const pass = request.headers.get('x-gitbook-search-pass');

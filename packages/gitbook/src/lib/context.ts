@@ -29,6 +29,7 @@ import {
     linkerForPublishedURL,
 } from './links';
 import { isPublishedPreviewAllowed } from './preview';
+import { isEntityId } from './utils';
 import type { AskVisitorAgent } from '@/lib/ask-visitor';
 import {
     type GitBookDataFetcher,
@@ -614,6 +615,13 @@ export async function fetchSpaceContextByIds(
         siteChangeRequest?: Parameters<GitBookDataFetcher['getSiteChangeRequest']>[0];
     }
 ): Promise<GitBookSpaceContext> {
+    if (ids.changeRequest && !isEntityId(ids.changeRequest)) {
+        notFound();
+    }
+    if (ids.revision && !isEntityId(ids.revision)) {
+        notFound();
+    }
+
     const context = ids.siteChangeRequest
         ? await fetchSiteChangeRequestContext(baseContext, ids.siteChangeRequest)
         : baseContext;
