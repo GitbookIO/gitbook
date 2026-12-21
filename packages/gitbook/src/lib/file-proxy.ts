@@ -44,7 +44,8 @@ export async function getFileURL(context: GitBookAnyContext, file: RevisionFile)
         siteId: context.site.id,
         siteSpaceId: context.siteSpace.id,
         spaceId: context.space.id,
-        revisionId: context.revision.id,
+        // Not `revision.id`: the API refuses the ID of a computed revision.
+        revisionId: context.revisionId,
         fileId: file.id,
     });
     const { siteLinker } = context;
