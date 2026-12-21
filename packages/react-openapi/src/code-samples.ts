@@ -196,6 +196,35 @@ ${hostLine}${headerString}${bodyString}`;
             return code;
         },
     },
+    {
+        id: 'powershell',
+        label: 'PowerShell',
+        syntax: 'powershell',
+        generate: ({ method, url: { origin, path }, headers = {}, body }) => {
+            const { 'Content-Type': contentType, ...otherHeaders } = headers;
+            const parameters = [
+                `-Uri ${quotePowerShell(`${origin}${path}`)}`,
+                `-Method ${method.toUpperCase()}`,
+            ];
+            let code = '';
+
+            if (Object.keys(otherHeaders).length > 0) {
+                code += `$headers = ${buildPowerShellHashtable(otherHeaders)}\n\n`;
+                parameters.push('-Headers $headers');
+            }
+
+            if (body !== undefined) {
+                const bodyContent = BodyGenerators.getPowerShellBody(body, contentType);
+                code += bodyContent.code;
+                parameters.push(...bodyContent.parameters);
+            } else if (contentType) {
+                parameters.push(`-ContentType ${quotePowerShell(contentType)}`);
+            }
+
+            code += ['$response = Invoke-RestMethod', ...parameters].join(' `\n    ');
+            return code;
+        },
+    },
 ];
 
 function indent(code: string, spaces: number) {
@@ -435,7 +464,80 @@ const BodyGenerators = {
 
         return typeHandlers.default();
     },
+    getPowerShellBody: (body: any, contentType = '') => {
+        const contentTypeParameter = `-ContentType ${quotePowerShell(contentType)}`;
+
+        if (isFormData(contentType)) {
+            let form = `@{\n    'file' = Get-Item -Path ${quotePowerShell(String(body))}\n}`;
+            if (isPlainObject(body)) {
+                form = buildPowerShellHashtable(body);
+            }
+            return { code: `$form = ${form}\n\n`, parameters: ['-Form $form'] };
+        }
+
+        if (isFormUrlEncoded(contentType) && isPlainObject(body)) {
+            return {
+                code: `$body = ${buildPowerShellHashtable(body)}\n\n`,
+                parameters: [contentTypeParameter, '-Body $body'],
+            };
+        }
+
+        if (isPDF(contentType)) {
+            return {
+                code: '',
+                parameters: [contentTypeParameter, `-InFile ${quotePowerShell(String(body))}`],
+            };
+        }
+
+        let bodyText = stringifyOpenAPI(body, null, 2);
+        let bodyContentType = contentType;
+
+        if (isFormUrlEncoded(contentType) || isText(contentType) || isCSV(contentType)) {
+            bodyText = String(body);
+        } else if (isXML(contentType)) {
+            bodyText = convertBodyToXML(body);
+        } else if (isGraphQL(contentType)) {
+            // Set Content-Type to application/json for GraphQL, recommended by GraphQL spec
+            bodyContentType = 'application/json';
+        } else if (isYAML(contentType)) {
+            bodyText = yaml.dump(body);
+        }
+
+        const parameters = ['-Body $body'];
+        if (bodyContentType) {
+            parameters.unshift(`-ContentType ${quotePowerShell(bodyContentType)}`);
+        }
+
+        return { code: `$body = ${quotePowerShell(bodyText)}\n\n`, parameters };
+    },
 };
+
+// PowerShell also treats typographic single quotes as string delimiters.
+const POWERSHELL_PREFILL_OR_QUOTE_REGEX =
+    /\$\$__X-GITBOOK-PREFILL\[.+?\]__\$\$|['\u2018\u2019\u201A\u201B]/g;
+
+/**
+ * Wraps a value in a PowerShell single-quoted string, leaving prefill placeholders untouched.
+ */
+function quotePowerShell(value: string): string {
+    const escaped = value.replace(POWERSHELL_PREFILL_OR_QUOTE_REGEX, (match) => {
+        if (match.length === 1) {
+            return match + match;
+        }
+        return match;
+    });
+    return `'${escaped}'`;
+}
+
+/**
+ * Builds a PowerShell hashtable literal with single-quoted keys and values.
+ */
+function buildPowerShellHashtable(values: Record<string, unknown>): string {
+    const lines = Object.entries(values).map(
+        ([key, value]) => `    ${quotePowerShell(key)} = ${quotePowerShell(String(value))}`
+    );
+    return `@{\n${lines.join('\n')}\n}`;
+}
 
 /**
  * Converts a body to XML format
