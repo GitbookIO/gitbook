@@ -180,11 +180,13 @@ export interface GitBookDataFetcher {
     }): Promise<DataFetcherResponse<api.JSONDocument>>;
 
     /**
-     * Get the latest OpenAPI spec version content by its organization ID and slug.
+     * Get the OpenAPI spec version content by its organization ID, slug, and optional version.
      */
     getLatestOpenAPISpecVersionContent(params: {
         organizationId: string;
         slug: string;
+        /** Version ID or `info.version` to read, or the live version when omitted. */
+        version?: string;
     }): Promise<DataFetcherResponse<api.OpenAPISpecContent>>;
 
     /**

@@ -285,3 +285,59 @@ describe('renderIntegrationUi caching', () => {
         );
     });
 });
+
+describe('getLatestOpenAPISpecVersionContent', () => {
+    const content = {
+        filesystem: [],
+        urls: {
+            source: 'https://storage.example.com/spec.json',
+            public: null,
+        },
+    };
+
+    it('forwards the version query parameter for live and versioned reads', async () => {
+        const fetchMock = mock((_input: unknown) => Promise.resolve(Response.json(content)));
+        globalThis.fetch = fetchMock as unknown as typeof fetch;
+        const dataFetcher = createDataFetcher({ apiToken: 'site-token' });
+
+        await dataFetcher.getLatestOpenAPISpecVersionContent({
+            organizationId: 'org-1',
+            slug: 'petstore',
+        });
+        await dataFetcher.getLatestOpenAPISpecVersionContent({
+            organizationId: 'org-1',
+            slug: 'petstore',
+            version: '1.0.0',
+        });
+
+        expect(String(fetchMock.mock.calls[0]![0])).toBe(
+            'https://api.example.com/cache/v1/orgs/org-1/openapi/petstore/versions/latest/content'
+        );
+        expect(String(fetchMock.mock.calls[1]![0])).toBe(
+            'https://api.example.com/cache/v1/orgs/org-1/openapi/petstore/versions/latest/content?version=1.0.0'
+        );
+    });
+
+    it('forwards the version query parameter and tags the spec on site revision reads', async () => {
+        const fetchMock = mock((_input: unknown) => Promise.resolve(Response.json(content)));
+        globalThis.fetch = fetchMock as unknown as typeof fetch;
+        const dataFetcher = createDataFetcher({ apiToken: 'site-token' }).withSiteRevision({
+            organizationId: 'org-1',
+            siteId: 'site-1',
+            siteRevisionId: 'srev-1',
+        });
+
+        await dataFetcher.getLatestOpenAPISpecVersionContent({
+            organizationId: 'org-1',
+            slug: 'petstore',
+            version: 'oasv_abc',
+        });
+
+        expect(String(fetchMock.mock.calls[0]![0])).toBe(
+            'https://api.example.com/cache/v1/orgs/org-1/sites/site-1/revisions/srev-1/openapi/petstore/content?version=oasv_abc'
+        );
+        expect(cacheTag.mock.calls.flat()).toContain(
+            getCacheTag({ tag: 'openapi', organization: 'org-1', openAPISpec: 'petstore' })
+        );
+    });
+});

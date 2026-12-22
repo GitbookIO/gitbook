@@ -417,6 +417,7 @@ async function resolveContentRefTarget(
                 dataFetcher.getLatestOpenAPISpecVersionContent({
                     organizationId: context.organizationId,
                     slug: contentRef.spec,
+                    ...(contentRef.version !== undefined ? { version: contentRef.version } : {}),
                 })
             );
 
