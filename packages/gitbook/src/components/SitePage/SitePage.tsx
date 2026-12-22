@@ -27,7 +27,7 @@ import { UpdatesFilterProvider } from '@/components/DocumentView/UpdatesFilter';
 import { UpdatesFilterScript } from '@/components/DocumentView/UpdatesFilterScript';
 import { PageAside } from '@/components/PageAside';
 import { PageBody, PageCover } from '@/components/PageBody';
-import { getSpaceLanguage, tString } from '@/intl/server';
+import { getSpaceLanguage, toLanguageTag, tString } from '@/intl/server';
 import type { GitBookSiteContext } from '@/lib/context';
 import { getDataOrNull, getPageDocument } from '@/lib/data';
 import {
@@ -307,9 +307,14 @@ export async function generateSitePageMetadata(props: SitePageProps): Promise<Me
     }>(
         (acc, alt) => {
             if (alt.space?.language) {
-                acc.languages[alt.space.language] = URL.canParse(alt.href)
-                    ? alt.href
-                    : linker.toAbsoluteURL(alt.href);
+                const tag = toLanguageTag(alt.space.language);
+                const url = URL.canParse(alt.href) ? alt.href : linker.toAbsoluteURL(alt.href);
+                if (tag === alt.space.language) {
+                    acc.languages[tag] = url;
+                } else {
+                    // A formal `de` variant keeps `hreflang="de"` when both registers exist.
+                    acc.languages[tag] ??= url;
+                }
             } else {
                 acc.generic.push({
                     url: URL.canParse(alt.href) ? alt.href : linker.toAbsoluteURL(alt.href),

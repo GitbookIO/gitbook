@@ -17,7 +17,7 @@ export const DEFAULT_LOCALE = 'en' satisfies TranslationLocale;
  */
 export function getContentLocale(context: GitBookAnyContext): string {
     if (context.locale) {
-        return context.locale;
+        return toLanguageTag(context.locale);
     }
 
     const customization = 'site' in context ? context.customization : null;
@@ -26,6 +26,17 @@ export function getContentLocale(context: GitBookAnyContext): string {
     }
 
     return DEFAULT_LOCALE;
+}
+
+/**
+ * Convert a space language to the language tag to expose in HTML.
+ */
+export function toLanguageTag(language: string): string {
+    // `de-informal` is a register of German, not a BCP-47 tag.
+    if (language === 'de-informal') {
+        return 'de';
+    }
+    return language;
 }
 
 /**
