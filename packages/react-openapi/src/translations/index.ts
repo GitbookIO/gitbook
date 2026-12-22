@@ -14,6 +14,7 @@ export * from './types';
 export const translations = {
     en,
     de,
+    'de-informal': de,
     es,
     'es-mx': es,
     'es-419': es,

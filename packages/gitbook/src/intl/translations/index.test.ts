@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test';
 import { TRANSLATION_LANGUAGE_ENUM } from '@gitbook/api';
 import { checkIsValidLocale } from '@gitbook/react-openapi';
 
+import { de } from './de';
 import { es } from './es';
 import { fr } from './fr';
 import { isAvailableLanguage, languageLocales, languages, loadLanguage } from './index';
@@ -60,5 +61,24 @@ describe('regional language variants', () => {
 
         expect(language).toEqual({ ...base, ...languages[locale] });
         expect(language.locale).toBe(locale);
+    });
+});
+
+describe('informal German', () => {
+    it('loads with its own metadata and the same keys as formal German', async () => {
+        const language = await loadLanguage('de-informal');
+
+        expect(language).toMatchObject(languages['de-informal']);
+        expect(Object.keys(language)).toEqual(Object.keys(de));
+        expect(language.ai_chat_context_title).not.toBe(de.ai_chat_context_title);
+    });
+
+    it('never addresses the reader formally', async () => {
+        const language = await loadLanguage('de-informal');
+        const formal = Object.values(language).filter((value) =>
+            /\b(Sie|Ihnen|Ihr(e[mnrs]?)?)\b/.test(value)
+        );
+
+        expect(formal).toEqual([]);
     });
 });
