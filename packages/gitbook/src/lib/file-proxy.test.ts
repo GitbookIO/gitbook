@@ -76,12 +76,11 @@ describe('getFileURL', () => {
     it('links to the source revision of a space with computed content', async () => {
         const context = {
             ...siteContext(SiteVisibility.VisitorAuth),
-            revision: { id: 'computed_rev-1_abc', type: 'computed', sourceRevision: 'rev-1' },
+            revision: { id: 'computed_rev-1_abc' },
         } as unknown as GitBookAnyContext;
 
         const url = await getFileURL(context, pdf);
         const token = getFileProxyToken(new URL(url).pathname.slice('/section'.length));
-        // The API reads no computed revision by its ID.
         expect(await decryptFileProxyToken(token ?? '')).toMatchObject({ revisionId: 'rev-1' });
     });
 

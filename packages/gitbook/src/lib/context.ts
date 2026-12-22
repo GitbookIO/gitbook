@@ -185,7 +185,10 @@ export type GitBookSpaceContext = GitBookBaseContext & {
     /** Revision of the space. */
     revision: Revision;
 
-    /** Identifier of the revision. Could be different than `revision.id` when using computed. */
+    /**
+     * Identifier of the revision to read from the API. Could be different than `revision.id`,
+     * which can be the ID of a computed revision that the API refuses.
+     */
     revisionId: string;
 
     /** Share key of the space. */
