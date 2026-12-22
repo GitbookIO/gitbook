@@ -11,7 +11,10 @@ import { Card } from '@/components/primitives';
 import { getDataOrNull } from '@/lib/data';
 import { tcls } from '@/lib/tailwind';
 
-export async function Embed(props: BlockProps<gitbookAPI.DocumentBlockEmbed>) {
+// TODO: Use `DocumentBlockEmbed` once the `@gitbook/api` package includes its `meta`.
+type EmbedBlock = gitbookAPI.DocumentBlockEmbed & Pick<gitbookAPI.DocumentBlockIntegration, 'meta'>;
+
+export async function Embed(props: BlockProps<EmbedBlock>) {
     const { block, context, ...otherProps } = props;
 
     if (!context.contentContext) {
@@ -48,7 +51,7 @@ export async function Embed(props: BlockProps<gitbookAPI.DocumentBlockEmbed>) {
                 <IntegrationBlock
                     {...otherProps}
                     context={context}
-                    block={createIntegrationBlock(block.data.url, embed.integration, embed.block)}
+                    block={createIntegrationBlock(block, embed.integration, embed.block)}
                 />
             ) : (
                 <Card
@@ -87,10 +90,11 @@ function lazyLoadIframes(html: string): string {
  * Create an integration block with an unfurl action from the GitBook Embed response.
  */
 function createIntegrationBlock(
-    url: string,
+    embed: EmbedBlock,
     integration: string,
     block: gitbookAPI.IntegrationBlock
 ): gitbookAPI.DocumentBlockIntegration {
+    const { url } = embed.data;
     return {
         object: 'block',
         type: 'integration',
@@ -105,5 +109,6 @@ function createIntegrationBlock(
             },
             url,
         },
+        meta: embed.meta,
     };
 }
