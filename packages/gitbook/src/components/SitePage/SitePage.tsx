@@ -506,6 +506,7 @@ async function loadSitePageContent(
 
     const iconStyle = getCustomizationIconStyle(customization);
     const iconSources = await getInlineIconSources(
+        context,
         getContentInlineIconSourceRequests({
             iconStyle,
             document,

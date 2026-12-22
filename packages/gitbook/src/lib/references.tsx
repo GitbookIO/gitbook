@@ -14,6 +14,11 @@ import type {
     Space,
     TranslationLanguage,
 } from '@gitbook/api';
+import { IconsProvider } from '@gitbook/icons';
+import {
+    isOrganizationIconName,
+    type OrganizationIconName,
+} from '@gitbook/icons/organizationIcons';
 import type { Filesystem } from '@gitbook/openapi-parser';
 
 import { getGitBookAppHref } from './app';
@@ -53,6 +58,7 @@ import {
     getRevisionReusableContent,
     ignoreDataThrownError,
 } from '@/lib/data';
+import { getInlineIconSources } from '@/lib/icons/inline';
 import { type GitBookLinker, createLinker, linkerWithAbsoluteURLs } from '@/lib/links';
 
 // The spaces of each site with the repository directory they own.
@@ -71,6 +77,8 @@ export interface ResolvedContentRef {
     emoji?: string;
     /** The content ref's ancestors */
     ancestors?: { icon?: React.ReactNode; label: string; href?: string }[];
+    /** Names of the organization icons that `icon` and `ancestors` render */
+    organizationIcons?: OrganizationIconName[];
     /** URL to open for the content ref */
     href: string;
     /**
@@ -308,6 +316,9 @@ async function resolveContentRefTarget(
                 text,
                 subText: page.description,
                 ancestors: ancestors,
+                organizationIcons: [page, ...(resolvePageResult?.ancestors ?? [])]
+                    .map((entry) => entry.icon ?? '')
+                    .filter(isOrganizationIconName),
                 emoji,
                 icon,
                 page,
@@ -635,7 +646,7 @@ async function resolveContentRefInSpace(
             return null;
         }
 
-        const resolved = await resolveContentRef(contentRef, ctx.spaceContext, options);
+        const resolved = await resolveContentRefWithIcons(contentRef, ctx.spaceContext, options);
 
         if (!resolved) {
             return null;
@@ -679,6 +690,37 @@ async function resolveContentRefInSpace(
 }
 
 /**
+ * Resolve a content reference with the context of another space. It provides the organization icons
+ * of the target, as the layout only provides those of the current space.
+ */
+async function resolveContentRefWithIcons(
+    contentRef: ContentRef,
+    context: GitBookSpaceContext,
+    options: ResolveContentRefOptions
+): Promise<ResolvedContentRef | null> {
+    const resolved = await resolveContentRef(contentRef, context, options);
+    if (!resolved?.organizationIcons?.length) {
+        return resolved;
+    }
+
+    const iconSources = await getInlineIconSources(
+        context,
+        resolved.organizationIcons.map((icon) => ({ icon }))
+    );
+    const provide = (icon: React.ReactNode) =>
+        icon ? <IconsProvider iconSources={iconSources}>{icon}</IconsProvider> : icon;
+
+    return {
+        ...resolved,
+        icon: provide(resolved.icon),
+        ancestors: resolved.ancestors?.map((ancestor) => ({
+            ...ancestor,
+            icon: provide(ancestor.icon),
+        })),
+    };
+}
+
+/**
  * Resolve a Git page ref to the page of the site space owning its path.
  */
 async function resolveGitPageRef(
@@ -717,7 +759,11 @@ async function resolveGitPageRef(
         const resolvedRef: ContentRef = ref.anchor
             ? { kind: 'anchor', space: space.id, page: page.id, anchor: ref.anchor }
             : { kind: 'page', space: space.id, page: page.id };
-        const resolved = await resolveContentRef(resolvedRef, targetContext.spaceContext, options);
+        const resolved = await resolveContentRefWithIcons(
+            resolvedRef,
+            targetContext.spaceContext,
+            options
+        );
         if (!resolved) {
             return null;
         }

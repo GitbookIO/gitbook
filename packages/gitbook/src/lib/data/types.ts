@@ -1,4 +1,5 @@
 import type * as api from '@gitbook/api';
+import type { InlineIconSource } from '@gitbook/icons/IconSources';
 
 export type DataFetcherErrorData = {
     code: number;
@@ -198,6 +199,13 @@ export interface GitBookDataFetcher {
         siteShareKey: string | undefined;
         source: string;
     }): Promise<DataFetcherResponse<{ redirect: api.SiteRedirect | null; target: string }>>;
+
+    /**
+     * Get the icons that an organization added to its own set, by name.
+     */
+    getOrganizationIconSources(params: {
+        organizationId: string;
+    }): Promise<DataFetcherResponse<Record<string, InlineIconSource>>>;
 
     /**
      * Get an embed by its URL.
