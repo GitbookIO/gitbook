@@ -14,6 +14,7 @@ export async function GET(
     const { context } = await getDynamicSiteContext(await params);
     const noLoginFallbackURL = context.linker.toAbsoluteURL(context.linker.toPathInSite(''));
     const loginURL = resolveUpstreamAuthURL({
+        sharedSiteURL: context.shareKey ? noLoginFallbackURL : undefined,
         siteAuthURL: context.site.urls.login,
         location: request.nextUrl.searchParams.get('location'),
     });
