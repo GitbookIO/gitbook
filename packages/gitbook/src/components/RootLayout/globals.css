@@ -21,6 +21,11 @@
   ::file-selector-button {
     border-color: var(--color-gray-200, currentcolor);
   }
+
+  ::highlight(search) {
+    background-color: rgb(var(--primary-5));
+    color: rgb(var(--contrast-primary-5));
+  }
 }
 
 @utility no-scrollbar {
@@ -127,6 +132,39 @@
 
   @apply theme-gradient:bg-gradient-primary;
   @apply theme-gradient-tint:bg-gradient-tint;
+}
+
+/* Moves content down by as much of the footer as is on screen, cancelling out a full-height sticky
+   parent being pushed up by the footer. A transform on a scroll timeline runs on the compositor. */
+@keyframes footer-counter-scroll {
+  to {
+    transform: translateY(100vh);
+  }
+}
+
+/* Shrinks a scroll container by the same amount, so its scrollbar and scroll range end at the clip.
+   This runs on the main thread, but what is on screen is still placed by sticky positioning and the clip. */
+@keyframes footer-counter-space {
+  to {
+    margin-bottom: 100vh;
+  }
+}
+
+@utility animate-footer-counter-scroll {
+  @supports (timeline-scope: none) {
+    animation: footer-counter-scroll linear both;
+    animation-timeline: --site-footer;
+    /* Same length as the keyframe's translation: 1px per pixel scrolled past the footer's top */
+    animation-range: entry 0px entry 100vh;
+  }
+}
+
+@utility animate-footer-counter-space {
+  @supports (timeline-scope: none) {
+    animation: footer-counter-space linear both;
+    animation-timeline: --site-footer;
+    animation-range: entry 0px entry 100vh;
+  }
 }
 
 @utility elevate-link {
@@ -285,6 +323,12 @@ html {
   /** Ensure PDF export and print correctly displays the background colors */
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
+
+  timeline-scope: --site-footer;
+}
+
+[data-gb-site-footer] {
+  view-timeline: --site-footer;
 }
 html.dark {
   color-scheme: dark light;
@@ -297,6 +341,13 @@ html[data-ai-chat-resizing="true"] {
 }
 html[data-ai-chat-resizing="true"] * {
   transition-duration: 0s !important;
+}
+
+/** Lock the page under the open full-screen search: tied to the popup, so leaving the search by any route unlocks it */
+html:has([data-search-full-screen][data-open]) {
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- single-value overflow is universal; doiuse flags the whole css-overflow feature */
+  overflow-y: hidden;
+  scrollbar-gutter: stable;
 }
 
 html.announcement-hidden [data-gb-announcement-banner] {

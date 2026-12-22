@@ -69,11 +69,11 @@ describe('CORS', () => {
 
     // On a customer custom domain with 3+ labels, requests from the parent
     // domain, sibling subdomains and deeper subdomains are all allowed.
-    describe('on a customer custom domain (docs.snyk.io)', () => {
-        const TEST_URL = getContentTestURL('https://docs.snyk.io');
+    describe('on a customer custom domain (docs.nexthink.com)', () => {
+        const TEST_URL = getContentTestURL('https://docs.nexthink.com');
 
         it('should allow a request from the exact same hostname', async () => {
-            const origin = 'https://docs.snyk.io';
+            const origin = 'https://docs.nexthink.com';
             const response = await fetch(TEST_URL, {
                 headers: { Origin: origin },
             });
@@ -84,7 +84,7 @@ describe('CORS', () => {
         });
 
         it('should allow a request from a sibling subdomain', async () => {
-            const origin = 'https://learn.snyk.io';
+            const origin = 'https://learn.nexthink.com';
             const response = await fetch(TEST_URL, {
                 headers: { Origin: origin },
             });
@@ -94,7 +94,7 @@ describe('CORS', () => {
         });
 
         it('should allow a request from the bare parent domain', async () => {
-            const origin = 'https://snyk.io';
+            const origin = 'https://nexthink.com';
             const response = await fetch(TEST_URL, {
                 headers: { Origin: origin },
             });
@@ -113,9 +113,9 @@ describe('CORS', () => {
         });
 
         it('should reject a hostname that only suffix-matches the parent', async () => {
-            // `notsnyk.io` ends with `snyk.io` as a string but is not a subdomain of `snyk.io`.
+            // `notnexthink.com` ends with `nexthink.com` as a string but is not a subdomain of `nexthink.com`.
             const response = await fetch(TEST_URL, {
-                headers: { Origin: 'https://notsnyk.io' },
+                headers: { Origin: 'https://notnexthink.com' },
             });
 
             expect(response.status).toBe(200);

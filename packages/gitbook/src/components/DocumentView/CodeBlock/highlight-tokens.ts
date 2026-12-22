@@ -8,6 +8,7 @@ import {
     type DocumentInlineAnnotation,
 } from '@gitbook/api';
 
+import type { AnnotationKind } from '@/lib/document';
 import { nullIfNever } from '@/lib/typescript';
 
 // Split from `./highlight` so client code can use these helpers without dragging Shiki's engine
@@ -39,7 +40,12 @@ export type HighlightLine = {
 export type HighlightToken =
     | { type: 'plain'; content: string }
     | { type: 'shiki'; token: ThemedToken }
-    | { type: 'annotation'; body: React.ReactNode; children: HighlightToken[] };
+    | {
+          type: 'annotation';
+          body: React.ReactNode;
+          kind: AnnotationKind;
+          children: HighlightToken[];
+      };
 
 export type InlineIndexed = { inline: any; start: number; end: number };
 
@@ -48,6 +54,7 @@ export type PositionedToken = ThemedToken & { start: number; end: number };
 export type RenderedInline = {
     inline: InlineIndexed;
     body: React.ReactNode;
+    kind: AnnotationKind;
 };
 
 /**
@@ -226,6 +233,7 @@ export function matchTokenAndInlines(
         result.push({
             type: 'annotation',
             body: inline.body,
+            kind: inline.kind,
             children,
         });
 

@@ -7,7 +7,7 @@ import type {
 
 import { dereferenceFilesystem } from './dereference';
 import type { OpenAPIOperationData, OpenAPISecurityScope } from './types';
-import { checkIsReference, readMcpUrl } from './utils';
+import { checkIsReference, isHttpMethod, readMcpUrl } from './utils';
 
 export { fromJSON, toJSON } from 'flatted';
 
@@ -179,10 +179,14 @@ function getOperationByPathAndMethod(
         return null;
     }
     const normalizedMethod = method.toLowerCase();
-    if (!pathObject[normalizedMethod]) {
+    if (!isHttpMethod(normalizedMethod)) {
         return null;
     }
-    return pathObject[normalizedMethod];
+    const operation = pathObject[normalizedMethod];
+    if (!operation || typeof operation !== 'object' || Array.isArray(operation)) {
+        return null;
+    }
+    return operation;
 }
 
 /**

@@ -2,6 +2,7 @@ import { describe, expect, it, mock } from 'bun:test';
 
 import type { Revision, RevisionPageDocument, SiteSpace, Space } from '@gitbook/api';
 
+import { fromPageMarkdown, toPageMarkdown } from './markdownPage';
 import { resolveContentRef, resolveStringContentRef } from './references';
 import type { GitBookAnyContext } from '@/lib/context';
 import type { GitBookDataFetcher } from '@/lib/data';
@@ -111,6 +112,15 @@ describe('resolveStringContentRef', () => {
                 spec: 'spec-v1',
             },
         },
+        {
+            label: 'a Git page ref',
+            input: '/git-page/docs/api/my%20page%231.md#step%201',
+            expected: {
+                kind: 'git-page',
+                path: 'docs/api/my page#1.md',
+                anchor: 'step 1',
+            },
+        },
     ])('parses $label', ({ input, expected }) => {
         // @ts-expect-error
         expect(resolveStringContentRef(input)).toEqual(expected);
@@ -136,6 +146,10 @@ describe('resolveStringContentRef', () => {
         {
             label: 'an OpenAPI path with nested segments',
             input: '/openapi/spec/v1',
+        },
+        {
+            label: 'a site path under git/',
+            input: '/git/branching',
         },
     ])('returns null for $label', ({ input }) => {
         expect(resolveStringContentRef(input)).toBeNull();
@@ -762,7 +776,7 @@ describe('resolveContentRef for direct space links', () => {
     });
 });
 
-describe('repository page links', () => {
+describe('git-page links', () => {
     function fixture(
         options: {
             denied?: boolean;
@@ -791,6 +805,7 @@ describe('repository page links', () => {
                 options.gitSync === null
                     ? undefined
                     : (options.gitSync ?? {
+                          parentInstallationId: 'site',
                           url: 'https://github.com/acme/docs/tree/main',
                           installationProjectDirectory: 'api',
                       }),
@@ -823,7 +838,7 @@ describe('repository page links', () => {
         }));
         const context = {
             organizationId: 'org',
-            site: { id: 'site' },
+            site: { id: 'site', urls: { published: 'https://docs.example.com/' } },
             space: { id: 'source', revision: 'source-main' },
             revision: { pages: [] },
             revisionId: 'source-main',
@@ -840,11 +855,12 @@ describe('repository page links', () => {
     }
 
     const ref = {
-        kind: 'url' as const,
-        url: 'https://github.com/acme/docs/tree/main/api/auth.md#tokens',
+        kind: 'git-page' as const,
+        path: 'api/auth.md',
+        anchor: 'tokens',
     };
 
-    it('renders a matching repository URL as a site page link with its anchor', async () => {
+    it('renders a matching Git page ref as a site page link with its anchor', async () => {
         const { context, getRevision } = fixture();
         const result = await resolveContentRef(ref, context);
         expect(result?.href).toBe('/api/authentication#tokens');
@@ -861,16 +877,28 @@ describe('repository page links', () => {
             revisionId: 'target-main',
             metadata: true,
         });
-        expect(ref.kind).toBe('url');
     });
 
-    it('preserves asset URLs that do not match a page', async () => {
+    it('keeps repository URLs as external links', async () => {
+        const { context, getRevision } = fixture();
+        const url = 'https://github.com/acme/docs/tree/main/api/auth.md#tokens';
+        const result = await resolveContentRef({ kind: 'url', url }, context);
+        expect(result).toEqual({
+            href: url,
+            imageURL: url,
+            text: url,
+            active: false,
+            external: true,
+        });
+        expect(getRevision).not.toHaveBeenCalled();
+    });
+
+    it('flags only URLs outside the site as external', async () => {
         const { context } = fixture();
-        const assetRef = {
-            kind: 'url' as const,
-            url: ref.url.replace('auth.md#tokens', 'diagram.png'),
-        };
-        expect((await resolveContentRef(assetRef, context))?.href).toBe(assetRef.url);
+        const isExternal = async (url: string) =>
+            (await resolveContentRef({ kind: 'url', url }, context))?.external;
+        expect(await isExternal('https://docs.example.com/other-space/page')).toBe(false);
+        expect(await isExternal('https://example.com/other-space/page')).toBe(true);
     });
 
     it('resolves a link to a folder with a dot in its name to its README page', async () => {
@@ -878,7 +906,7 @@ describe('repository page links', () => {
         expect(
             (
                 await resolveContentRef(
-                    { kind: 'url', url: ref.url.replace('auth.md', '11.8') },
+                    { kind: 'git-page', path: 'api/11.8', anchor: 'tokens' },
                     context
                 )
             )?.href
@@ -890,7 +918,7 @@ describe('repository page links', () => {
         expect(
             (
                 await resolveContentRef(
-                    { kind: 'url', url: ref.url.replace('auth.md', 'Auth.MARKDOWN') },
+                    { kind: 'git-page', path: 'api/Auth.MARKDOWN', anchor: 'tokens' },
                     context
                 )
             )?.href
@@ -899,31 +927,20 @@ describe('repository page links', () => {
 
     it('resolves a space syncing from the repository root', async () => {
         const { context } = fixture({
-            gitSync: { url: 'https://github.com/acme/docs/tree/main' },
+            gitSync: {
+                parentInstallationId: 'site',
+                url: 'https://github.com/acme/docs/tree/main',
+            },
         });
         expect((await resolveContentRef(ref, context))?.href).toBe('/api/authentication#tokens');
     });
 
-    it('resolves a space whose Git Sync was removed from its remembered project URL', async () => {
+    it('resolves a space whose Git Sync was removed from its remembered directory', async () => {
         const { context } = fixture({
             gitSync: null,
-            previousGitSync: { url: 'https://github.com/acme/docs/tree/main/api' },
+            previousGitSync: { projectDirectory: 'api' },
         });
         expect((await resolveContentRef(ref, context))?.href).toBe('/api/authentication#tokens');
-    });
-
-    it('decodes the anchor of the repository URL', async () => {
-        const { context } = fixture();
-        const result = await resolveContentRef(
-            { kind: 'url', url: ref.url.replace('#tokens', '#access%20tokens') },
-            context
-        );
-        expect(result?.resolvedRef).toEqual({
-            kind: 'anchor',
-            space: 'target',
-            page: 'target-page',
-            anchor: 'access tokens',
-        });
     });
 
     it('reads only the matching space in a 500-space site', async () => {
@@ -952,30 +969,35 @@ describe('repository page links', () => {
     });
 
     it.each([{ denied: true }, { missing: true }, { draft: true }])(
-        'preserves the fallback for unavailable content: %j',
+        'returns null for unavailable content: %j',
         async (state) => {
             const { context } = fixture(state);
-            const result = await resolveContentRef(ref, context);
-            expect(result).toEqual({ href: ref.url, text: ref.url, active: false });
+            expect(await resolveContentRef(ref, context)).toBeNull();
         }
     );
 
-    it('does not fetch revisions for a different repository or branch', async () => {
-        const { context, getRevision } = fixture();
-        for (const url of [
-            ref.url.replace('/main/', '/preview/'),
-            ref.url.replace('/acme/', '/other/'),
-        ]) {
-            expect((await resolveContentRef({ kind: 'url', url }, context))?.href).toBe(url);
-        }
-        expect(getRevision).not.toHaveBeenCalled();
+    it('resolves a Git page ref in published Markdown', async () => {
+        const { context } = fixture({
+            gitSync: null,
+            previousGitSync: { projectDirectory: 'api' },
+        });
+        const markdown = '[Tokens](/git-page/api/auth.md#tokens)\n';
+        expect(toPageMarkdown(await fromPageMarkdown(context, { markdown, pagePath: '' }))).toBe(
+            `[Tokens](${context.linker.toAbsoluteURL('/api/authentication#tokens')})\n`
+        );
     });
 
-    it('resolves the unchanged stored URL when the target becomes available', async () => {
-        const state = { missing: true };
-        const { context } = fixture(state);
-        expect((await resolveContentRef(ref, context))?.href).toBe(ref.url);
-        state.missing = false;
-        expect((await resolveContentRef(ref, context))?.href).toBe('/api/authentication#tokens');
+    it('does not take the current page for a target page with the same id', async () => {
+        const { context } = fixture({
+            gitSync: null,
+            previousGitSync: { projectDirectory: 'api' },
+        });
+        const source = { ...context, page: { id: 'target-page', title: 'Source', path: 'source' } };
+        const result = await resolveContentRef(
+            { kind: 'git-page', path: 'api/auth.md' },
+            source as GitBookAnyContext
+        );
+        expect(result?.href).toBe('/api/authentication');
+        expect(result?.text).toBe('Authentication');
     });
 });

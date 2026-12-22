@@ -1,5 +1,6 @@
 import type { JSONDocument } from '@gitbook/api';
 
+import { CONTENT_STYLE } from '../layout';
 import { BlockSkeleton } from './Block';
 import { Blocks } from './Blocks';
 import type { GitBookAnyContext } from '@/lib/context';
@@ -114,7 +115,7 @@ export function DocumentViewSkeleton(props: { document: JSONDocument; blockStyle
                     style={[
                         'mx-auto w-full decoration-primary/6',
                         block.data && 'fullWidth' in block.data && block.data.fullWidth
-                            ? 'max-w-6xl'
+                            ? CONTENT_STYLE
                             : 'max-w-3xl',
                         blockStyle,
                     ]}

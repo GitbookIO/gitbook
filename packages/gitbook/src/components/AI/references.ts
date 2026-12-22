@@ -28,14 +28,10 @@ export type TextReference = BaseAIChatReference & {
 export type AIChatReference = CodeBlockReference | PageReference | TextReference;
 
 /**
- * Serialize the staged references into a preamble prepended to the user's message,
+ * Serialize the staged references into a message sent just before the user's message,
  * so the assistant is informed about the context the user is referring to.
  */
 export function serializeReferences(refs: AIChatReference[]): string {
-    if (refs.length === 0) {
-        return '';
-    }
-
     const sections: string[] = [];
 
     const pageRefs = refs.filter((ref): ref is PageReference => ref.type === 'page');
@@ -53,11 +49,7 @@ export function serializeReferences(refs: AIChatReference[]): string {
         sections.push(serializeTextReferences(textRefs));
     }
 
-    if (sections.length === 0) {
-        return '';
-    }
-
-    return `${sections.join('\n\n')}\n\n---\n\n`;
+    return sections.join('\n\n');
 }
 
 function serializePageReferences(refs: PageReference[]): string {

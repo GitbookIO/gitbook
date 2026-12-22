@@ -7,7 +7,8 @@ import { HoverCard, HoverCardRoot, HoverCardTrigger, StyledLink } from '../../pr
 import { tcls } from '@/lib/tailwind';
 
 export function InlineLinkTooltip(props: {
-    isExternal: boolean;
+    /** Whether the target is a URL, which can be long and needs to wrap. */
+    isURL: boolean;
     breadcrumbs: { href?: string; label: string; icon?: React.ReactNode }[];
     target: {
         text: string;
@@ -16,7 +17,7 @@ export function InlineLinkTooltip(props: {
     };
     children: React.ReactNode;
 }) {
-    const { isExternal, target, breadcrumbs, children } = props;
+    const { isURL, target, breadcrumbs, children } = props;
 
     return (
         <HoverCardRoot>
@@ -59,7 +60,7 @@ export function InlineLinkTooltip(props: {
                     <div
                         className={tcls(
                             'flex gap-2 leading-snug',
-                            isExternal && 'wrap-anywhere text-sm'
+                            isURL && 'wrap-anywhere text-sm'
                         )}
                     >
                         {target.icon ? (

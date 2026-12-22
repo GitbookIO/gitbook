@@ -57,10 +57,17 @@ export function toNonEmbedLink(href: string) {
  * known here, so any prefix matches. A false positive only costs the link its prefetch.
  */
 export function isSiteAuthLink(href: string) {
-    const baseURL = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
-    if (!URL.canParse?.(href, baseURL)) {
-        return false;
-    }
+    return /\/~gitbook\/auth\/(login|logout)\/?$/.test(getLinkPathname(href));
+}
 
-    return /\/~gitbook\/auth\/(login|logout)\/?$/.test(new URL(href, baseURL).pathname);
+/**
+ * Check if a link points to a file served by the site's `~gitbook/file` route.
+ */
+export function isSiteFileLink(href: string) {
+    return /\/~gitbook\/file\/[\w-]+\/[^/]+\/?$/.test(getLinkPathname(href));
+}
+
+function getLinkPathname(href: string) {
+    const baseURL = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
+    return URL.canParse?.(href, baseURL) ? new URL(href, baseURL).pathname : '';
 }

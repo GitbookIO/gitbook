@@ -100,10 +100,9 @@ export const GITBOOK_INTEGRATIONS_HOST =
     process.env.GITBOOK_INTEGRATIONS_HOST || 'integrations.gitbook.com';
 
 /**
- * Hostname serving integration-rendered content (e.g. WebFrames), isolated from the
- * cookie-bearing integrations origin to remediate stored-XSS on the main origin.
- * Defaults to `GITBOOK_INTEGRATIONS_HOST` until a distinct content origin is configured,
- * which keeps behavior unchanged.
+ * Base hostname serving per-integration rendered content origins (`<label>.<host>`),
+ * isolated from the cookie-bearing integrations origin and from sibling integrations.
+ * Defaults to `GITBOOK_INTEGRATIONS_HOST` until a distinct content domain is configured.
  */
 export const GITBOOK_INTEGRATIONS_CONTENT_HOST =
     process.env.GITBOOK_INTEGRATIONS_CONTENT_HOST || GITBOOK_INTEGRATIONS_HOST;
@@ -146,6 +145,12 @@ export const GITBOOK_ICONS_TOKEN = process.env.GITBOOK_ICONS_TOKEN;
  * Secret used to validate requests from the GitBook app.
  */
 export const GITBOOK_SECRET = process.env.GITBOOK_SECRET ?? null;
+
+/**
+ * Secret used to encrypt the links to files of sites that aren't public. Kept apart from
+ * `GITBOOK_SECRET` so rotating that one doesn't break the file links of cached pages.
+ */
+export const GITBOOK_FILE_PROXY_SECRET = process.env.GITBOOK_FILE_PROXY_SECRET ?? null;
 
 /**
  * Shared secret used to sign server-to-server requests to the sites OAuth server consent endpoints.

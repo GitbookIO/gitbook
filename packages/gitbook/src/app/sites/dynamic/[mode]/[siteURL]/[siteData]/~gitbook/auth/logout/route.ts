@@ -39,6 +39,7 @@ export async function GET(
 
     const noLogoutFallbackURL = context.linker.toAbsoluteURL(context.linker.toPathInSite(''));
     const logoutURL = resolveUpstreamAuthURL({
+        sharedSiteURL: context.shareKey ? noLogoutFallbackURL : undefined,
         siteAuthURL: context.site.urls.logout,
         // Default the location to the site root, so the upstream logout can send the visitor back
         // to the site. On a site behind visitor auth, coming back re-enters the login flow and

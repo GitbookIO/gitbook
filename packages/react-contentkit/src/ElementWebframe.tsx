@@ -25,13 +25,19 @@ export function ElementWebframe(props: ContentKitClientElementProps<ContentKitWe
     const readyRef = React.useRef(false);
     const messagesQueueRef = React.useRef<object[]>([]);
 
+    // Discard pending messages and readiness when a reused webframe switches source URL.
+    React.useEffect(() => {
+        readyRef.current = false;
+        messagesQueueRef.current = [];
+    }, [element.source.url]);
+
     const sendMessage = React.useCallback(
         (message: object) => {
             const target = parseWebframeUrl(element.source.url);
 
             // For security reasons, only iframe from our integrations domains are allowed
             // to send and receive messages
-            if (!target || !renderer.security.firstPartyDomains.includes(target.host)) {
+            if (!target || !isFirstPartyHost(target.host, renderer.security.firstPartyDomains)) {
                 return;
             }
 
@@ -66,7 +72,7 @@ export function ElementWebframe(props: ContentKitClientElementProps<ContentKitWe
 
             // Require an exact origin match against the webframe source URL on a trusted domain.
             if (
-                !renderer.security.firstPartyDomains.includes(target.host) ||
+                !isFirstPartyHost(target.host, renderer.security.firstPartyDomains) ||
                 event.origin !== target.origin
             ) {
                 return;
@@ -251,6 +257,14 @@ function resolveWebframeState(
 }
 
 /**
+ * Match a normalized URL host against configured first-party domains.
+ */
+function isFirstPartyHost(host: string, firstPartyDomains: string[]): boolean {
+    const normalized = host.toLowerCase();
+    return firstPartyDomains.some((domain) => domain.toLowerCase() === normalized);
+}
+
+/**
  * Parse a webframe URL safely without throwing on malformed input.
  */
 function parseWebframeUrl(url: string): URL | null {
@@ -312,7 +326,7 @@ async function resolveClientContexts(
     sourceUrl: string
 ) {
     return await Promise.all([
-        clientContext?.getVisitorContext?.(),
+        clientContext?.getVisitorContext?.(sourceUrl),
         clientContext?.getPageContext?.(sourceUrl),
     ]);
 }

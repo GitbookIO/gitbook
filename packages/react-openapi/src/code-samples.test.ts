@@ -715,3 +715,124 @@ describe('http code sample generator', () => {
         );
     });
 });
+
+describe('powershell code sample generator', () => {
+    const generator = codeSampleGenerators.find((g) => g.id === 'powershell');
+
+    expect(generator).toBeDefined();
+
+    const generate = (headers: Record<string, string>, body?: unknown) =>
+        generator?.generate({
+            method: 'POST',
+            url: { origin: exampleEndpointUrl.origin, path: exampleEndpointUrl.pathname },
+            headers,
+            body,
+        });
+
+    it('should pass Content-Type with -ContentType and other headers with -Headers', () => {
+        const output = generator?.generate({
+            method: 'GET',
+            url: { origin: exampleEndpointUrl.origin, path: exampleEndpointUrl.pathname },
+            headers: {
+                Authorization: 'Bearer token',
+                'Content-Type': 'application/json',
+            },
+        });
+
+        expect(output).toBe(
+            "$headers = @{\n    'Authorization' = 'Bearer token'\n}\n\n$response = Invoke-RestMethod `\n    -Uri 'https://example.com/path' `\n    -Method GET `\n    -Headers $headers `\n    -ContentType 'application/json'"
+        );
+    });
+
+    it('should format application/json body properly', () => {
+        expect(generate({ 'Content-Type': 'application/json' }, { key: 'value' })).toBe(
+            "$body = '{\n  \"key\": \"value\"\n}'\n\n$response = Invoke-RestMethod `\n    -Uri 'https://example.com/path' `\n    -Method POST `\n    -ContentType 'application/json' `\n    -Body $body"
+        );
+    });
+
+    it('should preserve falsy JSON bodies such as false and 0', () => {
+        expect(generate({ 'Content-Type': 'application/json' }, false)).toBe(
+            "$body = 'false'\n\n$response = Invoke-RestMethod `\n    -Uri 'https://example.com/path' `\n    -Method POST `\n    -ContentType 'application/json' `\n    -Body $body"
+        );
+        expect(generate({ 'Content-Type': 'application/json' }, 0)).toBe(
+            "$body = '0'\n\n$response = Invoke-RestMethod `\n    -Uri 'https://example.com/path' `\n    -Method POST `\n    -ContentType 'application/json' `\n    -Body $body"
+        );
+    });
+
+    it('should format application/x-www-form-urlencoded body properly', () => {
+        expect(
+            generate({ 'Content-Type': 'application/x-www-form-urlencoded' }, { key: 'value' })
+        ).toBe(
+            "$body = @{\n    'key' = 'value'\n}\n\n$response = Invoke-RestMethod `\n    -Uri 'https://example.com/path' `\n    -Method POST `\n    -ContentType 'application/x-www-form-urlencoded' `\n    -Body $body"
+        );
+    });
+
+    it('should format multipart/form-data body properly', () => {
+        expect(generate({ 'Content-Type': 'multipart/form-data' }, { key: 'value' })).toBe(
+            "$form = @{\n    'key' = 'value'\n}\n\n$response = Invoke-RestMethod `\n    -Uri 'https://example.com/path' `\n    -Method POST `\n    -Form $form"
+        );
+    });
+
+    it('should convert json to xml body properly', () => {
+        expect(generate({ 'Content-Type': 'application/xml' }, '{ "key": "value" }')).toBe(
+            "$body = '<?xml version=1.0?>\n<key>value</key>\n'\n\n$response = Invoke-RestMethod `\n    -Uri 'https://example.com/path' `\n    -Method POST `\n    -ContentType 'application/xml' `\n    -Body $body"
+        );
+    });
+
+    it('should format application/graphql body properly', () => {
+        expect(generate({ 'Content-Type': 'application/graphql' }, '{ key }')).toBe(
+            "$body = '\"{ key }\"'\n\n$response = Invoke-RestMethod `\n    -Uri 'https://example.com/path' `\n    -Method POST `\n    -ContentType 'application/json' `\n    -Body $body"
+        );
+    });
+
+    it('should format text/csv body properly', () => {
+        expect(generate({ 'Content-Type': 'text/csv' }, 'key,value\nkey2,value2')).toBe(
+            "$body = 'key,value\nkey2,value2'\n\n$response = Invoke-RestMethod `\n    -Uri 'https://example.com/path' `\n    -Method POST `\n    -ContentType 'text/csv' `\n    -Body $body"
+        );
+    });
+
+    it('should format application/pdf body properly', () => {
+        expect(generate({ 'Content-Type': 'application/pdf' }, 'file')).toBe(
+            "$response = Invoke-RestMethod `\n    -Uri 'https://example.com/path' `\n    -Method POST `\n    -ContentType 'application/pdf' `\n    -InFile 'file'"
+        );
+    });
+
+    it('should format text/plain body properly', () => {
+        expect(generate({ 'Content-Type': 'text/plain' }, 'value')).toBe(
+            "$body = 'value'\n\n$response = Invoke-RestMethod `\n    -Uri 'https://example.com/path' `\n    -Method POST `\n    -ContentType 'text/plain' `\n    -Body $body"
+        );
+    });
+
+    it('should format application/yaml body properly', () => {
+        expect(generate({ 'Content-Type': 'application/yaml' }, { key: 'value' })).toBe(
+            "$body = 'key: value\n'\n\n$response = Invoke-RestMethod `\n    -Uri 'https://example.com/path' `\n    -Method POST `\n    -ContentType 'application/yaml' `\n    -Body $body"
+        );
+    });
+
+    it('should escape single quotes and keep $ and backticks literal', () => {
+        const output = generate(
+            { 'Content-Type': 'text/plain', 'X-Note': "it's $HOME" },
+            "it's `n $env:PATH \u2019quoted\u2019"
+        );
+
+        expect(output).toContain("    'X-Note' = 'it''s $HOME'");
+        expect(output).toContain("$body = 'it''s `n $env:PATH \u2019\u2019quoted\u2019\u2019'");
+    });
+
+    it('should not escape quotes inside prefill placeholders', () => {
+        const output = generator?.generate({
+            method: 'GET',
+            url: {
+                origin: "$$__X-GITBOOK-PREFILL[(user.url) ?? 'https://example.com']__$$",
+                path: '/path',
+            },
+            headers: {
+                Authorization: "Bearer $$__X-GITBOOK-PREFILL[(user.token) ?? 'TOKEN']__$$",
+            },
+        });
+
+        expect(output).toBe(
+            "$headers = @{\n    'Authorization' = 'Bearer $$__X-GITBOOK-PREFILL[(user.token) ?? 'TOKEN']__$$'\n}\n\n$response = Invoke-RestMethod `\n    -Uri '$$__X-GITBOOK-PREFILL[(user.url) ?? 'https://example.com']__$$/path' `\n    -Method GET `\n    -Headers $headers"
+        );
+    });
+});

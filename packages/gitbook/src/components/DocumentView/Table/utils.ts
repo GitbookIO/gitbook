@@ -9,7 +9,22 @@ import type {
     DocumentTableImageRecord,
     DocumentTableRecord,
     DocumentTableViewCards,
+    DocumentTextColor,
 } from '@gitbook/api';
+
+import { backgroundColorToStyle } from '@/lib/colors';
+import type { ClassValue } from '@/lib/tailwind';
+
+/**
+ * Get the classes for the background color of a cell. A merged cell takes its anchor cell's.
+ */
+export function getCellBackgroundClassName(
+    record: DocumentTableRecord,
+    definitionId: string
+): ClassValue {
+    const background: DocumentTextColor | undefined = record.backgrounds?.[definitionId];
+    return background ? backgroundColorToStyle[background] : undefined;
+}
 
 /**
  * Get the value for a column in a record.

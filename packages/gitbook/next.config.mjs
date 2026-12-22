@@ -53,7 +53,9 @@ const nextConfig = {
         // Content is fully static, we can cache it in the session memory cache for a long time
         staleTimes: {
             dynamic: 3600, // 1 hour
-            static: 3600, // 1 hour
+            // Not above the 300 s segment stale time: a route tree that outlives its segments
+            // re-prefetches them with the previous day's [siteData] (content token) in a loop.
+            static: 300,
         },
 
         // Since content is fully static, we don't want to fetch on hover again
@@ -89,6 +91,7 @@ const nextConfig = {
         GITBOOK_API_TOKEN: process.env.GITBOOK_API_TOKEN,
         GITBOOK_ASSETS_PREFIX: process.env.GITBOOK_ASSETS_PREFIX,
         GITBOOK_SECRET: process.env.GITBOOK_SECRET,
+        GITBOOK_FILE_PROXY_SECRET: process.env.GITBOOK_FILE_PROXY_SECRET,
         GITBOOK_IMAGE_RESIZE_SIGNING_KEY: process.env.GITBOOK_IMAGE_RESIZE_SIGNING_KEY,
         GITBOOK_IMAGE_RESIZE_MODE: process.env.GITBOOK_IMAGE_RESIZE_MODE,
         GITBOOK_FONTS_URL: process.env.GITBOOK_FONTS_URL,
@@ -105,6 +108,10 @@ const nextConfig = {
         // Used to detect if the app is running in V2 mode
         GITBOOK_V2: 'true',
     },
+
+    // takumi-js loads a native addon on Node.js. Left external, it is resolved again by OpenNext
+    // with the `workerd` condition, which picks its WebAssembly build for Cloudflare.
+    serverExternalPackages: ['takumi-js'],
 
     assetPrefix: process.env.GITBOOK_ASSETS_PREFIX,
     poweredByHeader: false,

@@ -1,5 +1,11 @@
 # @gitbook/browser-types
 
+## 0.1.7
+
+### Patch Changes
+
+- b3deb5f: Show the target page and the full feedback text before a reader confirms sending feedback from the Assistant, and submit feedback to the page shown in that prompt.
+
 ## 0.1.6
 
 ### Patch Changes

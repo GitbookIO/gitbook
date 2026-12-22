@@ -1,3 +1,5 @@
+const INTEGRATION_PATH_PREFIX = '/v1/integrations/';
+
 /** Maximum serialized query string length (without leading `?`) that webframes may write. */
 export const MAX_WEBFRAME_QUERY_LENGTH = 4096;
 
@@ -56,18 +58,48 @@ export function isReservedWebframeQueryParam(key: string): boolean {
 }
 
 /**
- * Check whether a webframe source URL is eligible for parent-page URL query access:
- * it must be served from the cookieless integrations content host under its own integration path.
+ * Extract the decoded integration name from a `/v1/integrations/<name>/...` pathname.
  */
-export function isAllowedWebframeQuerySource(
+export function extractIntegrationNameFromPath(pathname: string): string | null {
+    if (!pathname.startsWith(INTEGRATION_PATH_PREFIX)) {
+        return null;
+    }
+
+    const rest = pathname.slice(INTEGRATION_PATH_PREFIX.length);
+    const slashIndex = rest.indexOf('/');
+    if (slashIndex <= 0) {
+        return null;
+    }
+
+    const rawSegment = rest.slice(0, slashIndex);
+    let decoded: string;
+    try {
+        decoded = decodeURIComponent(rawSegment);
+    } catch {
+        return null;
+    }
+
+    if (!decoded || decoded === '.' || decoded === '..' || decoded.includes('/')) {
+        return null;
+    }
+
+    return decoded;
+}
+
+/**
+ * Check whether a webframe source URL is eligible for scoped capabilities
+ * (`site:visitor:claims` or `site:url:query`): it must be served from an
+ * allowed content origin under its own integration path.
+ */
+export function isAllowedScopedWebframeSource(
     sourceUrl: string,
     options: {
-        contentHost: string;
+        allowedContentHosts: readonly string[];
         integrationName: string;
         allowInsecureHttp?: boolean;
     }
 ): boolean {
-    if (!options.contentHost || !options.integrationName) {
+    if (options.allowedContentHosts.length === 0 || !options.integrationName) {
         return false;
     }
 
@@ -82,13 +114,19 @@ export function isAllowedWebframeQuerySource(
         return false;
     }
 
-    if (url.host !== options.contentHost) {
+    const urlHost = url.host.toLowerCase();
+    const matchesHost = options.allowedContentHosts.some((host) => host.toLowerCase() === urlHost);
+    if (!matchesHost) {
         return false;
     }
 
-    const prefix = `/v1/integrations/${encodeURIComponent(options.integrationName).toLowerCase()}/`;
-    return url.pathname.toLowerCase().startsWith(prefix);
+    return extractIntegrationNameFromPath(url.pathname) === options.integrationName;
 }
+
+/**
+ * Alias kept for query-source callers.
+ */
+export const isAllowedWebframeQuerySource = isAllowedScopedWebframeSource;
 
 /**
  * Read non-reserved query parameters from a URL search string into a plain record.

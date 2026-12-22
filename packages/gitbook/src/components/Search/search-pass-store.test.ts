@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 
-import { SEARCH_FALLBACK_HEADER, createSearchPassStore } from './search-pass-store';
+import { createSearchPassStore } from './search-pass-store';
 import type { DirectSearchProps } from '@/lib/search-results';
 
 const endpoint = 'https://api.gitbook.com/cache/v1/orgs/org_1/sites/site_1/search';
@@ -84,11 +84,7 @@ describe('createSearchPassStore', () => {
         expect(init?.body).toBe(JSON.stringify({ query: 'tokens', mode: 'all' }));
         const headers = new Headers(init?.headers);
         expect(headers.get('x-gitbook-search-pass')).toBe('pass-1');
-        expect(headers.get(SEARCH_FALLBACK_HEADER)).toBe('network');
         expect(headers.has('authorization')).toBe(false);
-        expect(new Headers(fetchSpy.mock.calls[3]?.[1]?.headers).has(SEARCH_FALLBACK_HEADER)).toBe(
-            false
-        );
     });
 
     it('switches to the site proxy after an API timeout', async () => {
@@ -130,9 +126,6 @@ describe('createSearchPassStore', () => {
             endpoint,
             proxyURL,
         ]);
-        expect(new Headers(fetchSpy.mock.calls[2]?.[1]?.headers).get(SEARCH_FALLBACK_HEADER)).toBe(
-            'timeout'
-        );
     });
 
     it('refreshes the pass on a 401 from the site proxy', async () => {
@@ -146,7 +139,7 @@ describe('createSearchPassStore', () => {
         const store = createSearchPassStore(directSearch);
         await store.requestPass();
 
-        expect(await search(store)).toEqual({ type: 'route', reason: '401' });
+        expect(await search(store)).toEqual({ type: 'route' });
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(await search(store)).toEqual({ type: 'results', results: [] });
         expect(fetchSpy.mock.calls.map(([url]) => url)).toEqual([
@@ -197,8 +190,8 @@ describe('createSearchPassStore', () => {
         const store = createSearchPassStore(directSearch);
         await store.requestPass();
 
-        expect(await search(store)).toEqual({ type: 'route', reason: '502' });
-        expect(await search(store)).toEqual({ type: 'route', reason: '502' });
+        expect(await search(store)).toEqual({ type: 'route' });
+        expect(await search(store)).toEqual({ type: 'route' });
         expect(fetchSpy.mock.calls.map(([url]) => url)).toEqual([
             directSearch.passURL,
             endpoint,
@@ -212,30 +205,30 @@ describe('createSearchPassStore', () => {
         const store = createSearchPassStore(directSearch);
         await store.requestPass();
 
-        expect(await search(store)).toEqual({ type: 'route', reason: '403' });
+        expect(await search(store)).toEqual({ type: 'route' });
         await store.requestPass();
-        expect(await search(store)).toEqual({ type: 'route', reason: '403' });
+        expect(await search(store)).toEqual({ type: 'route' });
         expect(authorizations).toHaveLength(1);
     });
 
     it.each([
-        ['an expired pass', [], [1_000], 'expired', ['Bearer pass-2']],
-        ['a 401', [401], [], '401', ['Bearer pass-1', 'Bearer pass-2']],
+        ['an expired pass', [], [1_000], ['Bearer pass-2']],
+        ['a 401', [401], [], ['Bearer pass-1', 'Bearer pass-2']],
     ])(
         'sends the search to the route on %s and searches directly again with a new pass',
-        async (_name, apiStatuses, passLifetimesMs, reason, sent) => {
+        async (_name, apiStatuses, passLifetimesMs, sent) => {
             const { authorizations, fetchSpy } = mockFetch(apiStatuses, passLifetimesMs);
             restore = () => fetchSpy.mockRestore();
             const store = createSearchPassStore(directSearch);
             await store.requestPass();
 
-            expect(await search(store)).toEqual({ type: 'route', reason });
+            expect(await search(store)).toEqual({ type: 'route' });
             await new Promise((resolve) => setTimeout(resolve, 0));
             expect(await search(store)).toEqual({ type: 'results', results: [] });
             expect(authorizations).toEqual(sent);
 
             const refresh = store.requestPass();
-            expect(await search(store)).toEqual({ type: 'route', reason: undefined });
+            expect(await search(store)).toEqual({ type: 'route' });
             await refresh;
             expect(authorizations).toEqual(sent);
         }
@@ -267,11 +260,11 @@ describe('createSearchPassStore', () => {
         const inFlight = search(store);
         const refresh = store.requestPass();
         replies.search.resolve(new Response(null, { status: 401 }));
-        expect(await inFlight).toEqual({ type: 'route', reason: '401' });
+        expect(await inFlight).toEqual({ type: 'route' });
         replies.pass.resolve(Response.json({ token: 'pass-2', expiresIn: 300_000 }));
         await refresh;
 
-        expect(await search(store)).toEqual({ type: 'route', reason: '401' });
+        expect(await search(store)).toEqual({ type: 'route' });
         expect(passRequests).toBe(2);
     });
 
@@ -326,7 +319,7 @@ describe('createSearchPassStore', () => {
         const store = createSearchPassStore(directSearch);
         await store.requestPass();
 
-        expect(await search(store)).toEqual({ type: 'route', reason: 'unknown_space' });
+        expect(await search(store)).toEqual({ type: 'route' });
         expect(await search(store)).toEqual({ type: 'results', results: [] });
         expect(searchCalls).toBe(2);
     });

@@ -1,22 +1,5 @@
 import type * as api from '@gitbook/api';
 
-export type SearchRouteReason =
-    | 'preview'
-    | 'revision'
-    | 'change_request'
-    | 'mcp'
-    | 'no_pass'
-    | 'fallback:401'
-    | 'fallback:403'
-    | 'fallback:429'
-    | 'fallback:5xx'
-    | 'fallback:http'
-    | 'fallback:network'
-    | 'fallback:timeout'
-    | 'fallback:invalid'
-    | 'fallback:unknown_space'
-    | 'unknown';
-
 export type DataFetcherErrorData = {
     code: number;
     message: string;
@@ -37,6 +20,20 @@ export type DataFetcherResponse<T> =
       };
 
 /**
+ * A site revision, as a preview URL resolves it.
+ */
+export interface DataFetcherSiteRevision {
+    organizationId: string;
+    siteId: string;
+    siteRevisionId: string;
+    /**
+     * Spaces of the site, read at the site revision. Other spaces are read live. Until the site
+     * structure is known, every space is read at the site revision.
+     */
+    spaceIds?: string[];
+}
+
+/**
  * Generic fetcher for GitBook data.
  * It is used between v1 and v2.
  */
@@ -50,6 +47,9 @@ export interface GitBookDataFetcher {
      * Create a data fetcher authenticated with a specific token.
      */
     withToken(input: { apiToken: string }): GitBookDataFetcher;
+
+    /** Create a data fetcher that reads site content at a pinned site revision. */
+    withSiteRevision(siteRevision: DataFetcherSiteRevision): GitBookDataFetcher;
 
     /**
      * Create a data fetcher that reads only these spaces at the site revision it previews, and
@@ -86,6 +86,15 @@ export interface GitBookDataFetcher {
         spaceId: string;
         changeRequestId: string;
     }): Promise<DataFetcherResponse<api.ChangeRequest>>;
+
+    /**
+     * Get a site change request by its number or public ID.
+     */
+    getSiteChangeRequest(params: {
+        organizationId: string;
+        siteId: string;
+        changeRequestId: number | string;
+    }): Promise<DataFetcherResponse<api.SiteChangeRequest>>;
 
     /**
      * Get the semantic changes for a change request.
@@ -171,11 +180,13 @@ export interface GitBookDataFetcher {
     }): Promise<DataFetcherResponse<api.JSONDocument>>;
 
     /**
-     * Get the latest OpenAPI spec version content by its organization ID and slug.
+     * Get the OpenAPI spec version content by its organization ID, slug, and optional version.
      */
     getLatestOpenAPISpecVersionContent(params: {
         organizationId: string;
         slug: string;
+        /** Version ID or `info.version` to read, or the live version when omitted. */
+        version?: string;
     }): Promise<DataFetcherResponse<api.OpenAPISpecContent>>;
 
     /**
@@ -203,8 +214,9 @@ export interface GitBookDataFetcher {
         organizationId: string;
         siteId: string;
         query: string;
-        routeReason: SearchRouteReason;
         searchId?: string;
+        /** List every section of a page that matches the query and the first section of the top pages. */
+        expandSections?: boolean;
         scope:
             | { mode: 'all' }
             | {

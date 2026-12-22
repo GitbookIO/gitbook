@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 
+import { getAllowedScopedWebframeHosts } from './webframe-origin';
 import {
     MAX_WEBFRAME_QUERY_LENGTH,
     buildWebframeNavigateQuery,
+    isAllowedScopedWebframeSource,
     isAllowedWebframeQuerySource,
     isReservedWebframeQueryParam,
     mergeWebframeQueryUpdate,
@@ -57,63 +59,128 @@ describe('isReservedWebframeQueryParam', () => {
     });
 });
 
-describe('isAllowedWebframeQuerySource', () => {
+describe('isAllowedScopedWebframeSource', () => {
     const options = {
-        contentHost: 'content.gitbookintegrations.com',
+        allowedContentHosts: getAllowedScopedWebframeHosts({
+            integrationName: 'my-explorer',
+            contentHost: 'gitbookintegrations.com',
+            integrationsHost: 'integrations.gitbook.com',
+        }),
         integrationName: 'my-explorer',
     };
 
-    it('accepts https URLs on the content host under the integration path', () => {
+    it('accepts https URLs on the per-integration content origin under the integration path', () => {
         expect(
-            isAllowedWebframeQuerySource(
-                'https://content.gitbookintegrations.com/v1/integrations/my-explorer/integration/webframe',
+            isAllowedScopedWebframeSource(
+                'https://my-explorer.gitbookintegrations.com/v1/integrations/my-explorer/integration/webframe',
                 options
             )
         ).toBe(true);
         expect(
             isAllowedWebframeQuerySource(
-                'https://content.gitbookintegrations.com/v1/integrations/MY-EXPLORER/installations/inst-1/webframe',
+                'https://my-explorer.gitbookintegrations.com/v1/integrations/my-explorer/installations/inst-1/webframe',
                 options
+            )
+        ).toBe(true);
+
+        const legacyAllowedHosts = getAllowedScopedWebframeHosts({
+            integrationName: 'My_Legacy.App',
+            contentHost: 'gitbookintegrations.com',
+            integrationsHost: 'integrations.gitbook.com',
+        });
+        expect(
+            isAllowedScopedWebframeSource(
+                `https://${legacyAllowedHosts[0]}/v1/integrations/My_Legacy.App/integration/webframe`,
+                {
+                    allowedContentHosts: legacyAllowedHosts,
+                    integrationName: 'My_Legacy.App',
+                }
             )
         ).toBe(true);
     });
 
-    it('rejects wrong host, other integration paths, traversal, and insecure http by default', () => {
+    it('rejects legacy content host, integrations host, sibling origins, wrong paths or casing, traversal, and insecure http by default', () => {
         expect(
-            isAllowedWebframeQuerySource(
+            isAllowedScopedWebframeSource(
+                'https://content.gitbookintegrations.com/v1/integrations/my-explorer/integration/webframe',
+                options
+            )
+        ).toBe(false);
+        expect(
+            isAllowedScopedWebframeSource(
+                'https://content.gitbookintegrations.com/v1/integrations/content/integration/webframe',
+                {
+                    allowedContentHosts: getAllowedScopedWebframeHosts({
+                        integrationName: 'content',
+                        contentHost: 'gitbookintegrations.com',
+                        integrationsHost: 'integrations.gitbook.com',
+                    }),
+                    integrationName: 'content',
+                }
+            )
+        ).toBe(false);
+        expect(
+            isAllowedScopedWebframeSource(
                 'https://integrations.gitbook.com/v1/integrations/my-explorer/integration',
                 options
             )
         ).toBe(false);
         expect(
-            isAllowedWebframeQuerySource(
+            isAllowedScopedWebframeSource(
+                'https://other-app.gitbookintegrations.com/v1/integrations/my-explorer/integration',
+                options
+            )
+        ).toBe(false);
+        expect(
+            isAllowedScopedWebframeSource(
                 'https://content.gitbookintegrations.com/v1/integrations/other-app/integration',
                 options
             )
         ).toBe(false);
         expect(
-            isAllowedWebframeQuerySource(
-                'https://content.gitbookintegrations.com/v1/integrations/my-explorer-2/integration',
+            isAllowedScopedWebframeSource(
+                'https://my-explorer.gitbookintegrations.com/v1/integrations/other-app/integration',
                 options
             )
         ).toBe(false);
         expect(
-            isAllowedWebframeQuerySource(
-                'https://content.gitbookintegrations.com/v1/integrations/my-explorer/../other/integration',
+            isAllowedScopedWebframeSource(
+                'https://my-explorer.gitbookintegrations.com/v1/integrations/MY-EXPLORER/integration',
                 options
             )
         ).toBe(false);
         expect(
-            isAllowedWebframeQuerySource(
-                'http://content.gitbookintegrations.com/v1/integrations/my-explorer/integration',
+            isAllowedScopedWebframeSource(
+                'https://my-explorer.gitbookintegrations.com/v1/integrations/my-explorer-2/integration',
                 options
             )
         ).toBe(false);
         expect(
-            isAllowedWebframeQuerySource(
+            isAllowedScopedWebframeSource(
+                'https://my-explorer.gitbookintegrations.com/v1/integrations/my-explorer/../other/integration',
+                options
+            )
+        ).toBe(false);
+        expect(
+            isAllowedScopedWebframeSource(
+                'http://my-explorer.gitbookintegrations.com/v1/integrations/my-explorer/integration',
+                options
+            )
+        ).toBe(false);
+        expect(
+            isAllowedScopedWebframeSource(
+                'https://integrations.gitbook.com/v1/integrations/my-explorer/integration',
+                {
+                    allowedContentHosts: [],
+                    integrationName: 'my-explorer',
+                }
+            )
+        ).toBe(false);
+        expect(
+            isAllowedScopedWebframeSource(
                 'http://localhost:8080/v1/integrations/my-explorer/integration',
                 {
-                    contentHost: 'localhost:8080',
+                    allowedContentHosts: ['localhost:8080'],
                     integrationName: 'my-explorer',
                     allowInsecureHttp: true,
                 }

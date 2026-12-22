@@ -1,6 +1,5 @@
-import { SiteVisibility } from '@gitbook/api';
-
 import type { GitBookSiteContext } from '@/lib/context';
+import { isPubliclyReachableVisibility } from '@/lib/seo';
 
 /**
  * CORS headers the server-card extension requires on a discovery endpoint.
@@ -33,9 +32,7 @@ export async function serveDiscoveryDocument(
     const body = JSON.stringify(options.document);
     const etag = `"${await hashDocument(body)}"`;
 
-    const isPubliclyReachable =
-        context.site.visibility === SiteVisibility.Public ||
-        context.site.visibility === SiteVisibility.Unlisted;
+    const isPubliclyReachable = isPubliclyReachableVisibility(context.site.visibility);
 
     const headers = {
         ...CORS_HEADERS,

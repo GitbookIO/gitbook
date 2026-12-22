@@ -75,7 +75,7 @@ export async function serveAskMarkdown(
             { markdownLinks: true }
         );
 
-        let result = `# ${question}\n\n`;
+        let result = `# Answer\n\nQuestion asked:\n\n${toMarkdownCodeBlock(question)}\n\n`;
         result += answerMarkdown.trim();
         result += '\n\n';
 
@@ -87,4 +87,15 @@ export async function serveAskMarkdown(
 
         return result;
     });
+}
+
+/**
+ * Wrap untrusted text in a fenced code block so it renders verbatim and cannot
+ * start new markdown blocks. The fence is longer than any backtick run in the
+ * text, so the text cannot close it.
+ */
+export function toMarkdownCodeBlock(text: string): string {
+    const longestBacktickRun = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+    const fence = '`'.repeat(Math.max(3, longestBacktickRun + 1));
+    return `${fence}\n${text}\n${fence}`;
 }

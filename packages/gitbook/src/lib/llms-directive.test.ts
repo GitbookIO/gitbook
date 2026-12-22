@@ -43,11 +43,26 @@ describe('llms directive', () => {
     it('points to the MCP server when the site publishes one', () => {
         const mcpContext = {
             ...context,
-            customization: { pageActions: { items: [CustomizationPageActionType.Mcp] } },
-        } as GitBookSiteContext;
+            customization: {
+                pageActions: { items: [CustomizationPageActionType.Mcp] },
+                mcp: { enabled: true },
+            },
+        } as unknown as GitBookSiteContext;
 
         expect(renderLLMsTxtMarkdownDirective(mcpContext, page)).toEndWith(
             ' Agents can also search and read this documentation through its [MCP server](https://docs.company.com/docs/~gitbook/mcp).'
         );
+    });
+
+    it('does not point to the MCP server when its page action is hidden', () => {
+        const mcpContext = {
+            ...context,
+            customization: {
+                pageActions: { items: [] as CustomizationPageActionType[] },
+                mcp: { enabled: true },
+            },
+        } as unknown as GitBookSiteContext;
+
+        expect(renderLLMsTxtMarkdownDirective(mcpContext, page)).not.toContain('MCP server');
     });
 });

@@ -32,6 +32,7 @@ export function isSiteIndexable(context: GitBookSiteContext) {
 
     if (
         context.changeRequest ||
+        context.siteChangeRequest ||
         context.siteRevision ||
         context.revisionId !== context.space.revision ||
         hasRevisionSelector(context.linker.spaceBasePath)
@@ -44,4 +45,11 @@ export function isSiteIndexable(context: GitBookSiteContext) {
 
 function shouldIndexVisibility(visibility: SiteVisibility) {
     return visibility === SiteVisibility.Public;
+}
+
+/**
+ * Whether anyone can read a site with this visibility without signing in.
+ */
+export function isPubliclyReachableVisibility(visibility: SiteVisibility): boolean {
+    return visibility === SiteVisibility.Public || visibility === SiteVisibility.Unlisted;
 }

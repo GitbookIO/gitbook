@@ -212,7 +212,7 @@ describe('Accept header content negotiation', () => {
 
 describe('markdown ask responses', () => {
     const ASK_QUESTION = 'What is GitBook?';
-    const ASK_QUESTION_HEADING = `# ${ASK_QUESTION}`;
+    const ASK_QUESTION_BLOCK = `Question asked:\n\n\`\`\`\n${ASK_QUESTION}\n\`\`\``;
 
     it(
         'should expose ask responses for .md requests',
@@ -227,7 +227,7 @@ describe('markdown ask responses', () => {
             expect(response.status).toBe(200);
             expect(response.headers.get('content-type')).toContain('text/markdown');
             expect(response.headers.get('x-robots-tag')).toBe('noindex');
-            expect(text).toContain(ASK_QUESTION_HEADING);
+            expect(text).toContain(ASK_QUESTION_BLOCK);
         },
         { timeout: 60_000 }
     );
@@ -250,7 +250,7 @@ describe('markdown ask responses', () => {
             expect(response.status).toBe(200);
             expect(response.headers.get('content-type')).toContain('text/markdown');
             expect(response.headers.get('x-robots-tag')).toBe('noindex');
-            expect(text).toContain(ASK_QUESTION_HEADING);
+            expect(text).toContain(ASK_QUESTION_BLOCK);
         },
         { timeout: 30_000 }
     );

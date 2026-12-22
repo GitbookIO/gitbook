@@ -1,13 +1,17 @@
 import type { RevisionPageDocument, RevisionPageGroup } from '@gitbook/api';
 
 import type { GitBookSiteContext } from './context';
-import { getSiteMcpEndpoint, isSiteMcpEnabled } from './mcp/endpoints';
+import { getSiteMcpEndpoint, isMcpPageActionEnabled } from './mcp/endpoints';
 
 /**
  * Return the URL for the site-level llms.txt file.
  */
 export function getLLMsTxtURL(context: GitBookSiteContext): string {
     return context.linker.toAbsoluteURL(context.linker.toPathInSite('llms.txt'));
+}
+
+export function getLLMsFullTxtURL(context: GitBookSiteContext): string {
+    return context.linker.toAbsoluteURL(context.linker.toPathInSite('llms-full.txt'));
 }
 
 /**
@@ -24,7 +28,7 @@ export function getPageMarkdownURL(
  * Return the MCP endpoint to point agents to, or `undefined` when the site publishes none.
  */
 export function getAdvertisedMcpEndpoint(context: GitBookSiteContext): string | undefined {
-    return isSiteMcpEnabled(context) ? getSiteMcpEndpoint(context) : undefined;
+    return isMcpPageActionEnabled(context) ? getSiteMcpEndpoint(context) : undefined;
 }
 
 /**

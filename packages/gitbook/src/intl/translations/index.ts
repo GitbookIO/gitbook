@@ -35,6 +35,13 @@ const languageDefinitions = {
         metadata: { locale: 'de', language: 'Deutsch', flag: '🇩🇪' },
         load: () => import('./de').then((module) => module.de),
     },
+    'de-informal': {
+        metadata: { locale: 'de-informal', language: 'Deutsch (informell)', flag: '🇩🇪' },
+        load: () =>
+            import('./de-informal').then((module) =>
+                withMetadata(module.de_informal, 'de-informal')
+            ),
+    },
     es: {
         metadata: { locale: 'es', language: 'Español', flag: '🇪🇸' },
         load: () => import('./es').then((module) => module.es),
@@ -196,10 +203,10 @@ const languageDefinitions = {
 
 export type TranslationLocale = keyof typeof languageDefinitions;
 
-// Regional variants reuse their base language's strings but keep their own locale, name and flag.
+// Variants reuse their base language's strings but keep their own locale, name and flag.
 function withMetadata(
     base: TranslationLanguage,
-    locale: 'fr-ca' | 'es-mx' | 'es-419'
+    locale: 'de-informal' | 'fr-ca' | 'es-mx' | 'es-419'
 ): TranslationLanguage {
     return { ...base, ...languageDefinitions[locale].metadata };
 }

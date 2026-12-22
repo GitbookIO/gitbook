@@ -1,3 +1,4 @@
+import { splitQuery } from './splitQuery';
 import { type ClassValue, tcls } from '@/lib/tailwind';
 
 /**
@@ -81,8 +82,4 @@ function matchWordInParts(parts: TextMatch[], word: string): TextMatch[] {
         result.push({ text });
         return result;
     }, [] as TextMatch[]);
-}
-
-function splitQuery(text: string): string[] {
-    return text.toLowerCase().split(' ');
 }

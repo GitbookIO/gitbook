@@ -100,6 +100,10 @@ export function getAllServerOrigins(servers: OpenAPIV3.ServerObject[]): string[]
  * e.g. "https://api.example.com/v1/" → "api.example.com/v1"
  */
 export function extractOrigin(url: string): string | null {
+    // A relative URL has no host: the browser requests it itself, never through the proxy.
+    if (url.startsWith('/')) {
+        return null;
+    }
     const stripped = url.replace(/^https?:\/\//, '').replace(/\/+$/, '');
     if (!stripped) {
         return null;

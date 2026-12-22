@@ -8,7 +8,6 @@ import { useTrackEvent } from '../Insights';
 import { LinkContext } from '../primitives';
 import { useIsVisible } from '../VisibilityContext';
 import {
-    EmbeddableFrame,
     EmbeddableFrameBody,
     EmbeddableFrameButtons,
     EmbeddableFrameHeader,
@@ -20,6 +19,7 @@ import {
 import {
     EmbeddableIframeButtons,
     EmbeddableIframeCloseButton,
+    EmbeddableIframeFrame,
     EmbeddableIframeTabs,
     useEmbeddableLinkContext,
 } from './EmbeddableIframeAPI';
@@ -49,7 +49,7 @@ export function EmbeddableAIChat(props: EmbeddableAIChatProps) {
     const language = useLanguage();
 
     React.useEffect(() => {
-        chatController.open();
+        chatController.open(api.SiteInsightsAskTrigger.Embed);
     }, [chatController]);
 
     // Track the view of the AI chat, once the reader is actually shown the frame
@@ -61,7 +61,7 @@ export function EmbeddableAIChat(props: EmbeddableAIChatProps) {
         }
 
         trackEvent(
-            { type: 'ask_view', trigger: 'embed' },
+            { type: 'ask_view', trigger: api.SiteInsightsAskTrigger.Embed },
             {
                 pageId: null,
                 displayContext: api.SiteInsightsDisplayContext.Embed,
@@ -74,7 +74,7 @@ export function EmbeddableAIChat(props: EmbeddableAIChatProps) {
     const { linkContext } = useEmbeddableLinkContext();
 
     return (
-        <EmbeddableFrame>
+        <EmbeddableIframeFrame>
             <EmbeddableFrameSidebar>
                 <EmbeddableIframeTabs
                     ref={tabsRef}
@@ -113,6 +113,6 @@ export function EmbeddableAIChat(props: EmbeddableAIChatProps) {
                     </LinkContext>
                 </EmbeddableFrameBody>
             </EmbeddableFrameMain>
-        </EmbeddableFrame>
+        </EmbeddableIframeFrame>
     );
 }

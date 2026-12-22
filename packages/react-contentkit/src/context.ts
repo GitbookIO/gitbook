@@ -35,7 +35,9 @@ export type ContentKitClientContextData = {
      * Client-only visitor claims, merged into the webframe state.
      * Gated by the integration's visitor-claims scope.
      */
-    getVisitorContext?: () =>
+    getVisitorContext?: (
+        sourceUrl?: string
+    ) =>
         | Record<string, unknown>
         | null
         | undefined

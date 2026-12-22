@@ -11,14 +11,14 @@ import { traceErrorOnly } from '@/lib/tracing';
  */
 export async function hasContentBeenUpdated(props: { revisionId: string }) {
     return traceErrorOnly('AutoRefreshContent.hasContentBeenUpdated', async () => {
-        const context = await getServerActionBaseContext();
         const siteURLData = await getSiteURLDataFromMiddleware();
 
-        // A site revision never changes what it shows.
-        if (siteURLData.siteRevision) {
+        // The toolbar's revision ID belongs to a space, so it can't check a site revision.
+        if (siteURLData.siteRevision || siteURLData.siteChangeRequest) {
             return false;
         }
 
+        const context = await getServerActionBaseContext();
         if (siteURLData.changeRequest) {
             const changeRequest = await getDataOrNull(
                 context.dataFetcher.getChangeRequest({

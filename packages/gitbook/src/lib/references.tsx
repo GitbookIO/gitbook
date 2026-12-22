@@ -3,6 +3,7 @@ import type React from 'react';
 
 import type {
     ContentRef,
+    ContentRefGitPage,
     JSONDocument,
     RevisionFile,
     RevisionPageDocument,
@@ -17,12 +18,14 @@ import type { Filesystem } from '@gitbook/openapi-parser';
 
 import { getGitBookAppHref } from './app';
 import { getBlockById, getBlockTitle } from './document';
+import { getFileURL } from './file-proxy';
 import {
-    type GitPageURLSpace,
-    type GitPageURLTarget,
-    findGitPageURLTarget,
-    findPageForGitPageURLTarget,
-} from './gitPageURL';
+    findGitPageSpace,
+    findPageByGitPath,
+    formatGitPageRef,
+    getGitSyncDirectory,
+    parseGitPageRef,
+} from './gitPage';
 import { resolveFirstDocument, resolvePageId } from './pages';
 import {
     findSiteSpaceBy,
@@ -36,8 +39,10 @@ import type { ClassValue } from './tailwind';
 import { filterOutNullable } from './typescript';
 import { checkIsExternalURL } from './urls';
 import { PageIcon } from '@/components/PageIcon';
+import { isExternalLink } from '@/components/utils/link';
 import {
     type GitBookAnyContext,
+    type GitBookSiteContext,
     type GitBookSpaceContext,
     fetchSpaceContextByIds,
 } from '@/lib/context';
@@ -50,14 +55,11 @@ import {
 } from '@/lib/data';
 import { type GitBookLinker, createLinker, linkerWithAbsoluteURLs } from '@/lib/links';
 
-// The spaces of each site that can own a repository URL, and the hosts of their repositories.
-const siteGitSpaces = new WeakMap<
-    SiteStructure,
-    { spaces: GitPageURLSpace[]; hosts: Set<string> }
->();
+// The spaces of each site with the repository directory they own.
+const siteGitPageSpaces = new WeakMap<SiteStructure, { id: string; directory: string | null }[]>();
 
 export interface ResolvedContentRef {
-    /** Effective destination when a repository URL resolves to a site page. */
+    /** Effective destination when a Git page ref resolves to a site page. */
     resolvedRef?: ContentRef;
     /** Text to render in the content ref */
     text: string;
@@ -71,8 +73,15 @@ export interface ResolvedContentRef {
     ancestors?: { icon?: React.ReactNode; label: string; href?: string }[];
     /** URL to open for the content ref */
     href: string;
+    /**
+     * URL to load the content ref as an image from. The image resizer loads it without the
+     * visitor's session, so a file keeps its storage URL where `href` needs the session.
+     */
+    imageURL: string;
     /** True if the content ref is active */
     active: boolean;
+    /** True if the content ref is a URL outside the spaces of the site */
+    external?: boolean;
     /** File, if the reference is a file */
     file?: RevisionFile;
     /** Page document resolved from the content ref */
@@ -94,6 +103,8 @@ export interface ResolvedContentRef {
         publicURL: string | null;
     };
 }
+
+type ContentRefTarget = Omit<ResolvedContentRef, 'imageURL'>;
 
 export interface ResolveContentRefOptions {
     /**
@@ -152,6 +163,19 @@ export async function resolveContentRef(
     context: GitBookAnyContext,
     options: ResolveContentRefOptions = {}
 ): Promise<ResolvedContentRef | null> {
+    const resolved = await resolveContentRefTarget(contentRef, context, options);
+    return resolved && withImageURL(resolved);
+}
+
+function withImageURL(resolved: ContentRefTarget): ResolvedContentRef {
+    return { ...resolved, imageURL: resolved.file?.downloadURL ?? resolved.href };
+}
+
+async function resolveContentRefTarget(
+    contentRef: ContentRef,
+    context: GitBookAnyContext,
+    options: ResolveContentRefOptions
+): Promise<ContentRefTarget | null> {
     const { resolveAnchorText = false, iconStyle } = options;
     const { linker, dataFetcher, space, revision } = context;
 
@@ -159,65 +183,16 @@ export async function resolveContentRef(
 
     switch (contentRef.kind) {
         case 'url': {
-            if ('site' in context) {
-                const target = findSiteGitPageURLTarget(context.structure, contentRef.url);
-                if (target) {
-                    try {
-                        // Site CRs must select the target member's revision here instead of main.
-                        const targetContext = await createContextForSpace(
-                            target.space,
-                            context,
-                            true
-                        );
-                        const page =
-                            targetContext &&
-                            findPageForGitPageURLTarget(
-                                targetContext.spaceContext.revision.pages,
-                                target
-                            );
-                        if (page?.type === 'document' && targetContext) {
-                            const resolvedRef: ContentRef = target.anchor
-                                ? {
-                                      kind: 'anchor',
-                                      space: target.space,
-                                      page: page.id,
-                                      anchor: target.anchor,
-                                  }
-                                : { kind: 'page', space: target.space, page: page.id };
-                            const resolved = await resolveContentRef(
-                                resolvedRef,
-                                targetContext.spaceContext,
-                                options
-                            );
-                            if (resolved) {
-                                const foundSiteSpace = findSiteSpaceBy(
-                                    context.structure,
-                                    (entry) => entry.space.id === target.space
-                                );
-                                return {
-                                    ...resolved,
-                                    resolvedRef,
-                                    ancestors: [
-                                        ...resolvePageAncestors(
-                                            context,
-                                            resolvedRef,
-                                            foundSiteSpace,
-                                            targetContext
-                                        ),
-                                        ...(resolved.ancestors ?? []),
-                                    ],
-                                };
-                            }
-                        }
-                    } catch {
-                        // An unavailable or forbidden target must not prevent rendering the source page.
-                    }
-                }
-            }
+            const site = 'site' in context ? context.site : null;
             return {
                 href: contentRef.url,
                 text: contentRef.url,
                 active: false,
+                // Every space of the site lives under its URL, or under its proxy origin.
+                external: isExternalLink(
+                    contentRef.url,
+                    site?.proxy ? `https://${site.proxy.origin}` : (site?.urls.published ?? null)
+                ),
             };
         }
 
@@ -229,7 +204,7 @@ export async function resolveContentRef(
             const file = getRevisionFile({ revision, fileId: contentRef.file });
             if (file) {
                 return {
-                    href: file.downloadURL,
+                    href: await getFileURL(context, file),
                     text: file.name,
                     active: false,
                     file,
@@ -442,6 +417,7 @@ export async function resolveContentRef(
                 dataFetcher.getLatestOpenAPISpecVersionContent({
                     organizationId: context.organizationId,
                     slug: contentRef.spec,
+                    ...(contentRef.version !== undefined ? { version: contentRef.version } : {}),
                 })
             );
 
@@ -477,6 +453,11 @@ export async function resolveContentRef(
             };
         }
 
+        case 'git-page': {
+            // Only the spaces of a site own repository paths.
+            return 'site' in context ? resolveGitPageRef(contentRef, context, options) : null;
+        }
+
         default:
             assertNever(contentRef);
     }
@@ -499,11 +480,11 @@ export function isContentRefInDifferentSpace<Ref extends ContentRef>(
  */
 export function resolveContentRefFallback(contentRef: ContentRef): ResolvedContentRef | null {
     if ('space' in contentRef && contentRef.space) {
-        return {
+        return withImageURL({
             href: getGitBookAppHref(`/s/${contentRef.space}`),
             text: 'space',
             active: false,
-        };
+        });
     }
     return null;
 }
@@ -698,39 +679,62 @@ async function resolveContentRefInSpace(
 }
 
 /**
- * Locate the site space owning a repository URL. Links to other hosts, which most are, skip
- * matching against every space of the site.
+ * Resolve a Git page ref to the page of the site space owning its path.
  */
-function findSiteGitPageURLTarget(structure: SiteStructure, href: string): GitPageURLTarget | null {
-    let site = siteGitSpaces.get(structure);
-    if (!site) {
-        const spaces: GitPageURLSpace[] = listAllSiteSpaces(structure)
+async function resolveGitPageRef(
+    ref: ContentRefGitPage,
+    context: GitBookSiteContext,
+    options: ResolveContentRefOptions
+): Promise<ResolvedContentRef | null> {
+    let spaces = siteGitPageSpaces.get(context.structure);
+    if (!spaces) {
+        spaces = listAllSiteSpaces(context.structure)
             .filter((siteSpace) => !siteSpace.draft)
-            .map((siteSpace) => siteSpace.space);
-        const hosts = new Set(
-            spaces.flatMap((space) => {
-                const host = getURLHost(space.gitSync?.url ?? space.previousGitSync?.url);
-                return host ? [host, `www.${host}`] : [];
-            })
-        );
-        site = { spaces, hosts };
-        siteGitSpaces.set(structure, site);
+            .map((siteSpace) => ({
+                id: siteSpace.space.id,
+                directory: getGitSyncDirectory(siteSpace.space),
+            }));
+        siteGitPageSpaces.set(context.structure, spaces);
     }
 
-    const host = getURLHost(href);
-    if (!host || !site.hosts.has(host)) {
+    const space = findGitPageSpace(ref.path, spaces);
+    if (!space) {
         return null;
     }
-    return findGitPageURLTarget(href, site.spaces);
-}
 
-function getURLHost(href: string | undefined): string | null {
-    if (!href) {
-        return null;
-    }
     try {
-        return new URL(href).host;
+        // Without the current page, which a page of the target space can share its id with
+        // (e.g. a duplicated space).
+        const { page: _page, ...contextWithoutPage } = context as GitBookSiteContext & {
+            page?: unknown;
+        };
+        const targetContext = await createContextForSpace(space.id, contextWithoutPage, true);
+        const page =
+            targetContext && findPageByGitPath(targetContext.spaceContext.revision.pages, ref.path);
+        if (page?.type !== 'document' || !targetContext) {
+            return null;
+        }
+        const resolvedRef: ContentRef = ref.anchor
+            ? { kind: 'anchor', space: space.id, page: page.id, anchor: ref.anchor }
+            : { kind: 'page', space: space.id, page: page.id };
+        const resolved = await resolveContentRef(resolvedRef, targetContext.spaceContext, options);
+        if (!resolved) {
+            return null;
+        }
+        const foundSiteSpace = findSiteSpaceBy(
+            context.structure,
+            (entry) => entry.space.id === space.id
+        );
+        return {
+            ...resolved,
+            resolvedRef,
+            ancestors: [
+                ...resolvePageAncestors(context, resolvedRef, foundSiteSpace, targetContext),
+                ...(resolved.ancestors ?? []),
+            ],
+        };
     } catch {
+        // An unavailable or forbidden target must not prevent rendering the source page.
         return null;
     }
 }
@@ -1024,5 +1028,10 @@ const RESOLVERS: {
             return null;
         },
         format: (ref) => `/openapi/${ref.spec}`,
+    },
+
+    'git-page': {
+        resolve: parseGitPageRef,
+        format: formatGitPageRef,
     },
 };

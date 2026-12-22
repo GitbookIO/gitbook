@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import * as nextCache from 'next/cache';
 import {
     MutableRequestCookiesAdapter,
     RequestCookiesAdapter,
@@ -8,7 +9,8 @@ import { NextRequest } from 'next/server';
 import { createHmac } from 'node:crypto';
 
 import { middleware } from './middleware';
-import { getSiteURLDataFromParams } from '@/app/utils';
+import { getPagePathFromParams, getSiteURLDataFromParams } from '@/app/utils';
+import { fetchSiteContextByURLLookup, getBaseContext } from '@/lib/context';
 import { getVisitorAuthBasePath } from '@/lib/data/visitor';
 import * as env from '@/lib/env';
 import { GITBOOK_API_URL } from '@/lib/env';
@@ -84,7 +86,6 @@ describe('direct site search middleware', () => {
                 'content-type': 'text/plain',
                 'user-agent': 'Mozilla/5.0',
                 [PASS_HEADER]: SEARCH_PASS,
-                'x-gitbook-search-fallback': 'network',
                 cookie: 'session=1',
                 authorization: 'Bearer incoming-token',
             },
@@ -245,6 +246,243 @@ describe('Updates page middleware', () => {
             const destination = new URL(rewrite!);
             expect(destination.pathname).toEndWith(suffix);
             expect(destination.search).toBe(search);
+        }
+    );
+});
+
+describe('Site preview sign-in', () => {
+    it('preserves the requested page through sign-in and forwards the selected site revision', async () => {
+        const requested = new URL(
+            'site_foo/api/getting%20started?view=compact&next=%2Fguide%3Ftab%3Dfirst',
+            env.GITBOOK_PREVIEW_BASE_URL
+        );
+        const cookieName = getPathScopedCookieName('gitbook-api-token', 'preview/site_foo');
+        const request = new NextRequest(requested, {
+            headers: { 'x-forwarded-host': requested.host },
+        });
+        request.cookies.set(cookieName, 'existing-preview-token');
+
+        const authURL = new URL('https://app.gitbook.com/o/org_foo/sites/site_foo/preview/auth');
+        authURL.searchParams.set('redirect', requested.origin + requested.pathname);
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({ target: 'application', redirect: authURL.toString() })
+        );
+
+        const redirect = await middleware(request);
+
+        expect(redirect.status).toBe(307);
+        expect(new URL(redirect.headers.get('location')!).searchParams.get('redirect')).toBe(
+            requested.toString()
+        );
+        expect(new Headers(fetchSpy.mock.calls[0]?.[1]?.headers).get('authorization')).toBe(
+            'Bearer existing-preview-token'
+        );
+
+        const pinnedURL = new URL(
+            'site_foo/~/revisions/rev_preview/api/getting%20started',
+            env.GITBOOK_PREVIEW_BASE_URL
+        );
+        pinnedURL.search = requested.search;
+        const pinnedRequest = new NextRequest(pinnedURL, {
+            headers: { 'x-forwarded-host': pinnedURL.host },
+        });
+        pinnedRequest.cookies.set(cookieName, 'fresh-preview-token');
+
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({
+                site: 'site_foo',
+                siteSpace: 'variant',
+                space: 'space',
+                organization: 'org_foo',
+                apiToken: 'content-token',
+                siteRevision: 'rev_preview',
+                pathname: '/getting%20started',
+                basePath: new URL('./', pinnedURL).pathname,
+                siteBasePath: new URL(
+                    'site_foo/~/revisions/rev_preview/',
+                    env.GITBOOK_PREVIEW_BASE_URL
+                ).pathname,
+                canonicalUrl: pinnedURL.origin + pinnedURL.pathname,
+                preview: true,
+                complete: true,
+            })
+        );
+        const cookiesSpy = spyOn(nextHeaders, 'cookies').mockResolvedValue(
+            RequestCookiesAdapter.seal(pinnedRequest.cookies)
+        );
+        let response;
+        try {
+            response = await middleware(pinnedRequest);
+        } finally {
+            cookiesSpy.mockRestore();
+        }
+
+        expect(new Headers(fetchSpy.mock.calls[1]?.[1]?.headers).get('authorization')).toBe(
+            'Bearer fresh-preview-token'
+        );
+        const rewrite = new URL(response.headers.get('x-middleware-rewrite')!);
+        const segments = rewrite.pathname.split('/');
+        const params = {
+            mode: segments[3]!,
+            siteURL: segments[4]!,
+            siteData: segments[5]!,
+            pagePath: decodeURIComponent(segments[6]!),
+        };
+        expect(getPagePathFromParams(params)).toBe('getting started');
+        expect(rewrite.searchParams.get('view')).toBe('compact');
+        expect(rewrite.searchParams.get('next')).toBe('/guide?tab=first');
+        expect(getSiteURLDataFromParams(params)).toMatchObject({
+            siteRevision: 'rev_preview',
+            preview: true,
+        });
+    });
+});
+
+describe('Site change request previews', () => {
+    it.each([
+        ['published', new URL('https://docs.example.com/'), 'getting%20started', 42],
+        [
+            'authenticated',
+            new URL('site_foo/', env.GITBOOK_PREVIEW_BASE_URL),
+            'getting%20started',
+            42,
+        ],
+        ['markdown', new URL('https://docs.example.com/'), 'getting%20started.md', 42],
+        ['public ID', new URL('https://docs.example.com/'), 'getting%20started', 'cr_example'],
+    ])(
+        'resolves the latest revision during rendering for %s content',
+        async (kind, baseURL, pagePath, selector) => {
+            const previewPath = `~/change-requests/${selector}/`;
+            const requested = new URL(previewPath + 'api/' + pagePath + '?view=compact', baseURL);
+            const siteBasePath = new URL(previewPath, baseURL).pathname;
+            const basePath = new URL('./', requested).pathname;
+            const request = new NextRequest(requested, {
+                headers: { 'x-forwarded-host': requested.host },
+            });
+            if (kind === 'authenticated') {
+                const cookieName = getPathScopedCookieName('gitbook-api-token', 'preview/site_foo');
+                request.cookies.set(cookieName, 'preview-session');
+            }
+            const cookies = spyOn(nextHeaders, 'cookies').mockResolvedValue(
+                RequestCookiesAdapter.seal(request.cookies)
+            );
+
+            const cacheTag = spyOn(nextCache, 'cacheTag').mockImplementation(() => {});
+            const cacheLife = spyOn(nextCache, 'cacheLife').mockImplementation(() => {});
+
+            try {
+                for (const siteRevision of ['rev_first', 'rev_second']) {
+                    const initialCalls = fetchSpy.mock.calls.length;
+                    fetchSpy.mockResolvedValueOnce(
+                        Response.json({
+                            site: 'site_foo',
+                            siteSpace: 'variant',
+                            space: 'space',
+                            organization: 'org_foo',
+                            apiToken: 'scoped-content-token',
+                            siteChangeRequest: selector,
+                            pathname: '/' + pagePath,
+                            basePath,
+                            siteBasePath,
+                            canonicalUrl: requested.origin + requested.pathname,
+                            preview: kind === 'authenticated',
+                            complete: true,
+                        })
+                    );
+
+                    const response = await middleware(request);
+
+                    expect(fetchSpy).toHaveBeenCalledTimes(initialCalls + 1);
+                    expect(response.headers.get('location')).toBeNull();
+                    expect(response.headers.get('cache-control')).toBeNull();
+                    expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+                    const rewrite = new URL(response.headers.get('x-middleware-rewrite')!);
+                    const segments = rewrite.pathname.split('/');
+                    expect(segments[2]).toBe('static');
+                    if (kind === 'markdown') {
+                        expect(segments.slice(6, 8)).toEqual(['~gitbook', 'markdown']);
+                    }
+                    const params = {
+                        mode: segments[3]!,
+                        siteURL: segments[4]!,
+                        siteData: segments[5]!,
+                        pagePath: decodeURIComponent(segments.at(-1)!),
+                    };
+                    expect(getPagePathFromParams(params)).toBe('getting started');
+                    expect(rewrite.searchParams.get('view')).toBe('compact');
+                    const siteURLData = getSiteURLDataFromParams(params);
+                    expect(siteURLData).toMatchObject({
+                        siteChangeRequest: selector,
+                        siteBasePath,
+                        basePath,
+                    });
+                    expect(siteURLData.siteRevision).toBeUndefined();
+
+                    const baseContext = getBaseContext({
+                        siteURL: requested,
+                        siteURLData,
+                        urlMode: 'url-host',
+                    });
+                    expect(fetchSpy).toHaveBeenCalledTimes(initialCalls + 1);
+
+                    const space = {
+                        id: 'space',
+                        organization: 'org_foo',
+                        revision: 'live_revision',
+                    };
+                    const sourceRevision = `space_${siteRevision}`;
+                    fetchSpy.mockImplementation(async (input, init) => {
+                        const path = new URL(String(input)).pathname;
+                        if (path.endsWith(`/sites/site_foo/change-requests/${selector}`)) {
+                            expect(new Headers(init?.headers).get('authorization')).toBe(
+                                'Bearer scoped-content-token'
+                            );
+                            expect(init?.next?.revalidate).toBe(0);
+                            return Response.json({ id: 'cr_example', number: 42, siteRevision });
+                        }
+                        if (path.endsWith('/sites/site_foo/published')) {
+                            return Response.json({
+                                site: { urls: {} },
+                                structure: {
+                                    type: 'siteSpaces',
+                                    structure: [{ id: 'variant', space }],
+                                },
+                                customizations: { site: {}, siteSpaces: {} },
+                                scripts: [],
+                            });
+                        }
+                        if (path.endsWith('/spaces/space')) {
+                            return Response.json(space);
+                        }
+                        if (
+                            path.endsWith(`/sites/site_foo/revisions/${siteRevision}/content/space`)
+                        ) {
+                            return Response.json({
+                                id: `computed_${sourceRevision}`,
+                                type: 'computed',
+                                sourceRevision,
+                                pages: [],
+                            });
+                        }
+                        throw new Error(`Unexpected preview API request to ${path}`);
+                    });
+
+                    const context = await fetchSiteContextByURLLookup(baseContext, siteURLData);
+
+                    expect(context.siteChangeRequest).toMatchObject({ number: 42, siteRevision });
+                    expect(cacheTag).toHaveBeenCalledWith(
+                        'site-change-request:site_foo:cr_example'
+                    );
+                    expect(cacheLife).toHaveBeenCalledWith('minutes');
+                    expect(context.siteRevision).toBeUndefined();
+                    expect(context.revisionId).toBe(sourceRevision);
+                    expect(fetchSpy).toHaveBeenCalledTimes(initialCalls + 5);
+                }
+            } finally {
+                cookies.mockRestore();
+                cacheTag.mockRestore();
+                cacheLife.mockRestore();
+            }
         }
     );
 });
@@ -652,38 +890,98 @@ describe('Middleware header sanitization', () => {
 describe('x-gitbook-url signature', () => {
     const URL_VALUE = 'https://docs.example.com/old-page/?q=1';
 
-    it.each([
-        ['a valid signature', SIGNING_SECRET, signGitBookURL(URL_VALUE), 'valid'],
-        ['a missing signature', SIGNING_SECRET, null, 'missing'],
-        [
-            'a wrong signature',
-            SIGNING_SECRET,
-            signGitBookURL('https://other.example.com/'),
-            'invalid',
-        ],
-        ['a malformed signature', SIGNING_SECRET, 'internal', 'invalid'],
-        ['no secret', null, signGitBookURL(URL_VALUE), 'no-secret'],
-    ] as const)('still honors the header with %s', async (_name, secret, signature, status) => {
-        secretSpy.mockReturnValue(secret);
-        const statusSpy = spyOn(gitbookURLSignature, 'getGitBookURLSignatureStatus');
+    async function requestWithSignature(signature: string | null) {
         const headers = new Headers({ 'x-gitbook-url': URL_VALUE });
         if (signature !== null) {
             headers.set('x-gitbook-url-signature', signature);
         }
+        return middleware(new NextRequest('https://origin.example.com/ignored', { headers }));
+    }
+
+    function expectHonored(response: Response) {
+        expect(response.status).toBe(308);
+        expect(response.headers.get('location')).toBe('https://docs.example.com/old-page?q=1');
+    }
+
+    function expectRejected(response: Response) {
+        expect(response.status).toBe(403);
+        expect(response.headers.get('cache-control')).toBe('no-store');
+        expect(response.headers.get('location')).toBeNull();
+        expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+    }
+
+    it('honors the header with a valid signature', async () => {
+        const statusSpy = spyOn(gitbookURLSignature, 'getGitBookURLSignatureStatus');
+        const signature = signGitBookURL(URL_VALUE);
         let response;
         try {
-            response = await middleware(
-                new NextRequest('https://origin.example.com/ignored', { headers })
-            );
+            response = await requestWithSignature(signature);
             expect(statusSpy).toHaveBeenCalledTimes(1);
-            expect(statusSpy.mock.calls[0]?.[0]).toEqual({ url: URL_VALUE, signature, secret });
+            expect(statusSpy.mock.calls[0]?.[0]).toEqual({
+                url: URL_VALUE,
+                signature,
+                secret: SIGNING_SECRET,
+            });
+            expect(await statusSpy.mock.results[0]?.value).toBe('valid');
+        } finally {
+            statusSpy.mockRestore();
+        }
+
+        expectHonored(response);
+    });
+
+    it.each([
+        ['a missing signature', null, 'missing'],
+        ['a wrong signature', signGitBookURL('https://other.example.com/'), 'invalid'],
+        ['a malformed signature', 'internal', 'invalid'],
+    ] as const)('rejects the header with %s', async (_name, signature, status) => {
+        const statusSpy = spyOn(gitbookURLSignature, 'getGitBookURLSignatureStatus');
+        let response;
+        try {
+            response = await requestWithSignature(signature);
             expect(await statusSpy.mock.results[0]?.value).toBe(status);
         } finally {
             statusSpy.mockRestore();
         }
 
-        expect(response.status).toBe(308);
-        expect(response.headers.get('location')).toBe('https://docs.example.com/old-page?q=1');
+        expectRejected(response);
+        expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('rejects the header when no secret is configured outside development', async () => {
+        secretSpy.mockReturnValue(null);
+        const devSpy = spyOn(gitbookURLSignature, 'isUnsignedGitBookURLAllowed').mockReturnValue(
+            false
+        );
+        try {
+            expectRejected(await requestWithSignature(null));
+        } finally {
+            devSpy.mockRestore();
+        }
+    });
+
+    it('honors the header when no secret is configured in development', async () => {
+        secretSpy.mockReturnValue(null);
+        const devSpy = spyOn(gitbookURLSignature, 'isUnsignedGitBookURLAllowed').mockReturnValue(
+            true
+        );
+        try {
+            expectHonored(await requestWithSignature(null));
+        } finally {
+            devSpy.mockRestore();
+        }
+    });
+
+    it('rejects the header when the signature check throws', async () => {
+        const statusSpy = spyOn(
+            gitbookURLSignature,
+            'getGitBookURLSignatureStatus'
+        ).mockRejectedValue(new Error('crypto unavailable'));
+        try {
+            expectRejected(await requestWithSignature(signGitBookURL(URL_VALUE)));
+        } finally {
+            statusSpy.mockRestore();
+        }
     });
 
     it('does not check requests without the header', async () => {

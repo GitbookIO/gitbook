@@ -5,13 +5,17 @@ import {
     type ComputedContentSource,
     GitBookAPI,
     type HttpResponse,
+    type JSONDocument,
     type RenderIntegrationUI,
+    type RevisionPageDocument,
+    type RevisionPageGroup,
+    type SiteChangeRequest,
 } from '@gitbook/api';
 import { getCacheTag, getComputedContentSourceCacheTags } from '@gitbook/cache-tags';
 
 import { cache } from '../cache';
 import { DataFetcherError, wrapDataFetcherError } from './errors';
-import type { DataFetcherResponse, GitBookDataFetcher } from './types';
+import type { DataFetcherResponse, DataFetcherSiteRevision, GitBookDataFetcher } from './types';
 import { GITBOOK_API_TOKEN, GITBOOK_API_URL, GITBOOK_USER_AGENT } from '@/lib/env';
 import { toSearchSiteContentBody } from '@/lib/search-results';
 import { trace } from '@/lib/tracing';
@@ -29,20 +33,6 @@ interface DataFetcherInput {
 }
 
 /**
- * A site revision, as a preview URL resolves it.
- */
-export interface DataFetcherSiteRevision {
-    organizationId: string;
-    siteId: string;
-    siteRevisionId: string;
-    /**
-     * Spaces of the site, read at the site revision. Other spaces are read live. Until the site
-     * structure is known, every space is read at the site revision.
-     */
-    spaceIds?: string[];
-}
-
-/**
  * Options to pass to the `fetch` call to disable the Next data-cache when wrapped in `use cache`.
  */
 export const noCacheFetchOptions: Partial<RequestInit> = {
@@ -50,6 +40,43 @@ export const noCacheFetchOptions: Partial<RequestInit> = {
         revalidate: 0,
     },
 };
+
+/**
+ * Fetch document JSON as raw text inside `use cache` so Next.js caches one string instead of
+ * Flight-serializing hundreds of thousands of AST nodes.
+ */
+const rawDocumentFetchOptions = {
+    ...noCacheFetchOptions,
+    format: 'text' as const,
+};
+
+function stripPageContent<T extends RevisionPageDocument | RevisionPageGroup>(page: T): T {
+    if ('document' in page || 'markdown' in page) {
+        const {
+            document: _document,
+            markdown: _markdown,
+            ...rest
+        } = page as T & {
+            document?: unknown;
+            markdown?: unknown;
+        };
+        return rest as T;
+    }
+    return page;
+}
+
+async function parseCachedDocument(
+    responsePromise: Promise<DataFetcherResponse<string | JSONDocument>>
+): Promise<DataFetcherResponse<JSONDocument>> {
+    const result = await responsePromise;
+    if (result.error) {
+        return result;
+    }
+    if (typeof result.data === 'string') {
+        return wrapDataFetcherError(async () => JSON.parse(result.data as string) as JSONDocument);
+    }
+    return { data: result.data };
+}
 
 /**
  * Create a data fetcher using an API token.
@@ -68,6 +95,10 @@ export function createDataFetcher(
                 ...input,
                 apiToken,
             });
+        },
+
+        withSiteRevision(siteRevision) {
+            return createDataFetcher({ ...input, siteRevision });
         },
 
         withSiteRevisionSpaces(spaceIds) {
@@ -207,15 +238,20 @@ export function createDataFetcher(
             );
         },
         getLatestOpenAPISpecVersionContent(params) {
+            const version = params.version !== undefined ? { version: params.version } : {};
             return readAtSiteRevision(
                 input,
                 null,
                 (siteRevisionInput) =>
-                    getOpenAPISpecContentAtSiteRevision(siteRevisionInput, { slug: params.slug }),
+                    getOpenAPISpecContentAtSiteRevision(siteRevisionInput, {
+                        slug: params.slug,
+                        ...version,
+                    }),
                 () =>
                     getLatestOpenAPISpecVersionContent(input, {
                         organizationId: params.organizationId,
                         slug: params.slug,
+                        ...version,
                     })
             );
         },
@@ -230,6 +266,9 @@ export function createDataFetcher(
                 spaceId: params.spaceId,
                 changeRequestId: params.changeRequestId,
             });
+        },
+        getSiteChangeRequest(params) {
+            return getSiteChangeRequest(input.apiToken, params);
         },
         getChangeRequestChanges(params) {
             return getChangeRequestChanges(input, {
@@ -354,20 +393,27 @@ const getPageByPathAtSiteRevision = cache(
         params: { spaceId: string; path: string; metadata: boolean; cachedMetadata: boolean }
     ) => {
         'use cache';
-        return fetchAtSiteRevision(
-            input,
-            `getPageByPathAtSiteRevision(${params.spaceId}, ${params.path})`,
-            (api, { organizationId, siteId, siteRevisionId }) =>
-                api.orgs.getPageByPathInSiteRevision(
-                    organizationId,
-                    siteId,
-                    siteRevisionId,
-                    params.spaceId,
-                    encodeURIComponent(params.path),
-                    { metadata: params.metadata, cachedMetadata: params.cachedMetadata },
-                    { ...noCacheFetchOptions }
-                )
-        );
+        return wrapDataFetcherError(async () => {
+            return trace(
+                `getPageByPathAtSiteRevision(${params.spaceId}, ${params.path})`,
+                async () => {
+                    const api = apiClient(input);
+                    const { organizationId, siteId, siteRevisionId } = input.siteRevision;
+                    const res = await api.orgs.getPageByPathInSiteRevision(
+                        organizationId,
+                        siteId,
+                        siteRevisionId,
+                        params.spaceId,
+                        encodeURIComponent(params.path),
+                        { metadata: params.metadata, cachedMetadata: params.cachedMetadata },
+                        { ...noCacheFetchOptions }
+                    );
+                    cacheTag(...getCacheTagsFromResponse(res));
+                    cacheLife('max');
+                    return stripPageContent(res.data);
+                }
+            );
+        });
     }
 );
 
@@ -406,47 +452,56 @@ const getPageMarkdownAtSiteRevision = cache(
     }
 );
 
+const getPageDocumentAtSiteRevisionRaw = async (
+    input: SiteRevisionDataFetcherInput,
+    params: { spaceId: string; pageId: string }
+) => {
+    'use cache';
+    return fetchAtSiteRevision<string | JSONDocument>(
+        input,
+        `getPageDocumentAtSiteRevision(${params.spaceId}, ${params.pageId})`,
+        (api, { organizationId, siteId, siteRevisionId }) =>
+            api.orgs.getPageDocumentInSiteRevision(
+                organizationId,
+                siteId,
+                siteRevisionId,
+                params.spaceId,
+                params.pageId,
+                { evaluated: 'deterministic-only', dereferenced: 'reusable-contents' },
+                rawDocumentFetchOptions
+            )
+    );
+};
+
 const getPageDocumentAtSiteRevision = cache(
-    async (input: SiteRevisionDataFetcherInput, params: { spaceId: string; pageId: string }) => {
-        'use cache';
-        return fetchAtSiteRevision(
-            input,
-            `getPageDocumentAtSiteRevision(${params.spaceId}, ${params.pageId})`,
-            (api, { organizationId, siteId, siteRevisionId }) =>
-                api.orgs.getPageDocumentInSiteRevision(
-                    organizationId,
-                    siteId,
-                    siteRevisionId,
-                    params.spaceId,
-                    params.pageId,
-                    { evaluated: 'deterministic-only', dereferenced: 'reusable-contents' },
-                    { ...noCacheFetchOptions }
-                )
-        );
-    }
+    (input: SiteRevisionDataFetcherInput, params: { spaceId: string; pageId: string }) =>
+        parseCachedDocument(getPageDocumentAtSiteRevisionRaw(input, params))
 );
 
+const getReusableContentDocumentAtSiteRevisionRaw = async (
+    input: SiteRevisionDataFetcherInput,
+    params: { spaceId: string; reusableContentId: string }
+) => {
+    'use cache';
+    return fetchAtSiteRevision<string | JSONDocument>(
+        input,
+        `getReusableContentDocumentAtSiteRevision(${params.spaceId}, ${params.reusableContentId})`,
+        (api, { organizationId, siteId, siteRevisionId }) =>
+            api.orgs.getReusableContentDocumentInSiteRevision(
+                organizationId,
+                siteId,
+                siteRevisionId,
+                params.spaceId,
+                params.reusableContentId,
+                { evaluated: 'deterministic-only' },
+                rawDocumentFetchOptions
+            )
+    );
+};
+
 const getReusableContentDocumentAtSiteRevision = cache(
-    async (
-        input: SiteRevisionDataFetcherInput,
-        params: { spaceId: string; reusableContentId: string }
-    ) => {
-        'use cache';
-        return fetchAtSiteRevision(
-            input,
-            `getReusableContentDocumentAtSiteRevision(${params.spaceId}, ${params.reusableContentId})`,
-            (api, { organizationId, siteId, siteRevisionId }) =>
-                api.orgs.getReusableContentDocumentInSiteRevision(
-                    organizationId,
-                    siteId,
-                    siteRevisionId,
-                    params.spaceId,
-                    params.reusableContentId,
-                    { evaluated: 'deterministic-only' },
-                    { ...noCacheFetchOptions }
-                )
-        );
-    }
+    (input: SiteRevisionDataFetcherInput, params: { spaceId: string; reusableContentId: string }) =>
+        parseCachedDocument(getReusableContentDocumentAtSiteRevisionRaw(input, params))
 );
 
 const listPageMetaLinksAtSiteRevision = cache(
@@ -469,17 +524,27 @@ const listPageMetaLinksAtSiteRevision = cache(
 );
 
 const getOpenAPISpecContentAtSiteRevision = cache(
-    async (input: SiteRevisionDataFetcherInput, params: { slug: string }) => {
+    async (input: SiteRevisionDataFetcherInput, params: { slug: string; version?: string }) => {
         'use cache';
+        if (params.version !== undefined) {
+            cacheTag(
+                getCacheTag({
+                    tag: 'openapi',
+                    organization: input.siteRevision.organizationId,
+                    openAPISpec: params.slug,
+                })
+            );
+        }
         return fetchAtSiteRevision(
             input,
-            `getOpenAPISpecContentAtSiteRevision(${params.slug})`,
+            `getOpenAPISpecContentAtSiteRevision(${params.slug}${params.version !== undefined ? `, ${params.version}` : ''})`,
             (api, { organizationId, siteId, siteRevisionId }) =>
                 api.orgs.getOpenApiSpecContentInSiteRevision(
                     organizationId,
                     siteId,
                     siteRevisionId,
                     params.slug,
+                    params.version !== undefined ? { version: params.version } : {},
                     { ...noCacheFetchOptions }
                 )
         );
@@ -543,6 +608,19 @@ function cacheLifeFromResponse(
         default:
             throw new Error(`Unknown default cache life: ${defaultCacheLife}`);
     }
+}
+
+/**
+ * Whether the API response carries a cache policy that allows caching it.
+ * A missing policy, `no-store`, `no-cache` or a zero lifetime all mean it should not be cached.
+ */
+function isCacheableResponse(response: HttpResponse<unknown, unknown>): boolean {
+    const parsed = parseCacheControl(response.headers.get('x-gitbook-cache-control') || '');
+    if (!parsed || parsed.noStore || parsed.noCache) {
+        return false;
+    }
+    const maxAge = parsed.sharedMaxAge ?? parsed.maxAge;
+    return typeof maxAge === 'number' && maxAge > 0;
 }
 
 const getUserById = cache(async (input: DataFetcherInput, params: { userId: string }) => {
@@ -619,6 +697,37 @@ const getChangeRequest = cache(
                 }
             );
         });
+    }
+);
+
+const getSiteChangeRequest = cache(
+    async (
+        apiToken: string | null,
+        params: Parameters<GitBookDataFetcher['getSiteChangeRequest']>[0]
+    ): Promise<DataFetcherResponse<SiteChangeRequest>> => {
+        'use cache';
+        cacheLife('minutes');
+
+        return wrapDataFetcherError(() =>
+            trace('getSiteChangeRequestById', async () => {
+                const res = await apiClient({ apiToken }).orgs.getSiteChangeRequestById(
+                    params.organizationId,
+                    params.siteId,
+                    String(params.changeRequestId),
+                    noCacheFetchOptions
+                );
+                const { data } = res;
+                cacheTag(
+                    getCacheTag({
+                        tag: 'site-change-request',
+                        site: params.siteId,
+                        changeRequest: data.id,
+                    }),
+                    ...getCacheTagsFromResponse(res)
+                );
+                return data;
+            })
+        );
     }
 );
 
@@ -768,73 +877,80 @@ const getRevisionPageMarkdown = cache(
 /**
  * Get the document for a page.
  */
+const getRevisionPageDocumentRaw = async (
+    input: DataFetcherInput,
+    params: { spaceId: string; revisionId: string; pageId: string },
+    // used only to bust the cache
+    _functionName: string
+) => {
+    'use cache';
+    return wrapDataFetcherError<string | JSONDocument>(async () => {
+        return trace(
+            `getRevisionPageDocument(${params.spaceId}, ${params.revisionId}, ${params.pageId})`,
+            async () => {
+                const api = apiClient(input);
+                const res = await api.spaces.getPageDocumentInRevisionById(
+                    params.spaceId,
+                    params.revisionId,
+                    params.pageId,
+                    {
+                        evaluated: 'deterministic-only',
+                        dereferenced: 'reusable-contents',
+                    },
+                    rawDocumentFetchOptions
+                );
+
+                cacheTag(...getCacheTagsFromResponse(res));
+                cacheLifeFromResponse(res, 'max');
+
+                return res.data;
+            }
+        );
+    });
+};
+
 const getRevisionPageDocument = cache(
-    async (
+    (
         input: DataFetcherInput,
         params: { spaceId: string; revisionId: string; pageId: string },
-        // used only to bust the cache
-        _functionName: string
-    ) => {
-        'use cache';
-        return wrapDataFetcherError(async () => {
-            return trace(
-                `getRevisionPageDocument(${params.spaceId}, ${params.revisionId}, ${params.pageId})`,
-                async () => {
-                    const api = apiClient(input);
-                    const res = await api.spaces.getPageDocumentInRevisionById(
-                        params.spaceId,
-                        params.revisionId,
-                        params.pageId,
-                        {
-                            evaluated: 'deterministic-only',
-                            dereferenced: 'reusable-contents',
-                        },
-                        {
-                            ...noCacheFetchOptions,
-                        }
-                    );
-
-                    cacheTag(...getCacheTagsFromResponse(res));
-                    cacheLifeFromResponse(res, 'max');
-
-                    return res.data;
-                }
-            );
-        });
-    }
+        functionName: string
+    ) => parseCachedDocument(getRevisionPageDocumentRaw(input, params, functionName))
 );
 
+const getRevisionReusableContentDocumentRaw = async (
+    input: DataFetcherInput,
+    params: { spaceId: string; revisionId: string; reusableContentId: string }
+) => {
+    'use cache';
+    return wrapDataFetcherError<string | JSONDocument>(async () => {
+        return trace(
+            `getRevisionReusableContentDocument(${params.spaceId}, ${params.revisionId}, ${params.reusableContentId})`,
+            async () => {
+                const api = apiClient(input);
+                const res = await api.spaces.getReusableContentDocumentInRevisionById(
+                    params.spaceId,
+                    params.revisionId,
+                    params.reusableContentId,
+                    {
+                        evaluated: 'deterministic-only',
+                    },
+                    rawDocumentFetchOptions
+                );
+
+                cacheTag(...getCacheTagsFromResponse(res));
+                cacheLifeFromResponse(res, 'max');
+
+                return res.data;
+            }
+        );
+    });
+};
+
 const getRevisionReusableContentDocument = cache(
-    async (
+    (
         input: DataFetcherInput,
         params: { spaceId: string; revisionId: string; reusableContentId: string }
-    ) => {
-        'use cache';
-        return wrapDataFetcherError(async () => {
-            return trace(
-                `getRevisionReusableContentDocument(${params.spaceId}, ${params.revisionId}, ${params.reusableContentId})`,
-                async () => {
-                    const api = apiClient(input);
-                    const res = await api.spaces.getReusableContentDocumentInRevisionById(
-                        params.spaceId,
-                        params.revisionId,
-                        params.reusableContentId,
-                        {
-                            evaluated: 'deterministic-only',
-                        },
-                        {
-                            ...noCacheFetchOptions,
-                        }
-                    );
-
-                    cacheTag(...getCacheTagsFromResponse(res));
-                    cacheLifeFromResponse(res, 'max');
-
-                    return res.data;
-                }
-            );
-        });
-    }
+    ) => parseCachedDocument(getRevisionReusableContentDocumentRaw(input, params))
 );
 
 const getRevisionPageByPath = cache(
@@ -870,37 +986,83 @@ const getRevisionPageByPath = cache(
                     );
                     cacheTag(...getCacheTagsFromResponse(res));
                     cacheLife('max');
-                    return res.data;
+                    return stripPageContent(res.data);
                 }
             );
         });
     }
 );
 
+const getDocumentRaw = async (
+    input: DataFetcherInput,
+    params: { spaceId: string; documentId: string }
+) => {
+    'use cache';
+    return wrapDataFetcherError<string | JSONDocument>(async () => {
+        return trace(`getDocument(${params.spaceId}, ${params.documentId})`, async () => {
+            const api = apiClient(input);
+            const res = await api.spaces.getDocumentById(
+                params.spaceId,
+                params.documentId,
+                {},
+                rawDocumentFetchOptions
+            );
+            cacheTag(...getCacheTagsFromResponse(res));
+            cacheLifeFromResponse(res, 'max');
+            return res.data;
+        });
+    });
+};
+
 const getDocument = cache(
-    async (input: DataFetcherInput, params: { spaceId: string; documentId: string }) => {
-        'use cache';
-        return wrapDataFetcherError(async () => {
-            return trace(`getDocument(${params.spaceId}, ${params.documentId})`, async () => {
+    (input: DataFetcherInput, params: { spaceId: string; documentId: string }) =>
+        parseCachedDocument(getDocumentRaw(input, params))
+);
+
+const getComputedDocumentRaw = async (
+    input: DataFetcherInput,
+    params: {
+        spaceId: string;
+        organizationId: string;
+        source: ComputedContentSource;
+        seed: string;
+    }
+) => {
+    'use cache';
+    cacheTag(
+        ...getComputedContentSourceCacheTags(
+            {
+                spaceId: params.spaceId,
+                organizationId: params.organizationId,
+            },
+            params.source
+        )
+    );
+
+    return wrapDataFetcherError<string | JSONDocument>(async () => {
+        return trace(
+            `getComputedDocument(${params.spaceId}, ${params.organizationId}, ${params.source.type}, ${params.seed})`,
+            async () => {
                 const api = apiClient(input);
-                const res = await api.spaces.getDocumentById(
+                const res = await api.spaces.getComputedDocument(
                     params.spaceId,
-                    params.documentId,
-                    {},
                     {
-                        ...noCacheFetchOptions,
-                    }
+                        source: params.source,
+                        seed: params.seed,
+                    },
+                    {},
+                    rawDocumentFetchOptions
                 );
                 cacheTag(...getCacheTagsFromResponse(res));
                 cacheLifeFromResponse(res, 'max');
                 return res.data;
-            });
-        });
-    }
-);
+            }
+        );
+    });
+};
 
 const getComputedDocument = cache(
-    async (
+    (
         input: DataFetcherInput,
         params: {
             spaceId: string;
@@ -908,46 +1070,15 @@ const getComputedDocument = cache(
             source: ComputedContentSource;
             seed: string;
         }
-    ) => {
-        'use cache';
-        cacheTag(
-            ...getComputedContentSourceCacheTags(
-                {
-                    spaceId: params.spaceId,
-                    organizationId: params.organizationId,
-                },
-                params.source
-            )
-        );
-
-        return wrapDataFetcherError(async () => {
-            return trace(
-                `getComputedDocument(${params.spaceId}, ${params.organizationId}, ${params.source.type}, ${params.seed})`,
-                async () => {
-                    const api = apiClient(input);
-                    const res = await api.spaces.getComputedDocument(
-                        params.spaceId,
-                        {
-                            source: params.source,
-                            seed: params.seed,
-                        },
-                        {},
-                        {
-                            ...noCacheFetchOptions,
-                        }
-                    );
-                    cacheTag(...getCacheTagsFromResponse(res));
-                    cacheLifeFromResponse(res, 'max');
-                    return res.data;
-                }
-            );
-        });
-    }
+    ) => parseCachedDocument(getComputedDocumentRaw(input, params))
 );
 
 // We don't use remote cache on vercel because of the 2Mb limit on cache size that makes some route crash
 const getLatestOpenAPISpecVersionContent = cache(
-    async (input: DataFetcherInput, params: { organizationId: string; slug: string }) => {
+    async (
+        input: DataFetcherInput,
+        params: { organizationId: string; slug: string; version?: string }
+    ) => {
         'use cache';
         cacheTag(
             getCacheTag({
@@ -959,12 +1090,13 @@ const getLatestOpenAPISpecVersionContent = cache(
 
         return wrapDataFetcherError(async () => {
             return trace(
-                `getLatestOpenAPISpecVersionContent(${params.organizationId}, ${params.slug})`,
+                `getLatestOpenAPISpecVersionContent(${params.organizationId}, ${params.slug}${params.version !== undefined ? `, ${params.version}` : ''})`,
                 async () => {
                     const api = apiClient(input);
                     const res = await api.orgs.getLatestOpenApiSpecVersionContent(
                         params.organizationId,
                         params.slug,
+                        params.version !== undefined ? { version: params.version } : {},
                         {
                             ...noCacheFetchOptions,
                         }
@@ -1097,17 +1229,17 @@ async function searchSiteContent(
         return trace(
             `searchSiteContent(${params.organizationId}, ${params.siteId}, ${params.query})`,
             async () => {
-                const { organizationId, siteId, query, scope, searchId, routeReason } = params;
+                const { organizationId, siteId, query, scope, searchId, expandSections } = params;
                 const api = apiClient(input);
                 const res = await api.orgs.searchSiteContent(
                     organizationId,
                     siteId,
-                    toSearchSiteContentBody(query, scope, searchId),
-                    {},
                     {
-                        ...noCacheFetchOptions,
-                        headers: { 'x-gitbook-search-route-reason': routeReason },
-                    }
+                        ...toSearchSiteContentBody(query, scope, searchId),
+                        expandSections,
+                    },
+                    {},
+                    noCacheFetchOptions
                 );
                 return res.data.items;
             }
@@ -1139,7 +1271,13 @@ const renderIntegrationUi = cache(
                     }
                 );
                 cacheTag(...getCacheTagsFromResponse(res));
-                cacheLife('days');
+                // Renders of an integration in development mode must not stay cached: the API
+                // sends them without a cache policy, which the cache gateway turns into no-store.
+                if (isCacheableResponse(res)) {
+                    cacheLife('days');
+                } else {
+                    cacheLife('seconds');
+                }
                 return res.data;
             });
         });

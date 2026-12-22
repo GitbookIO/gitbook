@@ -23,7 +23,7 @@ import { tcls } from '@/lib/tailwind';
 export function AnnouncementBanner(props: {
     announcement: CustomizationAnnouncement;
     locale: TranslationLanguage | undefined;
-    contentRef: ResolvedContentRef | null;
+    contentRef: Pick<ResolvedContentRef, 'href' | 'icon' | 'external'> | null;
 }) {
     const { announcement, locale, contentRef } = props;
 
@@ -81,7 +81,7 @@ export function AnnouncementBanner(props: {
                                     {linkTitle ? <span className="mr-1">{linkTitle}</span> : null}
                                     <Icon
                                         icon={
-                                            announcement.link?.to.kind === 'url'
+                                            contentRef?.external
                                                 ? 'arrow-up-right'
                                                 : 'chevron-right'
                                         }

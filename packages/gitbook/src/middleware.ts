@@ -1,8 +1,8 @@
 import { isAIAgent } from '@vercel/agent-readability';
 import Negotiator from 'negotiator';
 import { cookies } from 'next/headers';
-import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
 import rison from 'rison';
 import { getDomain } from 'tldts';
 
@@ -45,11 +45,14 @@ import {
     isGitBookAssetsHostURL,
     isGitBookHostURL,
 } from '@/lib/env';
+import { getFileProxyToken } from '@/lib/file-proxy';
 import {
     GITBOOK_URL_HEADER,
     GITBOOK_URL_SIGNATURE_HEADER,
+    type GitBookURLSignatureStatus,
     getGitBookURLSignatureStatus,
     getGitBookURLSigningSecret,
+    isUnsignedGitBookURLAllowed,
     logGitBookURLSignatureStatus,
 } from '@/lib/gitbook-url-signature';
 import { getImageResizingContextId } from '@/lib/images';
@@ -88,6 +91,7 @@ import {
     UPDATES_PAGE_SEARCH_PARAM,
     parseUpdatesPageParam,
 } from '@/lib/updates-url';
+import { isEntityId } from '@/lib/utils';
 import { VISITOR_COUNTRY_PATH } from '@/lib/visitor-country';
 import {
     type ResponseCookies,
@@ -96,6 +100,7 @@ import {
     getVisitorCountryData,
     getVisitorCountryResponseCookie,
     getVisitorData,
+    getVisitorTokenFromCookies,
     getVisitorType,
     isRevalidationRequest,
     normalizeVisitorURL,
@@ -104,6 +109,7 @@ import {
 } from '@/lib/visitors';
 import { waitUntil } from '@/lib/waitUntil';
 import { serveCookieBannerEvent } from '@/routes/cookie-banner-event';
+import { serveProxiedFile } from '@/routes/file-proxy';
 import { serveResizedImage } from '@/routes/image';
 export const config = {
     matcher: [
@@ -115,7 +121,6 @@ type URLWithMode = { url: URL; mode: 'url' | 'url-host' };
 
 const REVISION_ROBOTS_TAG = 'noindex, nofollow';
 const DIRECT_SEARCH_PATH = /\/~gitbook\/search-direct\/orgs\/([^/]*)\/sites\/([^/]*)\/?$/;
-const DIRECT_SEARCH_ID = /^[a-zA-Z0-9_-]+$/;
 const DIRECT_SEARCH_PASS =
     /^[a-zA-Z0-9_-]+\.\.[a-zA-Z0-9_-]{16}\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]{22}$/;
 const DIRECT_SEARCH_TIMEOUT_MS = 5_000;
@@ -123,7 +128,12 @@ const DIRECT_SEARCH_TIMEOUT_MS = 5_000;
 export async function middleware(request: NextRequest) {
     try {
         const requestURL = new URL(request.url);
-        await reportGitBookURLSignature(request.headers);
+        if (!(await isGitBookURLHeaderTrusted(request.headers))) {
+            return new Response('Invalid x-gitbook-url signature', {
+                status: 403,
+                headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' },
+            });
+        }
         const siteURL = getSiteURLFromRequest(request);
         const directSearch = siteURL?.url.pathname.match(DIRECT_SEARCH_PATH);
         if (directSearch) {
@@ -275,7 +285,7 @@ async function serveDirectSearch(request: NextRequest, organizationId = '', site
         responseHeaders.set('Allow', 'POST');
         return new Response(null, { status: 405, headers: responseHeaders });
     }
-    if (!DIRECT_SEARCH_ID.test(organizationId) || !DIRECT_SEARCH_ID.test(siteId)) {
+    if (!isEntityId(organizationId) || !isEntityId(siteId)) {
         return new Response(null, { status: 400, headers: responseHeaders });
     }
     const pass = request.headers.get('x-gitbook-search-pass');
@@ -328,14 +338,6 @@ async function serveDirectSearch(request: NextRequest, organizationId = '', site
         ]) {
             const value = upstream.headers.get(name);
             if (value !== null) responseHeaders.set(name, value);
-        }
-        const fallback = request.headers.get('x-gitbook-search-fallback');
-        if (upstream.ok && (fallback === 'network' || fallback === 'timeout')) {
-            getLogger().subLogger('directSiteSearch').info('Direct search recovered via proxy', {
-                reason: fallback,
-                organizationId,
-                siteId,
-            });
         }
         return new Response(responseBody, { status: upstream.status, headers: responseHeaders });
     } catch {
@@ -401,7 +403,12 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         if (GITBOOK_DISABLE_INSIGHTS) {
             return new Response(null, { status: 204 });
         }
-        return await serveProxyAnalyticsEvent(request);
+        // The token cookie is httpOnly: only this request can read it for the events.
+        const visitorToken = getVisitorTokenFromCookies({
+            cookies: request.cookies.getAll(),
+            url: siteRequestURL,
+        });
+        return await serveProxyAnalyticsEvent({ request, visitorToken: visitorToken?.token });
     }
 
     if (siteRequestURL.pathname.endsWith('/~gitbook/cookie-banner')) {
@@ -421,7 +428,13 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
 
     // Handler that returns visitor data for the app to consume.
     if (siteRequestURL.pathname.endsWith('/~gitbook/visitor')) {
-        return serveVisitorClaimsDataRequest(request, siteRequestURL);
+        const previewAPIToken = isPreviewRequest(siteRequestURL)
+            ? getAPITokenFromCookies(
+                  request.cookies.getAll(),
+                  getAPITokenCookieName(getPreviewScopePath(siteRequestURL))
+              )
+            : undefined;
+        return serveVisitorClaimsDataRequest(request, siteRequestURL, previewAPIToken);
     }
     if (siteRequestURL.pathname.endsWith(`/${VISITOR_COUNTRY_PATH}`)) {
         return serveVisitorCountryRequest(request, siteRequestURL);
@@ -633,12 +646,16 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
             return await serveSearchPass(request, siteURLData, visitorToken?.token);
         }
 
+        const fileProxyToken = getFileProxyToken(siteURLData.pathname);
+        if (fileProxyToken) {
+            return await serveProxiedFile(request, fileProxyToken, siteURLData);
+        }
+
         //
         // Render and serve the content
         //
 
-        // The route is static, except when using dynamic parameters from query params
-        // (customization override, theme, etc)
+        // Query parameters such as a customization override or theme can require a dynamic route.
         let routeType: 'dynamic' | 'static' = 'static';
 
         // We pick only stable data from the siteURL data to prevent re-rendering of
@@ -865,7 +882,7 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         // noindex search/assistant deep links, kept crawlable so Google sees the directive.
         if (rewrittenURL.searchParams.has('ask') || rewrittenURL.searchParams.has('q')) {
             response.headers.set('x-robots-tag', 'none');
-        } else if (hasRevisionSelector(siteURLData.basePath)) {
+        } else if (siteURLData.siteChangeRequest || hasRevisionSelector(siteURLData.basePath)) {
             response.headers.set('x-robots-tag', REVISION_ROBOTS_TAG);
         } else if (rewrittenURL.searchParams.has(UPDATES_FILTER_SEARCH_PARAM)) {
             response.headers.set('x-robots-tag', 'noindex, follow');
@@ -928,8 +945,7 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
         // Do not track page views for preview requests
         request.headers.set('x-gitbook-disable-tracking', 'true');
         return serveWithQueryAPIToken({
-            // We scope the API token to the site ID.
-            scopePath: ['preview', getPreviewRequestIdentifier(siteRequestURL)].join('/'),
+            scopePath: getPreviewScopePath(siteRequestURL),
             // We keep the original request URL when using `url` mode
             requestURL: mode === 'url' ? requestURL : siteRequestURL,
             requestCookies: request.cookies,
@@ -984,18 +1000,29 @@ function serveErrorResponse(error: Error) {
 }
 
 /**
+ * Path the API token of a preview is scoped to: its site ID.
+ */
+function getPreviewScopePath(siteRequestURL: URL) {
+    return ['preview', getPreviewRequestIdentifier(siteRequestURL)].join('/');
+}
+
+function getAPITokenCookieName(scopePath: string) {
+    return getPathScopedCookieName('gitbook-api-token', scopePath);
+}
+
+/**
  * Serve a response with an API token obtained from the query params.
  */
 async function serveWithQueryAPIToken(input: {
     scopePath: string;
     requestURL: URL;
     requestCookies: NextRequest['cookies'];
-    serve: (apiToken: string | null) => Promise<NextResponse>;
+    serve: (apiToken: string | null) => Promise<Response>;
 }) {
     const { scopePath, requestURL, requestCookies, serve } = input;
     // We store the API token in a cookie that is scoped to the specific route
     // to avoid errors when multiple previews are opened in different tabs.
-    const cookieName = getPathScopedCookieName('gitbook-api-token', scopePath);
+    const cookieName = getAPITokenCookieName(scopePath);
 
     // Extract a potential GitBook API token passed in the request
     // If found, we redirect to the same URL but with the token in the cookie
@@ -1031,28 +1058,31 @@ async function serveWithQueryAPIToken(input: {
 }
 
 /**
- * Log whether the `x-gitbook-url` header is signed. Report-only: the header is still honored.
+ * Whether the request's `x-gitbook-url` header, if any, is signed by the GitBook proxy.
  */
-async function reportGitBookURLSignature(headers: Headers) {
+async function isGitBookURLHeaderTrusted(headers: Headers): Promise<boolean> {
     const url = headers.get(GITBOOK_URL_HEADER);
     if (!url) {
-        return;
+        return true;
     }
+    let status: GitBookURLSignatureStatus;
     try {
-        const status = await getGitBookURLSignatureStatus({
+        status = await getGitBookURLSignatureStatus({
             url,
             signature: headers.get(GITBOOK_URL_SIGNATURE_HEADER),
             secret: getGitBookURLSigningSecret(),
         });
-        logGitBookURLSignatureStatus(url, status);
     } catch (error) {
         getLogger().subLogger('gitbookURLSignature').error('Signature check failed', error);
+        return false;
     }
+    logGitBookURLSignatureStatus(url, status);
+    return status === 'valid' || (status === 'no-secret' && isUnsignedGitBookURLAllowed());
 }
 
 /**
  * The URL of the GitBook content can be passed in 3 different ways (in order of priority):
- * - The request has a `X-GitBook-URL` header:
+ * - The request has a signed `X-GitBook-URL` header:
  *      URL is taken from the header.
  * - The request has a `X-Forwarded-Host` header:
  *      Host is taken from the header, pathname is taken from the request URL.
@@ -1571,16 +1601,19 @@ function isPublishedContentRedirect(
 }
 
 /**
- * The revision, change request or site revision a URL previews: at most one of them.
+ * The preview selected by the URL.
  */
 function getPreviewedContent(
     content: PublishedSiteContent
-): Pick<SiteURLData, 'revision' | 'changeRequest' | 'siteRevision'> {
+): Pick<SiteURLData, 'revision' | 'changeRequest' | 'siteRevision' | 'siteChangeRequest'> {
     if (Object.hasOwn(content, 'revision') && 'revision' in content) {
         return { revision: content.revision };
     }
     if (Object.hasOwn(content, 'changeRequest') && 'changeRequest' in content) {
         return { changeRequest: content.changeRequest };
+    }
+    if (content.siteChangeRequest) {
+        return { siteChangeRequest: content.siteChangeRequest };
     }
     if (Object.hasOwn(content, 'siteRevision') && 'siteRevision' in content) {
         return { siteRevision: content.siteRevision };

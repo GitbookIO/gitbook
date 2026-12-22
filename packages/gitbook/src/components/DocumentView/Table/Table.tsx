@@ -73,33 +73,30 @@ export function Table(props: BlockProps<DocumentBlockTable>) {
             records={searchRecords}
             selectColumns={selectColumns}
             recordGroups={
-                block.data.view.type === 'grid' ? cellMergeLayout.recordGroups : undefined
+                cellMergeLayout.hasVerticalMerges ? cellMergeLayout.recordGroups : undefined
             }
+            {...getCommentAnchorProps(context, block.key)}
+            // Owns clicks inside, e.g. on blocks of a record's own document; cells still win.
+            {...getCommentMarkerProps(context, 'data-comment-block')}
+            className={tcls(style, 'flex flex-col gap-3')}
         >
-            <div
-                {...getCommentAnchorProps(context, block.key)}
-                // Owns clicks inside, e.g. on blocks of a record's own document; cells still win.
-                {...getCommentMarkerProps(context, 'data-comment-block')}
-                className={tcls(style, 'flex flex-col gap-3')}
-            >
-                {showSearch ? (
-                    <TableSearchInput
-                        selectColumns={selectColumns}
-                        checkboxColumns={getTableCheckboxColumns(block)}
-                    />
-                ) : null}
-                {/* Sits under the filter control it relates to, and tight against the search bar,
-                    so it reads as part of the filter controls rather than a caption on the table.
-                    Standalone — cards, short grids — there is no control to sit under. */}
-                <TableSelectionFilter className={showSearch ? '-mt-1.5 justify-end' : undefined} />
-                <TableView
-                    {...props}
-                    isOffscreen={isOffscreen}
-                    records={records}
-                    cellMergeLayout={cellMergeLayout}
+            {showSearch ? (
+                <TableSearchInput
+                    selectColumns={selectColumns}
+                    checkboxColumns={getTableCheckboxColumns(block)}
                 />
-                <TableSearchEmpty />
-            </div>
+            ) : null}
+            {/* Sits under the filter control it relates to, and tight against the search bar,
+                so it reads as part of the filter controls rather than a caption on the table.
+                Standalone — cards, short grids — there is no control to sit under. */}
+            <TableSelectionFilter className={showSearch ? '-mt-1.5 justify-end' : undefined} />
+            <TableView
+                {...props}
+                isOffscreen={isOffscreen}
+                records={records}
+                cellMergeLayout={cellMergeLayout}
+            />
+            <TableSearchEmpty />
         </TableSearchProvider>
     );
 }

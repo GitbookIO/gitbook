@@ -14,6 +14,7 @@ async function highlightWithInlines(block: DocumentBlockCode) {
     const inlines: RenderedInline[] = getInlines(block).map((inline) => ({
         inline,
         body: null,
+        kind: 'definition',
     }));
     const result = await highlight(block, inlines);
     return result.lines;

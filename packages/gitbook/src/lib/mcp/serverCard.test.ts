@@ -31,6 +31,7 @@ function makeContext(
         adaptiveContent?: boolean;
         aiMode?: CustomizationAIMode;
         pageActions?: CustomizationPageActionType[];
+        mcpEnabled?: boolean;
     } = {}
 ): GitBookSiteContext {
     const {
@@ -43,6 +44,7 @@ function makeContext(
         adaptiveContent = true,
         aiMode = CustomizationAIMode.Search,
         pageActions = [CustomizationPageActionType.Mcp],
+        mcpEnabled = true,
     } = options;
 
     return {
@@ -59,6 +61,7 @@ function makeContext(
         customization: {
             ai: { mode: aiMode },
             pageActions: { items: pageActions },
+            mcp: { enabled: mcpEnabled },
         },
         linker: createLinker({ host, siteBasePath, spaceBasePath }),
     } as unknown as GitBookSiteContext;
@@ -394,6 +397,23 @@ describe('serveSiteMcpServerCard', () => {
         expect(card.$schema).toBe(SERVER_CARD_SCHEMA_URL);
     });
 
+    it.each([
+        {
+            scenario: 'the endpoint is on and the page action is off',
+            options: { mcpEnabled: true, pageActions: [] },
+            status: 200,
+        },
+        {
+            scenario: 'the endpoint is off and the page action is on',
+            options: { mcpEnabled: false },
+            status: 404,
+        },
+    ])('answers $status when $scenario', async ({ options, status }) => {
+        const res = await serveSiteMcpServerCard(makeContext(options), cardRequest());
+
+        expect(res.status).toBe(status);
+    });
+
     it('answers a preflight with a 204', async () => {
         const res = await serveSiteMcpServerCard(makeContext(), cardRequest({ method: 'OPTIONS' }));
 
@@ -425,17 +445,5 @@ describe('serveSiteMcpServerCard', () => {
         const res = await serveSiteMcpServerCard(makeContext({ visibility }), cardRequest());
 
         expect(res.headers.get('cache-control')).toBe(cacheControl);
-    });
-
-    it.each([
-        { scenario: 'no page action is enabled', pageActions: [] },
-        {
-            scenario: 'another page action is enabled',
-            pageActions: [CustomizationPageActionType.Markdown],
-        },
-    ])('does not serve a card when $scenario', async ({ pageActions }) => {
-        const res = await serveSiteMcpServerCard(makeContext({ pageActions }), cardRequest());
-
-        expect(res.status).toBe(404);
     });
 });

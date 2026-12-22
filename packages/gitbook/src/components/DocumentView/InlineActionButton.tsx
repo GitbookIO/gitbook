@@ -1,5 +1,7 @@
 'use client';
-import { useAI, useAIChatState } from '../AI';
+import { SiteInsightsAskTrigger } from '@gitbook/api';
+
+import { useAI, useAIChatState, useOpenAssistant } from '../AI';
 import { Button, type ButtonProps, Input } from '../primitives';
 import { useSetSearchState } from '../Search';
 import { tString, useLanguage } from '@/intl/client';
@@ -26,10 +28,18 @@ export function InlineActionButton(
     const chatState = useAIChatState();
     const setSearchState = useSetSearchState();
     const language = useLanguage();
+    const openAssistant = useOpenAssistant();
 
     const handleSubmit = (value: string) => {
         if (action === 'ask') {
-            assistants[0]?.open(value || query);
+            const assistant = assistants[0];
+            if (assistant) {
+                openAssistant({
+                    assistant,
+                    query: value || query,
+                    trigger: SiteInsightsAskTrigger.Inline,
+                });
+            }
         } else if (action === 'search') {
             setSearchState((prev) => ({
                 ...prev,

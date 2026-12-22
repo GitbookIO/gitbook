@@ -1,4 +1,5 @@
 'use client';
+import { SiteInsightsAskTrigger } from '@gitbook/api';
 
 import { addRecentSearchQuery } from './recent-queries';
 import { SearchResultItem } from './SearchResultItem';
@@ -8,7 +9,7 @@ import { useCurrentContent } from '@/components/hooks';
 import { t, tString, useLanguage } from '@/intl/client';
 
 /**
- * Sticky single-line bar at the bottom of the search frame.
+ * Single-line row under the search results.
  * Clicking opens the AI assistant with the current query.
  */
 export function SearchAskBar(props: {
@@ -17,8 +18,9 @@ export function SearchAskBar(props: {
     active?: boolean;
     onHover?: () => void;
     onSelect?: () => void;
+    className?: string;
 }) {
-    const { query, assistant, active = false, onHover, onSelect } = props;
+    const { query, assistant, active = false, onHover, onSelect, className } = props;
     const language = useLanguage();
     const { siteSpaceId } = useCurrentContent();
     const getSearchLinkProps = useSearchLink();
@@ -34,7 +36,7 @@ export function SearchAskBar(props: {
                 addRecentSearchQuery(siteSpaceId, query, 'ask');
             }
             onSelect?.();
-            assistant.open(query);
+            assistant.open(query, SiteInsightsAskTrigger.Search);
         }
     );
 
@@ -46,7 +48,7 @@ export function SearchAskBar(props: {
             action={tString(language, 'ask')}
             leadingIcon={assistant.icon}
             data-testid="search-ask-question"
-            className="gutter-stable rounded-none! shrink-0 overflow-y-scroll border-t border-tint-subtle pl-6 pr-5"
+            className={className}
         >
             <div className="line-clamp-1">
                 {t(language, 'ai_chat_ask_query', assistant.label, query)}

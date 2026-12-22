@@ -1,5 +1,26 @@
 # @gitbook/openapi-parser
 
+## 3.3.0
+
+### Minor Changes
+
+- f84c90c: Report an unresolved `$ref` of an OpenAPI 3 document at each place it is written, with the path of that `$ref`, instead of once without a location.
+
+### Patch Changes
+
+- 7c6f07b: Report the errors of a Swagger 2.0 document without a path, as their paths point into the converted OpenAPI 3 document instead of the source.
+
+## 3.2.0
+
+### Minor Changes
+
+- 2f60e55: Return the document's `info.version` as `infoVersion`, as the source writes it: YAML `1.0` stays `"1.0"`, and a missing version gives `null` instead of the `0.1.0` that validation fills in.
+
+### Patch Changes
+
+- 36c0079: Resolve relative `$ref`s against the folder of the OpenAPI document instead of the root of its host.
+- 36b7e92: Only load external references over HTTP(S) and apply the 40-request limit to absolute URLs too.
+
 ## 3.1.0
 
 ### Minor Changes

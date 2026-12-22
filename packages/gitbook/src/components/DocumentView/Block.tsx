@@ -17,6 +17,7 @@ import { List } from './List';
 import { ListItem } from './ListItem';
 import { BlockMath } from './Math';
 import { OpenAPIOperation, OpenAPISchemas, OpenAPIWebhook } from './OpenAPI';
+import { Pages } from './Pages';
 import { Paragraph } from './Paragraph';
 import { Prompt } from './Prompt';
 import { Quote } from './Quote';
@@ -114,6 +115,8 @@ export function Block<T extends DocumentBlock>(props: BlockProps<T>) {
                 return <Update {...props} block={block} />;
             case 'prompt':
                 return <Prompt {...props} block={block} />;
+            case 'pages':
+                return <Pages {...props} block={block} />;
             case 'if':
                 // If block should be processed by the API.
                 return null;
@@ -171,6 +174,7 @@ export function BlockSkeleton(props: { block: DocumentBlock; style: ClassValue }
         case 'stepper':
         case 'reusable-content':
         case 'columns':
+        case 'pages':
             return <SkeletonCard id={id} style={style} />;
         case 'embed':
         case 'images':

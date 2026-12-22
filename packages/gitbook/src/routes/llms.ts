@@ -1,7 +1,13 @@
 import assertNever from 'assert-never';
 import type { ListItem, Paragraph, PhrasingContent, RootContent } from 'mdast';
 
-import type { RevisionPageDocument, RevisionPageGroup, SiteSection, SiteSpace } from '@gitbook/api';
+import type {
+    Revision,
+    RevisionPageDocument,
+    RevisionPageGroup,
+    SiteSection,
+    SiteSpace,
+} from '@gitbook/api';
 
 import { renderSiteAgentInstructionsText } from '@/lib/ask-prompt';
 import {
@@ -20,6 +26,7 @@ import {
     getFallbackSiteSpacePath,
     getLocalizedDescription,
     getLocalizedTitle,
+    getSiteDescription,
     getSiteStructureSections,
     resolveSiteSpacePagePathDocumentOrGroup,
 } from '@/lib/sites';
@@ -52,19 +59,27 @@ export async function serveLLMsTxt(context: GitBookSiteContext, pagePath?: strin
 }
 
 /**
- * Agents read the summary first, so it points them to the whole-site index and the MCP server.
+ * Agents read the summary first, so it says what the site covers, then points them to the
+ * whole-site index and the MCP server.
  */
-function getSummary(context: GitBookSiteContext, rootURL: string | undefined): PhrasingContent[] {
-    const summary: PhrasingContent[] = [];
+function getSummary(context: GitBookSiteContext, rootURL: string | undefined): PhrasingContent[][] {
+    const paragraphs: PhrasingContent[][] = [];
+    const description = rootURL ? undefined : getSiteDescription(context);
+    // Parsers read only the first line as the summary, so the description gets its own paragraph.
+    if (description) {
+        paragraphs.push([{ type: 'text', value: description }]);
+    }
+
+    const pointers: PhrasingContent[] = [];
     if (rootURL) {
-        summary.push({
+        pointers.push({
             type: 'text',
             value: `This index lists part of the site. The index for the whole site is at ${rootURL}.`,
         });
     }
     const mcpEndpoint = getAdvertisedMcpEndpoint(context);
     if (mcpEndpoint) {
-        summary.push(
+        pointers.push(
             {
                 type: 'text',
                 value: `${rootURL ? ' ' : ''}Agents can also search and read this documentation through its `,
@@ -73,7 +88,10 @@ function getSummary(context: GitBookSiteContext, rootURL: string | undefined): P
             { type: 'text', value: '.' }
         );
     }
-    return summary;
+    if (pointers.length > 0) {
+        paragraphs.push(pointers);
+    }
+    return paragraphs;
 }
 
 async function getLLMsIndex(
@@ -226,15 +244,7 @@ async function getNodeFromSiteSpace(
         return null;
     }
 
-    const revision =
-        siteSpace.id === context.siteSpace.id
-            ? context.revision
-            : await throwIfDataError(
-                  context.dataFetcher.getRevision({
-                      spaceId: siteSpace.space.id,
-                      revisionId: siteSpace.space.revision,
-                  })
-              );
+    const revision = await getSiteSpaceRevision(context, siteSpace);
     const siteSpacePath = getFallbackSiteSpacePath(context, siteSpace);
     const linker = context.linker.withOtherSiteSpace({ spaceBasePath: siteSpacePath });
 
@@ -244,6 +254,34 @@ async function getNodeFromSiteSpace(
         indexURL: getLLMsTxtURLForPath(context, siteSpacePath),
         children: getNodesFromPageTree(getIndexablePageTree(revision.pages), linker),
     };
+}
+
+async function getSiteSpaceRevision(
+    context: GitBookSiteContext,
+    siteSpace: SiteSpace
+): Promise<Revision> {
+    if (siteSpace.id === context.siteSpace.id) {
+        return context.revision;
+    }
+
+    // Site structure is cached at the site level, so fetch the space for its current revision and cache tag.
+    const revisionId = context.siteRevision
+        ? siteSpace.space.revision
+        : (
+              await throwIfDataError(
+                  context.dataFetcher.getSpace({
+                      spaceId: siteSpace.space.id,
+                      shareKey: context.shareKey,
+                  })
+              )
+          ).revision;
+
+    return throwIfDataError(
+        context.dataFetcher.getRevision({
+            spaceId: siteSpace.space.id,
+            revisionId,
+        })
+    );
 }
 
 function getNodesFromPageTree(entries: PageTreeEntry[], linker: GitBookLinker): LLMsIndexNode[] {

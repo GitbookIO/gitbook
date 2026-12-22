@@ -176,7 +176,9 @@ export function SpaceLayout(props: SpaceLayoutProps) {
                                 className={tcls(
                                     'pr-4',
                                     'flex',
-                                    withTopHeader ? 'lg:hidden' : '',
+                                    withTopHeader
+                                        ? 'lg:hidden'
+                                        : 'lg:animate-footer-counter-scroll',
                                     'grow-0',
                                     'dark:shadow-light/1',
                                     'text-base/tight',

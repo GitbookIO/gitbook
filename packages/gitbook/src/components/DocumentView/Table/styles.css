@@ -10,19 +10,60 @@
    them still override. */
 @layer components {
     .table-grid-row {
-        @apply border-tint-subtle transition-colors hover:bg-tint-hover;
+        @apply flex border-t border-tint-subtle transition-colors hover:bg-tint-hover;
     }
 
-    .table-grid-cell {
+    .table-grid-cell,
+    .table-grid-row > [role='cell'] {
         @apply relative flex flex-1 border-r border-tint-subtle px-3 py-2 align-middle text-sm;
         @apply last:border-r-0;
 
-        /* Set per cell by the row; the column's width serves as both the width and the floor. */
+        /* Set on the row group for auto-sized columns and on a cell of any other width; the column's
+           width serves as both the width and the floor. */
         width: var(--table-column-width);
         min-width: var(--table-column-width);
     }
 
-    .table-grid-cell-sticky {
+    .table-grid-cell-sticky,
+    .table-grid-row > .table-grid-cell-sticky {
         @apply sticky left-0 z-10 bg-tint-base group-hover/row:bg-tint-hover;
+    }
+
+    .table-cell-text {
+        @apply w-full self-center space-y-2 leading-normal text-left **:text-left lg:space-y-3;
+    }
+
+    .table-cell-text > p {
+        @apply w-full max-w-[unset] decoration-primary/6 print:break-inside-avoid;
+    }
+
+    .table-cell-link {
+        @apply underline decoration-[max(0.07em,1px)] underline-offset-2 links-accent:underline-offset-4 links-default:decoration-primary/6 links-default:text-primary-subtle hover:links-default:text-primary-strong contrast-more:links-default:text-primary contrast-more:hover:links-default:text-primary-strong links-accent:decoration-primary-subtle hover:links-accent:decoration-[3px] hover:links-accent:[text-decoration-skip-ink:none] transition-all duration-100;
+    }
+
+    .table-link-icon {
+        @apply ml-0.5 inline size-3 links-accent:text-tint-subtle;
+    }
+
+    .table-link-icon-mailto {
+        @apply ml-1 inline size-3 links-accent:text-tint-subtle;
+    }
+
+    .table-link-icon-mask {
+        @apply ml-0.5 inline-block size-3 align-middle links-accent:text-tint-subtle;
+        background-color: currentColor;
+        /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- paired with -webkit-mask below for Safari and older Chromium */
+        mask: var(--table-ext-icon) center / contain no-repeat;
+        /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- paired with mask above for Firefox */
+        -webkit-mask: var(--table-ext-icon) center / contain no-repeat;
+    }
+
+    .table-link-icon-mailto-mask {
+        @apply ml-1 inline-block size-3 align-middle links-accent:text-tint-subtle;
+        background-color: currentColor;
+        /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- paired with -webkit-mask below for Safari and older Chromium */
+        mask: var(--table-mailto-icon) center / contain no-repeat;
+        /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- paired with mask above for Firefox */
+        -webkit-mask: var(--table-mailto-icon) center / contain no-repeat;
     }
 }

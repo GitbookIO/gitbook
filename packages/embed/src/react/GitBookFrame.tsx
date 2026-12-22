@@ -42,6 +42,7 @@ export function GitBookFrame(props: GitBookFrameProps) {
         trademark = true,
         closeButton = false,
         assistantName,
+        background,
         onNavigate,
         onClose,
         onEscape,
@@ -92,6 +93,7 @@ export function GitBookFrame(props: GitBookFrameProps) {
             closeButton,
             trademark,
             assistantName,
+            background,
         });
     }, [
         gitbookFrame,
@@ -105,6 +107,7 @@ export function GitBookFrame(props: GitBookFrameProps) {
         closeButton,
         trademark,
         assistantName,
+        background,
     ]);
 
     return (

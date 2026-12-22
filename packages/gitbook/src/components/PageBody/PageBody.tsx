@@ -12,6 +12,7 @@ import { TrackPageViewEvent } from '../Insights';
 import { CONTENT_STYLE } from '../layout';
 import { PageFeedbackForm } from '../PageFeedback';
 import { DateRelative, SuspenseLoadedHint } from '../primitives';
+import { SearchHighlight } from '../Search/SearchHighlight';
 import OptionalSuspense from './OptionalSuspense';
 import { PageBodyBlankslate } from './PageBodyBlankslate';
 import { PageBodyDocument } from './PageBodyDocument';
@@ -123,7 +124,7 @@ export async function PageBody(props: {
                     'relative min-w-0 flex-1 outline-none',
                     'break-anywhere', // Allow words to break if they are too long.
                     'py-8',
-                    'layout-wide:no-sidebar:lg:max-xl:pb-20', // Add padding to prevent overlap of minimised trademark
+                    'layout-wide:no-sidebar:lg:max-2xl:pb-20', // Add padding to prevent overlap of minimised trademark
                     '@container',
                     // Flex column so the growing content wrapper below fills the page: the footer
                     // navigation settles at the bottom, and a full-page cover shows behind the content.
@@ -134,6 +135,7 @@ export async function PageBody(props: {
                 )}
             >
                 <PreservePageLayout wideLayout={wideLayout} pageHasToc={pageHasToc} />
+                <SearchHighlight spaceId={context.space.id} pageId={page.id} />
                 {page.cover && page.layout.cover && page.layout.coverSize === 'hero' ? (
                     <PageCover as="hero" page={page} cover={page.cover} context={context} />
                 ) : null}
@@ -142,7 +144,7 @@ export async function PageBody(props: {
                     stays a plain block — this gives the floated, sticky API page-actions a tall
                     containing block to travel within while letting the breadcrumbs wrap around them
                     (see PageHeader). */}
-                <div className="min-w-0 grow">
+                <div className="min-w-0 grow" data-search-highlight-root="">
                     <PageHeader
                         context={context}
                         page={page}

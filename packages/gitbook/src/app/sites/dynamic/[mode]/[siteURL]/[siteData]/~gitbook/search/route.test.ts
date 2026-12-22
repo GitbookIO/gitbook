@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { NextRequest } from 'next/server';
 
 import type {
     RevisionPage,
@@ -9,8 +10,11 @@ import type {
 } from '@gitbook/api';
 
 import { orderSearchResultGroups } from './orderSearchResults';
+import { POST } from './route';
 import { createLinker } from '@/lib/links';
+import * as middlewareLib from '@/lib/middleware';
 import { transformSitePageResult } from '@/lib/search';
+import * as serverActionsLib from '@/lib/server-actions';
 
 const runwaySiteURL = 'https://docs.runway.team/';
 const runwayAPIURL = 'https://api-docs.runway.team';
@@ -295,5 +299,126 @@ describe('transformSitePageResult', () => {
         expect(results.map(({ id }) => id)).toEqual([relative.id, external.id]);
         expect(results.map(({ rank }) => rank)).toEqual([1, 2]);
         expect(results.map(({ score }) => score)).toEqual([20, 12]);
+    });
+});
+
+const SEARCH_URL = 'https://docs.example.com/~gitbook/search';
+
+function postRaw(body: string) {
+    return POST(
+        new NextRequest(SEARCH_URL, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body,
+        })
+    );
+}
+
+describe('POST /~gitbook/search', () => {
+    let contextSpy: ReturnType<typeof spyOn<typeof serverActionsLib, 'getServerActionBaseContext'>>;
+    let siteURLDataSpy: ReturnType<
+        typeof spyOn<typeof middlewareLib, 'getSiteURLDataFromMiddleware'>
+    >;
+    let searchSiteContentMock: ReturnType<typeof mock>;
+    let getPublishedContentSiteMock: ReturnType<typeof mock>;
+
+    beforeEach(() => {
+        searchSiteContentMock = mock(() => Promise.resolve({ data: [] }));
+        getPublishedContentSiteMock = mock(() => Promise.resolve({ data: { structure: [] } }));
+        contextSpy = spyOn(serverActionsLib, 'getServerActionBaseContext').mockResolvedValue({
+            dataFetcher: {
+                searchSiteContent: searchSiteContentMock,
+                getPublishedContentSite: getPublishedContentSiteMock,
+                getRevision: mock(() => Promise.resolve({ data: { pages: [] } })),
+            },
+            linker,
+        } as unknown as Awaited<ReturnType<typeof serverActionsLib.getServerActionBaseContext>>);
+        siteURLDataSpy = spyOn(middlewareLib, 'getSiteURLDataFromMiddleware').mockResolvedValue({
+            organization: 'org_1',
+            site: 'site_1',
+            space: 'space_1',
+            siteSpace: 'sitesp_1',
+        } as unknown as Awaited<ReturnType<typeof middlewareLib.getSiteURLDataFromMiddleware>>);
+    });
+
+    afterEach(() => {
+        contextSpy.mockRestore();
+        siteURLDataSpy.mockRestore();
+    });
+
+    it.each([
+        ['empty body', ''],
+        ['malformed JSON', '{not-json'],
+    ])('returns 400 on %s without calling upstream services', async (_, body) => {
+        const response = await postRaw(body);
+
+        expect(response.status).toBe(400);
+        expect(contextSpy).not.toHaveBeenCalled();
+        expect(siteURLDataSpy).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['missing query', { scope: { mode: 'all' } }],
+        ['non-string query', { query: ['docs'], scope: { mode: 'all' } }],
+        ['overlong query', { query: 'a'.repeat(513), scope: { mode: 'all' } }],
+        ['invalid searchId', { query: 'docs', searchId: 'not-hex', scope: { mode: 'all' } }],
+        ['missing scope', { query: 'docs' }],
+        ['unknown scope mode', { query: 'docs', scope: { mode: 'unknown' } }],
+        ['current scope without siteSpaceId', { query: 'docs', scope: { mode: 'current' } }],
+        [
+            'current scope with invalid restrictTo',
+            {
+                query: 'docs',
+                scope: { mode: 'current', siteSpaceId: 'sitesp_1', restrictTo: 'all' },
+            },
+        ],
+        [
+            'specific scope with empty siteSpaceId item',
+            { query: 'docs', scope: { mode: 'specific', siteSpaceIds: [''] } },
+        ],
+        [
+            'non-boolean asEmbeddable',
+            { query: 'docs', asEmbeddable: 'yes', scope: { mode: 'all' } },
+        ],
+    ])('returns 400 on %s without calling upstream services', async (_, payload) => {
+        const response = await postRaw(JSON.stringify(payload));
+
+        expect(response.status).toBe(400);
+        expect(contextSpy).not.toHaveBeenCalled();
+        expect(siteURLDataSpy).not.toHaveBeenCalled();
+    });
+
+    it('returns an empty array for single-character queries', async () => {
+        const response = await postRaw(JSON.stringify({ query: 'a', scope: { mode: 'all' } }));
+
+        expect(response.status).toBe(200);
+        expect(await response.json<unknown>()).toEqual([]);
+        expect(searchSiteContentMock).not.toHaveBeenCalled();
+    });
+
+    it('forwards upstream 4xx responses instead of throwing a 500', async () => {
+        searchSiteContentMock.mockResolvedValue({
+            error: { code: 422, message: 'Invalid search scope' },
+        });
+
+        const response = await postRaw(
+            JSON.stringify({
+                query: 'docs',
+                scope: { mode: 'current', siteSpaceId: 'sitesp_missing' },
+            })
+        );
+
+        expect(response.status).toBe(422);
+        expect(await response.json<unknown>()).toEqual({ error: 'Invalid search scope' });
+    });
+
+    it('rethrows upstream 5xx responses', async () => {
+        searchSiteContentMock.mockResolvedValue({
+            error: { code: 503, message: 'Search unavailable' },
+        });
+
+        await expect(
+            postRaw(JSON.stringify({ query: 'docs', scope: { mode: 'all' } }))
+        ).rejects.toThrow('Search unavailable');
     });
 });

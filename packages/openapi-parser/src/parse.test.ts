@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import vm from 'node:vm';
 
 import { OpenAPIParseError } from './error';
 import { parseOpenAPI } from './parse';
@@ -70,6 +71,108 @@ describe('#parseOpenAPI', () => {
         expect(result.errors).toHaveLength(1);
     });
 
+    it('reports an unresolved reference where each $ref to it is written', async () => {
+        const result = await parseOpenAPI({
+            value: [
+                'openapi: 3.0.3',
+                'info:',
+                '  title: T',
+                '  version: 1.0.0',
+                'paths: {}',
+                'components:',
+                '  schemas:',
+                '    Pet:',
+                '      properties:',
+                '        owner:',
+                "          $ref: '#/components/schemas/Owner'",
+                '    Order:',
+                '      properties:',
+                '        customer:',
+                "          $ref: '#/components/schemas/Owner'",
+                '    Tag:',
+                '      properties:',
+                '        parent:',
+                "          $ref: '#/components/schemas/Group'",
+            ].join('\n'),
+            rootURL: null,
+        });
+        // The second place of `Owner` comes after the other missing target.
+        expect(result.errors.map((error) => error.path)).toEqual([
+            '/components/schemas/Pet/properties/owner/$ref',
+            '/components/schemas/Tag/properties/parent/$ref',
+            '/components/schemas/Order/properties/customer/$ref',
+        ]);
+    });
+
+    it('leaves the unresolved references of a Swagger 2.0 document without a path', async () => {
+        const result = await parseOpenAPI({
+            value: [
+                "swagger: '2.0'",
+                'info:',
+                '  title: T',
+                '  version: 1.0.0',
+                'paths: {}',
+                'definitions:',
+                '  Pet:',
+                '    properties:',
+                '      owner:',
+                "        $ref: '#/definitions/Owner'",
+            ].join('\n'),
+            rootURL: null,
+        });
+        expect(result.errors.map((error) => error.path)).toEqual([undefined]);
+    });
+
+    it('reports the errors of a Swagger 2.0 document without a path', async () => {
+        const result = await parseOpenAPI({
+            value: [
+                "swagger: '2.0'",
+                'info:',
+                '  title: T',
+                '  version: 1.0.0',
+                'paths:',
+                '  /pets:',
+                '    get:',
+                '      responses:',
+                "        '200':",
+                '          schema:',
+                '            type: string',
+            ].join('\n'),
+            rootURL: null,
+        });
+        expect(result.errors.map((error) => [error.message, error.path])).toEqual([
+            ["must have required property 'description'", undefined],
+        ]);
+    });
+
+    it.each([
+        ['YAML 1.0', 'openapi: 3.0.3\ninfo:\n  title: T\n  version: 1.0\npaths: {}\n', '1.0'],
+        [
+            'a pre-release',
+            'openapi: 3.0.3\ninfo:\n  title: T\n  version: 0.0.1-beta\npaths: {}\n',
+            '0.0.1-beta',
+        ],
+        [
+            'a quoted 0.1.0',
+            'openapi: 3.0.3\ninfo:\n  title: T\n  version: "0.1.0"\npaths: {}\n',
+            '0.1.0',
+        ],
+        ['no version', 'openapi: 3.0.3\ninfo:\n  title: T\npaths: {}\n', null],
+        [
+            'JSON 1.10',
+            '{"openapi": "3.0.3", "info": {"title": "T", "version": 1.10}, "paths": {}}',
+            '1.10',
+        ],
+        [
+            'Swagger 2.0 YAML 1.0',
+            'swagger: "2.0"\ninfo:\n  title: T\n  version: 1.0\npaths: {}\n',
+            '1.0',
+        ],
+    ])('returns info.version as written for %s', async (_, value, expected) => {
+        const result = await parseOpenAPI({ value, rootURL: null });
+        expect(result.infoVersion).toBe(expected);
+    });
+
     it('validates OpenAPI 3.2 schema objects as schemas', async () => {
         const result = await parseOpenAPI({ value: specV32(), rootURL: null });
         expect(result.errors).toEqual([]);
@@ -111,6 +214,38 @@ describe('#parseOpenAPI', () => {
         expect(urls.sort()).toEqual([
             'https://example.com/absolute.json',
             'https://example.com/relative.json',
+        ]);
+    });
+
+    it('resolves relative references against the folder of the referencing document', async () => {
+        const urls: string[] = [];
+        await parseOpenAPI({
+            value: {
+                openapi: '3.0.3',
+                info: { title: 'Test', version: '1.0.0' },
+                paths: {},
+                components: {
+                    schemas: {
+                        Pet: { $ref: './schemas/pet.json' },
+                    },
+                },
+            },
+            rootURL: 'https://example.com/api/openapi.json',
+            options: {
+                fetch: async (url) => {
+                    urls.push(url);
+                    return new Response(
+                        url.endsWith('/pet.json')
+                            ? '{"type":"object","properties":{"tag":{"$ref":"./tag.json"}}}'
+                            : '{"type":"object"}'
+                    );
+                },
+            },
+        });
+
+        expect(urls).toEqual([
+            'https://example.com/api/schemas/pet.json',
+            'https://example.com/api/schemas/tag.json',
         ]);
     });
 
@@ -216,6 +351,49 @@ describe('#parseOpenAPI', () => {
                 expect(urls).toEqual(testCase.expected);
             })
         );
+    });
+
+    it('parses without validating where code generation is disallowed', async () => {
+        const build = await Bun.build({
+            entrypoints: [new URL('./index.ts', import.meta.url).pathname],
+            format: 'cjs',
+        });
+        const [output] = build.outputs;
+        if (!output) {
+            throw new Error('Expected bundle output');
+        }
+        const errorLogs: unknown[] = [];
+        const context = vm.createContext(
+            {
+                module: { exports: {} },
+                console: { ...console, error: (...args: unknown[]) => errorLogs.push(args) },
+                fetch,
+                structuredClone,
+                URL,
+            },
+            { codeGeneration: { strings: false } }
+        );
+        vm.runInContext(await output.text(), context);
+        const sandboxed: typeof import('./index') = context.module.exports;
+
+        await Promise.all(
+            [
+                'openapi: 3.0.3\ninfo:\n  title: T\n  version: 1.0\npaths: {}\n',
+                'openapi: 3.1.0\ninfo:\n  title: T\n  version: 1.0\npaths: {}\n',
+                'swagger: "2.0"\ninfo:\n  title: T\n  version: 1.0\npaths: {}\n',
+            ].map(async (value) => {
+                const result = await sandboxed.parseOpenAPI({ value, rootURL: null });
+                expect(result.errors).toEqual([]);
+                expect(result.infoVersion).toBe('1.0');
+            })
+        );
+        const objectResult = await sandboxed.parseOpenAPI({
+            value: { openapi: '3.0.3', info: { title: 'T', version: 12 }, paths: {} },
+            rootURL: null,
+        });
+        expect(objectResult.errors).toEqual([]);
+        expect(objectResult.infoVersion).toBeNull();
+        expect(errorLogs).toEqual([]);
     });
 });
 

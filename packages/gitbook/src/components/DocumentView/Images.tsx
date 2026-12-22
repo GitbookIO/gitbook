@@ -108,12 +108,12 @@ async function ImageBlock(props: {
                     resize={context.contentContext?.imageResizer}
                     sources={{
                         light: {
-                            src: src.href,
+                            src: src.imageURL,
                             size: src.file?.dimensions,
                         },
                         dark: darkSrc
                             ? {
-                                  src: darkSrc.href,
+                                  src: darkSrc.imageURL,
                                   size: darkSrc.file?.dimensions,
                               }
                             : null,

@@ -25,7 +25,16 @@ export async function Announcement(props: { context: GitBookSiteContext }) {
         <AnnouncementBanner
             announcement={customization.announcement}
             locale={context.locale}
-            contentRef={resolvedContentRef}
+            // Only what the banner needs: the rest, like a file's storage URL, stays on the server.
+            contentRef={
+                resolvedContentRef
+                    ? {
+                          href: resolvedContentRef.href,
+                          icon: resolvedContentRef.icon,
+                          external: resolvedContentRef.external,
+                      }
+                    : null
+            }
         />
     );
 }

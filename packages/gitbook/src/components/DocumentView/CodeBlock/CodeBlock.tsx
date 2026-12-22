@@ -17,7 +17,7 @@ import { type RenderedInline, getInlines } from './highlight-tokens';
 import { MERMAID_RUNTIME_PATH } from './mermaid-runtime-path';
 import { MermaidCodeBlockLazy } from './MermaidCodeBlockLazy';
 import { getAssetURL } from '@/lib/assets';
-import { getNodeFragmentByType } from '@/lib/document';
+import { getAnnotationKind, getNodeFragmentByType } from '@/lib/document';
 
 /**
  * Render a code block, can be client-side or server-side.
@@ -78,7 +78,7 @@ export async function CodeBlock(
                 );
             })();
 
-            return { inline, body };
+            return { inline, body, kind: getAnnotationKind(inline.inline) };
         });
 
     // Get code themes from customization

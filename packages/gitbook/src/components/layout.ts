@@ -21,11 +21,12 @@ export const CONTAINER_STYLE: ClassValue = [
  *
  * Layout modes:
  * - layout-default → max-w-3xl
- * - layout-wide → max-w-6xl
+ * - layout-wide → max-w-6xl, or the header's width without a sidebar
  */
 export const CONTENT_STYLE: ClassValue = [
     'max-w-3xl',
     'layout-wide:max-w-6xl',
+    'layout-wide:no-sidebar:max-w-none',
     'mx-auto',
     'w-full',
 ];
