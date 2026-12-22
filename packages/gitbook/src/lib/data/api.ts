@@ -238,15 +238,20 @@ export function createDataFetcher(
             );
         },
         getLatestOpenAPISpecVersionContent(params) {
+            const version = params.version !== undefined ? { version: params.version } : {};
             return readAtSiteRevision(
                 input,
                 null,
                 (siteRevisionInput) =>
-                    getOpenAPISpecContentAtSiteRevision(siteRevisionInput, { slug: params.slug }),
+                    getOpenAPISpecContentAtSiteRevision(siteRevisionInput, {
+                        slug: params.slug,
+                        ...version,
+                    }),
                 () =>
                     getLatestOpenAPISpecVersionContent(input, {
                         organizationId: params.organizationId,
                         slug: params.slug,
+                        ...version,
                     })
             );
         },
@@ -519,17 +524,27 @@ const listPageMetaLinksAtSiteRevision = cache(
 );
 
 const getOpenAPISpecContentAtSiteRevision = cache(
-    async (input: SiteRevisionDataFetcherInput, params: { slug: string }) => {
+    async (input: SiteRevisionDataFetcherInput, params: { slug: string; version?: string }) => {
         'use cache';
+        if (params.version !== undefined) {
+            cacheTag(
+                getCacheTag({
+                    tag: 'openapi',
+                    organization: input.siteRevision.organizationId,
+                    openAPISpec: params.slug,
+                })
+            );
+        }
         return fetchAtSiteRevision(
             input,
-            `getOpenAPISpecContentAtSiteRevision(${params.slug})`,
+            `getOpenAPISpecContentAtSiteRevision(${params.slug}${params.version !== undefined ? `, ${params.version}` : ''})`,
             (api, { organizationId, siteId, siteRevisionId }) =>
                 api.orgs.getOpenApiSpecContentInSiteRevision(
                     organizationId,
                     siteId,
                     siteRevisionId,
                     params.slug,
+                    params.version !== undefined ? { version: params.version } : {},
                     { ...noCacheFetchOptions }
                 )
         );
@@ -1060,7 +1075,10 @@ const getComputedDocument = cache(
 
 // We don't use remote cache on vercel because of the 2Mb limit on cache size that makes some route crash
 const getLatestOpenAPISpecVersionContent = cache(
-    async (input: DataFetcherInput, params: { organizationId: string; slug: string }) => {
+    async (
+        input: DataFetcherInput,
+        params: { organizationId: string; slug: string; version?: string }
+    ) => {
         'use cache';
         cacheTag(
             getCacheTag({
@@ -1072,12 +1090,13 @@ const getLatestOpenAPISpecVersionContent = cache(
 
         return wrapDataFetcherError(async () => {
             return trace(
-                `getLatestOpenAPISpecVersionContent(${params.organizationId}, ${params.slug})`,
+                `getLatestOpenAPISpecVersionContent(${params.organizationId}, ${params.slug}${params.version !== undefined ? `, ${params.version}` : ''})`,
                 async () => {
                     const api = apiClient(input);
                     const res = await api.orgs.getLatestOpenApiSpecVersionContent(
                         params.organizationId,
                         params.slug,
+                        params.version !== undefined ? { version: params.version } : {},
                         {
                             ...noCacheFetchOptions,
                         }
