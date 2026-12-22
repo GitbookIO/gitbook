@@ -7,12 +7,8 @@ import {
     setCookiesTracking,
 } from '../Insights';
 import { getSession } from '../Insights/sessions';
-import {
-    type CookieBannerOutcome,
-    type CookieBannerVariant,
-    getCookieBannerVariant,
-    reportCookieBannerEvent,
-} from './cookieBannerExperiment';
+import type { CookieBannerOutcome, CookieBannerVariant } from './cookieBannerEvent';
+import { getCookieBannerVariant, reportCookieBannerEvent } from './cookieBannerExperiment';
 import { useCustomCookieBanner, useIntegrationsLoaded } from '@/components/Integrations';
 import { Button, StyledLink } from '@/components/primitives';
 import { useLanguage } from '@/intl/client';
@@ -23,9 +19,14 @@ import { tcls } from '@/lib/tailwind';
 /**
  * Toast to accept or reject the use of cookies.
  */
-export function CookiesToast(props: { privacyPolicy?: string; experiment?: boolean }) {
-    const { privacyPolicy = 'https://policies.gitbook.com/privacy/cookies', experiment = false } =
+export function CookiesToast(props: {
+    privacyPolicy?: string;
+    /** Where to report banner events. Set only on sites running the banner experiment. */
+    experimentEventURL?: string;
+}) {
+    const { privacyPolicy = 'https://policies.gitbook.com/privacy/cookies', experimentEventURL } =
         props;
+    const experiment = experimentEventURL !== undefined;
     const [show, setShow] = React.useState(false);
     // Without the experiment, everyone gets the current banner and no event is reported.
     const [variant, setVariant] = React.useState<CookieBannerVariant>('current');
@@ -53,11 +54,14 @@ export function CookiesToast(props: { privacyPolicy?: string; experiment?: boole
 
     const track = React.useCallback(
         (outcome: CookieBannerOutcome) => {
-            if (experiment) {
-                reportCookieBannerEvent({ outcome, variant, sessionId: getSession().id });
+            if (experimentEventURL) {
+                const sessionId = getSession().id;
+                // Not the `variant` state, which may not be updated yet when `shown` is reported.
+                const variant = getCookieBannerVariant(sessionId);
+                reportCookieBannerEvent(experimentEventURL, { outcome, variant, sessionId });
             }
         },
-        [experiment, variant]
+        [experimentEventURL]
     );
 
     React.useEffect(() => {

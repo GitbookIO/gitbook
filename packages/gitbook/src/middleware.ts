@@ -103,6 +103,7 @@ import {
     serveVisitorCountryRequest,
 } from '@/lib/visitors';
 import { waitUntil } from '@/lib/waitUntil';
+import { serveCookieBannerEvent } from '@/routes/cookie-banner-event';
 import { serveResizedImage } from '@/routes/image';
 export const config = {
     matcher: [
@@ -401,6 +402,13 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
             return new Response(null, { status: 204 });
         }
         return await serveProxyAnalyticsEvent(request);
+    }
+
+    if (siteRequestURL.pathname.endsWith('/~gitbook/cookie-banner')) {
+        if (GITBOOK_DISABLE_INSIGHTS) {
+            return new Response(null, { status: 204 });
+        }
+        return await serveCookieBannerEvent(request);
     }
 
     // We want to filter hostnames that contains a port here as this is likely a malicious request.

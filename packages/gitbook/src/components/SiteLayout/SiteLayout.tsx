@@ -154,7 +154,11 @@ export async function SiteLayout(props: {
                     <React.Suspense fallback={null}>
                         <CookiesToast
                             privacyPolicy={customization.privacyPolicy.url}
-                            experiment={isCookieBannerExperimentSite(context.site.urls.published)}
+                            experimentEventURL={
+                                isCookieBannerExperimentSite(context.site.urls.published)
+                                    ? context.linker.toPathInSite('/~gitbook/cookie-banner')
+                                    : undefined
+                            }
                         />
                     </React.Suspense>
                 ) : null}
