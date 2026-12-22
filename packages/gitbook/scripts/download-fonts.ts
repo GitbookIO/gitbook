@@ -7,6 +7,7 @@ import { getFontDefinitionsHash } from './font-definitions-hash';
 
 const CONCURRENCY = 8;
 const ATTEMPTS = 6;
+const ATTEMPT_TIMEOUT_MS = 10_000;
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const fontsDir = join(scriptDir, '../src/fonts');
@@ -70,7 +71,7 @@ async function worker() {
 async function fetchWithRetries(url: string): Promise<Buffer> {
     for (let attempt = 1; ; attempt++) {
         try {
-            const response = await fetch(url);
+            const response = await fetch(url, { signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS) });
             if (!response.ok) {
                 throw new Error(`${response.status} ${response.statusText}`);
             }
@@ -79,6 +80,7 @@ async function fetchWithRetries(url: string): Promise<Buffer> {
             if (attempt >= ATTEMPTS) {
                 throw new Error(`Unable to download ${url}: ${error}`);
             }
+            console.warn(`Retrying ${url} after attempt ${attempt} of ${ATTEMPTS}: ${error}`);
             await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
         }
     }
