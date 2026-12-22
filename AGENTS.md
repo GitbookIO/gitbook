@@ -142,6 +142,10 @@ Screenshots are public, like this repository: capture GitBook's own sites, never
 
 Linting uses Oxlint and formatting uses Oxfmt. Always run `bun run format` before committing.
 
+## German translations
+
+`de` addresses the reader with "Sie", `de-informal` with "du". `de-informal.ts` inherits from `de.ts`, so when you add or change a German string in `de.ts` that addresses the reader, add or update its "du" version in `de-informal.ts` too.
+
 ## Comments
 
 Comment to explain *why*, not *what* — the code already shows what it does. Keep comments short, ideally a single line. Avoid multi-line block comments that narrate mechanics a reader can follow from the code; they add noise and go stale. Reserve longer comments for genuinely non-obvious rationale: a subtle invariant, or a workaround and the reason it exists.
