@@ -75,8 +75,11 @@ export async function fetchOpenAPIFilesystem(
 }
 
 /** Use the token the API gives for a block, when there is one, to read its spec. */
-function getSpecContext(block: AnyOpenAPIBlock, context: GitBookAnyContext): GitBookAnyContext {
-    const token = block.meta && 'token' in block.meta ? block.meta.token : undefined;
+export function getSpecContext<Context extends GitBookAnyContext>(
+    block: { meta?: { id?: string; token?: string } },
+    context: Context
+): Context {
+    const token = block.meta?.token;
     return token
         ? { ...context, dataFetcher: context.dataFetcher.withToken({ apiToken: token }) }
         : context;
