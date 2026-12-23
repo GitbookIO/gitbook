@@ -522,7 +522,7 @@ function OpenAPISchemaEnum(props: {
             {enumValues.map((item, index) => (
                 <span key={index} className="openapi-schema-enum-value">
                     <OpenAPICopyButton
-                        value={item.value}
+                        value={String(item.value)}
                         label={item.description}
                         withTooltip={!!item.description}
                         context={context}

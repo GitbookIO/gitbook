@@ -5,6 +5,29 @@ import type { OpenAPIV3 } from '@gitbook/openapi-parser';
 import { generateSchemaExample } from './generateSchemaExample';
 
 describe('generateSchemaExample', () => {
+    it('uses the const value', () => {
+        expect(
+            generateSchemaExample({
+                type: 'object',
+                properties: {
+                    kind: { type: 'string', const: 'card' },
+                    enabled: { const: false },
+                    count: { type: 'integer', const: 0 },
+                    tags: { type: 'array', items: { const: 'a' } },
+                    levels: { type: 'array', items: { enum: ['low', 'high'] } },
+                    written: { const: 'a', example: 'b' },
+                },
+            })
+        ).toEqual({
+            kind: 'card',
+            enabled: false,
+            count: 0,
+            tags: ['a'],
+            levels: ['low'],
+            written: 'b',
+        });
+    });
+
     it('sets example values', () => {
         expect(
             generateSchemaExample({

@@ -235,6 +235,10 @@ const getExampleFromSchema = (
         return cache(schema, schema.default);
     }
 
+    if (schema.const !== undefined) {
+        return cache(schema, schema.const);
+    }
+
     // enum: [ 'available', 'pending', 'sold' ]
     if (Array.isArray(schema.enum) && schema.enum.length > 0) {
         return cache(schema, schema.enum[0]);
@@ -459,7 +463,7 @@ const getExampleFromSchema = (
             }
         }
 
-        if (schema.items?.type) {
+        if (schema.items?.type || schema.items?.enum || schema.items?.const !== undefined) {
             const exampleFromSchema = getExampleFromSchema(
                 schema.items,
                 options,
