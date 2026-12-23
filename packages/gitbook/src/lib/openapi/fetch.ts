@@ -34,7 +34,7 @@ export async function fetchOpenAPIFilesystem(
     const { context, block } = args;
 
     const ref = block.data.ref;
-    const resolved = ref ? await resolveContentRef(ref, context) : null;
+    const resolved = ref ? await resolveContentRef(ref, getSpecContext(block, context)) : null;
 
     if (!resolved) {
         return { filesystem: null, specUrl: null, publicURL: null };
@@ -72,6 +72,14 @@ export async function fetchOpenAPIFilesystem(
         specUrl: resolved.href,
         publicURL,
     };
+}
+
+/** Use the token the API gives for a block, when there is one, to read its spec. */
+function getSpecContext(block: AnyOpenAPIBlock, context: GitBookAnyContext): GitBookAnyContext {
+    const token = block.meta && 'token' in block.meta ? block.meta.token : undefined;
+    return token
+        ? { ...context, dataFetcher: context.dataFetcher.withToken({ apiToken: token }) }
+        : context;
 }
 
 /**
