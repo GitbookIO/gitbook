@@ -308,6 +308,9 @@ function isNullSchema(schema: OpenAPIV3.SchemaObject | OpenAPIV3.ReferenceObject
 // Circular-ref tracking compares schemas by identity: a fresh copy on every render lets a
 // self-referencing nullable property (`anyOf: [{ items: Self }, null]`) recurse forever when expanded.
 const normalizedNullableUnions = new WeakMap<OpenAPIV3.SchemaObject, OpenAPIV3.SchemaObject>();
+const nonNullUnionMembers = new WeakMap<UnionMembers, UnionMembers>();
+
+type UnionMembers = (OpenAPIV3.SchemaObject | OpenAPIV3.ReferenceObject)[];
 
 /**
  * Normalize the OpenAPI 3.1+ idiom of expressing nullability through `anyOf`/`oneOf`
@@ -341,12 +344,11 @@ function normalizeNullableUnionUncached(typed: OpenAPIV3.SchemaObject): OpenAPIV
     }
 
     const unionKey = isAnyOf ? 'anyOf' : 'oneOf';
-    const union = (isAnyOf ? typed.anyOf : typed.oneOf) as (
-        | OpenAPIV3.SchemaObject
-        | OpenAPIV3.ReferenceObject
-    )[];
+    const union = (isAnyOf ? typed.anyOf : typed.oneOf) as UnionMembers;
 
-    const nonNullMembers = union.filter((member) => !isNullSchema(member));
+    const nonNullMembers =
+        nonNullUnionMembers.get(union) ?? union.filter((member) => !isNullSchema(member));
+    nonNullUnionMembers.set(union, nonNullMembers);
     if (nonNullMembers.length === union.length) {
         // No null member, nothing to normalize.
         return typed;
