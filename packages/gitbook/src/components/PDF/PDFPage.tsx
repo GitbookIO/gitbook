@@ -10,7 +10,9 @@ import {
     SiteInsightsTrademarkPlacement,
     type Space,
 } from '@gitbook/api';
-import { type IconStyle, Icon, IconsProvider } from '@gitbook/icons';
+import { Icon, IconsProvider } from '@gitbook/icons';
+import { isOrganizationIconName } from '@gitbook/icons/organizationIcons';
+import { IconStyle } from '@gitbook/icons/types';
 
 import { ImagesLoadingStatus } from './ImagesLoadingStatus';
 import { createPDFLinker, getPagePDFContainerId } from './linker';
@@ -25,11 +27,7 @@ import { tString } from '@/intl/translate';
 import { sanitizeGitBookAppURL } from '@/lib/app';
 import type { GitBookSiteContext, GitBookSpaceContext } from '@/lib/context';
 import { getPageDocument } from '@/lib/data';
-import {
-    getContentInlineIconSourceRequests,
-    getCustomizationIconStyle,
-    getInlineIconSources,
-} from '@/lib/icons/inline';
+import { getContentInlineIconSourceRequests, getInlineIconSources } from '@/lib/icons/inline';
 import { type GitBookLinker, createLinker, linkerWithAbsoluteURLs } from '@/lib/links';
 import { type LogLabels, getLogger } from '@/lib/logger';
 import './pdf.css';
@@ -163,11 +161,7 @@ export async function PDFPage(props: {
                             </PrintPage>
                         }
                     >
-                        <PDFPageDocument
-                            page={page}
-                            context={context}
-                            iconStyle={getCustomizationIconStyle(customization)}
-                        />
+                        <PDFPageDocument page={page} context={context} />
                     </React.Suspense>
                 )
             )}
@@ -229,13 +223,15 @@ async function PDFPageGroup(props: { space: Space; page: RevisionPageGroup }) {
 async function PDFPageDocument(props: {
     page: RevisionPageDocument;
     context: GitBookSpaceContext;
-    iconStyle: IconStyle;
 }) {
-    const { page, context, iconStyle } = props;
+    const { page, context } = props;
     const document = await getPageDocument(context, page);
+    // The browser loads the other icons, so a slow one doesn't delay the document.
     const iconSources = await getInlineIconSources(
         context,
-        getContentInlineIconSourceRequests({ iconStyle, document })
+        getContentInlineIconSourceRequests({ iconStyle: IconStyle.Regular, document }).filter(
+            ({ icon }) => isOrganizationIconName(icon)
+        )
     );
 
     return (
