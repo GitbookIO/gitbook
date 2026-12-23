@@ -225,6 +225,35 @@ describe('document and page metadata caching', () => {
     });
 });
 
+describe('page documents at a site revision', () => {
+    async function getCacheLife(headers: Record<string, string>) {
+        globalThis.fetch = mock(() =>
+            Promise.resolve(Response.json({ object: 'document', nodes: [] }, { headers }))
+        ) as unknown as typeof fetch;
+        const dataFetcher = createDataFetcher({
+            apiToken: 'site-token',
+            siteRevision: { organizationId: 'org-1', siteId: 'site-1', siteRevisionId: 'rev-1' },
+        });
+        const result = await dataFetcher.getRevisionPageDocument({
+            spaceId: 'space-1',
+            revisionId: 'revision-1',
+            pageId: 'page-1',
+        });
+        expect(result.error).toBeUndefined();
+        return cacheLife.mock.calls;
+    }
+
+    it('are cached no longer than the API allows', async () => {
+        expect(await getCacheLife({ 'x-gitbook-cache-control': 'public, max-age=600' })).toEqual([
+            [{ stale: 300, revalidate: 600, expire: 600 }],
+        ]);
+    });
+
+    it('are cached for as long as possible when the API sets no limit', async () => {
+        expect(await getCacheLife({})).toEqual([['max']]);
+    });
+});
+
 describe('renderIntegrationUi caching', () => {
     const output: ContentKitRenderOutput = { type: 'complete', returnValue: {} };
 

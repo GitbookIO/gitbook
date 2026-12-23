@@ -553,7 +553,7 @@ const getOpenAPISpecContentAtSiteRevision = cache(
 
 /**
  * Fetch from an endpoint at a site revision. What a site revision pins never changes, so the
- * response is cached forever.
+ * response is cached for as long as the API allows: a document can hold tokens that expire.
  */
 function fetchAtSiteRevision<T>(
     input: SiteRevisionDataFetcherInput,
@@ -567,7 +567,7 @@ function fetchAtSiteRevision<T>(
         return trace(name, async () => {
             const res = await request(apiClient(input), input.siteRevision);
             cacheTag(...getCacheTagsFromResponse(res));
-            cacheLife('max');
+            cacheLifeFromResponse(res, 'max');
             return res.data;
         });
     });
