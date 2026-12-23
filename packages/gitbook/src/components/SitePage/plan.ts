@@ -19,6 +19,7 @@ import {
     getCustomizationIconStyle,
     getInlineIconSources,
 } from '@/lib/icons/inline';
+import { getSpecContext } from '@/lib/openapi/fetch';
 import {
     type ResolveContentRefOptions,
     resolveContentRef,
@@ -54,7 +55,13 @@ const defaultDeps: Deps = {
     loadGitMetadata: getPageGitMetadata,
 };
 
-type Node = { object?: string; type?: string; data?: Record<string, unknown>; nodes?: unknown };
+type Node = {
+    object?: string;
+    type?: string;
+    data?: Record<string, unknown>;
+    meta?: { token?: string };
+    nodes?: unknown;
+};
 
 /** Node types the render resolves with `resolveAnchorText: true` (an extra page document). */
 const ANCHOR_TEXT_TYPES = new Set(['mention', 'content-ref']);
@@ -193,6 +200,10 @@ export function runSitePagePlan(
                 );
             }
             const ref = data.ref as ContentRef | undefined;
+            if (ref?.kind === 'openapi') {
+                start(() => deps.resolveRef(document, ref, getSpecContext(node, context), {}));
+                return;
+            }
             if (ref) {
                 planRef(document, ref, ANCHOR_TEXT_TYPES.has(node.type ?? ''));
             }

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 
 import { serveCookieBannerEvent } from './cookie-banner-event';
 
-const event = { outcome: 'shown', variant: 'current', device: 'mobile', sessionId: 'session-id' };
+const event = { outcome: 'shown', variant: 'current', sessionId: 'session-id' };
 
 function post(body: unknown) {
     return serveCookieBannerEvent(
@@ -33,7 +33,6 @@ describe('serveCookieBannerEvent', () => {
         expect(body.events[0].event_properties).toEqual({
             outcome: 'shown',
             variant: 'current',
-            device: 'mobile',
         });
     });
 

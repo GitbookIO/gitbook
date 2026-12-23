@@ -16,6 +16,71 @@ import { t, tString } from '@/intl/translate';
 import { isAIUserAgent } from '@/lib/browser';
 import { tcls } from '@/lib/tailwind';
 
+// Centered on desktop, to stay clear of the chat launcher in the corner.
+const desktopPosition = [
+    'sm:right-auto',
+    'sm:left-1/2',
+    'sm:-translate-x-1/2',
+    'sm:w-[calc(100%-2rem)]',
+    'sm:max-w-md',
+    'sm:bottom-[max(env(safe-area-inset-bottom),1rem)]',
+];
+
+const toastPosition = [
+    'z-50',
+    'bottom-[max(env(safe-area-inset-bottom),1rem)]',
+    'right-[max(env(safe-area-inset-right),1rem)]',
+    'left-[max(env(safe-area-inset-left),4rem)]',
+    'max-w-md',
+    ...desktopPosition,
+];
+
+const toastPanel = [
+    'rounded-sm',
+    'circular-corners:rounded-2xl',
+    'ring-1',
+    'ring-tint-subtle',
+    'shadow-1xs',
+    'depth-flat:shadow-none',
+    'p-4',
+    'pr-8',
+    'text-sm',
+];
+
+const sheetPosition = [
+    'inset-0',
+    // Max 32-bit z-index so the sheet stays above injected chat launchers.
+    'z-[2147483647]',
+    'flex',
+    'flex-col',
+    'justify-end',
+    'bg-black/50',
+    // A rotated phone can be wide enough for the desktop toast.
+    'sm:inset-auto',
+    'sm:z-50',
+    'sm:block',
+    'sm:bg-transparent',
+    ...desktopPosition,
+];
+
+const sheetPanel = [
+    'w-full',
+    'rounded-t-lg',
+    'circular-corners:rounded-t-2xl',
+    'p-6',
+    'pb-[max(env(safe-area-inset-bottom),1.5rem)]',
+    'text-base',
+    'sm:rounded-sm',
+    'sm:ring-1',
+    'sm:ring-tint-subtle',
+    'sm:shadow-1xs',
+    'depth-flat:sm:shadow-none',
+    'sm:p-4',
+    'sm:pr-8',
+    'sm:pb-4',
+    'sm:text-sm',
+];
+
 /**
  * Toast to accept or reject the use of cookies.
  */
@@ -26,10 +91,9 @@ export function CookiesToast(props: {
 }) {
     const { privacyPolicy = 'https://policies.gitbook.com/privacy/cookies', experimentEventURL } =
         props;
-    const experiment = experimentEventURL !== undefined;
     const [show, setShow] = React.useState(false);
-    // Without the experiment, everyone gets the current banner and no event is reported.
-    const [variant, setVariant] = React.useState<CookieBannerVariant>('current');
+    // `null` when the visitor isn't part of the experiment.
+    const [variant, setVariant] = React.useState<CookieBannerVariant | null>(null);
     const language = useLanguage();
     const integrationsLoaded = useIntegrationsLoaded();
     const { hasCustomCookieBanner } = useCustomCookieBanner();
@@ -49,26 +113,28 @@ export function CookiesToast(props: {
             return;
         }
 
+        // The experiment only runs on mobile. Set with `show`, so both are known together.
+        if (experimentEventURL && !window.matchMedia('(min-width: 640px)').matches) {
+            setVariant(getCookieBannerVariant(getSession().id));
+        }
         setShow(isCookiesTrackingDisabled() === undefined);
-    }, [hasCustomCookieBanner, integrationsLoaded, isAI, hasGlobalPrivacyControl]);
+    }, [
+        hasCustomCookieBanner,
+        integrationsLoaded,
+        isAI,
+        hasGlobalPrivacyControl,
+        experimentEventURL,
+    ]);
 
     const track = React.useCallback(
         (outcome: CookieBannerOutcome) => {
-            if (experimentEventURL) {
+            if (experimentEventURL && variant) {
                 const sessionId = getSession().id;
-                // Not the `variant` state, which may not be updated yet when `shown` is reported.
-                const variant = getCookieBannerVariant(sessionId);
                 reportCookieBannerEvent(experimentEventURL, { outcome, variant, sessionId });
             }
         },
-        [experimentEventURL]
+        [experimentEventURL, variant]
     );
-
-    React.useEffect(() => {
-        if (experiment) {
-            setVariant(getCookieBannerVariant(getSession().id));
-        }
-    }, [experiment]);
 
     // Impression, counted once the banner is visible and the variant is known.
     const hasTrackedShown = React.useRef(false);
@@ -91,22 +157,14 @@ export function CookiesToast(props: {
         window.location.reload();
     };
 
-    // Only an explicit Accept opts in. Reject records the refusal; X, the background and
-    // any other click just close the banner without storing a choice.
+    // Only an explicit Accept opts in: closing the banner stores no choice.
     const onDismiss = () => {
         track('dismissed');
         setShow(false);
     };
 
-    // The "action-required" variant can only be closed by choosing Accept or Reject.
-    const canDismiss = variant !== 'action-required';
-
-    // Only clicks on the scrim itself, not on the panel, dismiss the banner.
-    const onScrimClick = (event: React.MouseEvent<HTMLDivElement>) => {
-        if (canDismiss && event.target === event.currentTarget) {
-            onDismiss();
-        }
-    };
+    // A bottom sheet over a scrim, which only Accept or Reject closes.
+    const isSheet = variant === 'action-required';
 
     const describedById = 'cookies-description';
 
@@ -116,56 +174,22 @@ export function CookiesToast(props: {
             data-testid="cookies-dialog"
             aria-label={tString(language, 'cookies_title')}
             aria-describedby={describedById}
-            onClick={onScrimClick}
             className={tcls(
-                // Mobile: a full-width bottom sheet over a half-transparent gray scrim.
                 'fixed',
-                'inset-0',
-                // Max 32-bit z-index so the banner stays above Intercom's injected launcher.
-                'z-[2147483647]',
-                'flex',
-                'flex-col',
-                'justify-end',
-                'bg-black/50',
-                // Desktop: the bottom-centered toast, with no scrim and clicks passing through.
-                'sm:inset-auto',
-                'sm:z-50',
-                'sm:block',
-                'sm:bg-transparent',
-                'sm:pointer-events-none',
-                'sm:bottom-[max(env(safe-area-inset-bottom),1rem)]',
-                'sm:left-1/2',
-                'sm:-translate-x-1/2',
-                'sm:w-[calc(100%-2rem)]',
-                'sm:max-w-md',
-                'lg:chat-open:mr-(--ai-chat-width)',
+                'lg:chat-open:left-[calc((100%-var(--ai-chat-width))/2)]',
                 'transition-all',
                 'motion-reduce:transition-none',
-                'duration-300'
+                'duration-300',
+                isSheet ? sheetPosition : toastPosition
             )}
         >
             <div
                 className={tcls(
-                    'pointer-events-auto',
                     'relative',
-                    'w-full',
                     'bg-tint-base',
-                    'rounded-t-lg',
                     'straight-corners:rounded-none',
-                    'circular-corners:rounded-t-2xl',
-                    'p-6',
-                    'pb-[max(env(safe-area-inset-bottom),1.5rem)]',
-                    'text-base',
                     'text-balance',
-                    'sm:rounded-sm',
-                    'sm:ring-1',
-                    'sm:ring-tint-subtle',
-                    'sm:shadow-1xs',
-                    'depth-flat:sm:shadow-none',
-                    'sm:p-4',
-                    'sm:pr-8',
-                    'sm:pb-4',
-                    'sm:text-sm'
+                    isSheet ? sheetPanel : toastPanel
                 )}
             >
                 <p id={describedById}>
@@ -177,24 +201,22 @@ export function CookiesToast(props: {
                         </StyledLink>
                     )}
                 </p>
-                {canDismiss ? (
-                    <Button
-                        iconOnly
-                        icon="close"
-                        size="small"
-                        label={tString(language, 'close')}
-                        variant="blank"
-                        onClick={onDismiss}
-                        className={tcls(
-                            'absolute',
-                            'top-4',
-                            'right-4',
-                            'sm:top-2',
-                            'sm:right-2',
-                            'hover:bg-tint-hover'
-                        )}
-                    />
-                ) : null}
+                <Button
+                    iconOnly
+                    icon="close"
+                    size="small"
+                    label={tString(language, 'close')}
+                    variant="blank"
+                    onClick={onDismiss}
+                    className={tcls(
+                        'absolute',
+                        'top-2',
+                        'right-2',
+                        'hover:bg-tint-hover',
+                        // Still offered if a phone showing the sheet is rotated to a wider layout.
+                        isSheet ? 'hidden sm:inline-flex' : null
+                    )}
+                />
                 <div className="mt-3 flex flex-row gap-2">
                     <Button
                         variant="primary"

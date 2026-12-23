@@ -221,6 +221,38 @@ describe('runSitePagePlan', () => {
         expect(calls).toContainEqual([mention, { resolveAnchorText: true }]);
     });
 
+    it("resolves the spec of OpenAPI blocks with the block's token, like the render", async () => {
+        const block = (spec: string, meta?: unknown) => ({
+            object: 'block',
+            type: 'openapi-operation',
+            data: { ref: { kind: 'openapi', spec } },
+            meta,
+            nodes: [],
+        });
+        const s = setup({
+            document: doc([
+                block('granted', { id: 'a', token: 'block-token' }),
+                block('without-token', { id: 'b' }),
+            ]),
+        });
+        const blockFetcher = {};
+        const withToken = mock((_input: { apiToken: string }) => blockFetcher);
+        Object.assign(s.dataFetcher, { withToken });
+
+        await runSitePagePlan(s.context, page, s);
+
+        expect(withToken.mock.calls).toEqual([[{ apiToken: 'block-token' }]]);
+        const fetchers = new Map(
+            s.resolveRef.mock.calls.map(([, ref, context]) => [
+                (ref as unknown as { spec: string }).spec,
+                (context as GitBookSiteContext).dataFetcher,
+            ])
+        );
+        expect(fetchers.size).toBe(2);
+        expect(fetchers.get('granted') as unknown).toBe(blockFetcher);
+        expect(fetchers.get('without-token')).toBe(s.context.dataFetcher);
+    });
+
     it('skips refs that resolve without a request', async () => {
         const s = setup({
             document: doc([

@@ -19,14 +19,7 @@ export function getCookieBannerVariant(sessionId: string): CookieBannerVariant {
 /**
  * Send a banner event to our server, which forwards it to Amplitude.
  */
-export function reportCookieBannerEvent(
-    eventURL: string,
-    input: Omit<CookieBannerEvent, 'device'>
-): void {
-    // Same breakpoint as the `sm:` classes, read at report time as the layout may have changed.
-    const device = window.matchMedia('(min-width: 640px)').matches ? 'desktop' : 'mobile';
-    const event: CookieBannerEvent = { ...input, device };
-
+export function reportCookieBannerEvent(eventURL: string, event: CookieBannerEvent): void {
     fetch(eventURL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

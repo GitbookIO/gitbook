@@ -1,5 +1,4 @@
 import {
-    COOKIE_BANNER_DEVICES,
     COOKIE_BANNER_OUTCOMES,
     COOKIE_BANNER_VARIANTS,
     type CookieBannerEvent,
@@ -23,7 +22,7 @@ export async function serveCookieBannerEvent(request: Request): Promise<Response
     // Read here, not in `@/lib/env`, which client code imports too.
     const apiKey = process.env.GITBOOK_AMPLITUDE_API_KEY;
     if (apiKey) {
-        const { outcome, variant, device, sessionId } = event;
+        const { outcome, variant, sessionId } = event;
         try {
             const response = await fetch(AMPLITUDE_URL, {
                 method: 'POST',
@@ -35,7 +34,7 @@ export async function serveCookieBannerEvent(request: Request): Promise<Response
                             event_type: 'public_content_cookie_banner',
                             device_id: sessionId,
                             time: Date.now(),
-                            event_properties: { outcome, variant, device },
+                            event_properties: { outcome, variant },
                         },
                     ],
                 }),
@@ -61,13 +60,12 @@ function parseEvent(body: unknown): CookieBannerEvent | null {
     const input = body as Record<string, unknown>;
     const outcome = COOKIE_BANNER_OUTCOMES.find((value) => value === input.outcome);
     const variant = COOKIE_BANNER_VARIANTS.find((value) => value === input.variant);
-    const device = COOKIE_BANNER_DEVICES.find((value) => value === input.device);
     const { sessionId } = input;
-    if (!outcome || !variant || !device) {
+    if (!outcome || !variant) {
         return null;
     }
     if (typeof sessionId !== 'string' || sessionId.length < 5 || sessionId.length > 64) {
         return null;
     }
-    return { outcome, variant, device, sessionId };
+    return { outcome, variant, sessionId };
 }
