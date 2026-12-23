@@ -394,7 +394,7 @@ const getExampleFromSchema = (
             // First handle allOf separately since it needs special handling
             if (schema.items.allOf) {
                 // If the first item is an object type, merge all schemas
-                if (schema.items.allOf[0].type === 'object') {
+                if (schema.items.allOf[0]?.type === 'object') {
                     const mergedExample = getExampleFromSchema(
                         { type: 'object', allOf: schema.items.allOf },
                         options,

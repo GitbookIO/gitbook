@@ -175,6 +175,13 @@ function formatExample(example: unknown): string {
 }
 
 /**
+ * Format a value written in a schema, such as its default or its const.
+ */
+export function formatSchemaValue(value: unknown): string {
+    return typeof value === 'string' && value ? value : stringifyOpenAPI(value);
+}
+
+/**
  * Check if an example should be displayed.
  */
 function shouldDisplayExample(schema: OpenAPIV3.SchemaObject): boolean {
@@ -363,6 +370,13 @@ function normalizeNullableUnionUncached(typed: OpenAPIV3.SchemaObject): OpenAPIV
     return { ...rest, [unionKey]: nonNullMembers, nullable: true };
 }
 
+/**
+ * Get the label of a type without `null`, as nullable is displayed separately.
+ */
+function getTypeLabel(type: string | string[] | undefined): string | undefined {
+    return Array.isArray(type) ? extractNonNullTypes(type).nonNullTypes.join(' | ') : type;
+}
+
 export function getSchemaTitle(
     schema: OpenAPIV3.SchemaObject | OpenAPIV3_1.SchemaObject,
     options?: { ignoreAlternatives?: boolean }
@@ -371,7 +385,8 @@ export function getSchemaTitle(
     let type = 'any';
 
     if (schema.enum || schema['x-enumDescriptions'] || schema['x-gitbook-enum']) {
-        type = `${schema.type} · enum`;
+        const typeLabel = getTypeLabel(schema.type);
+        type = typeLabel ? `${typeLabel} · enum` : 'enum';
     } else {
         // Handle union types (OpenAPI 3.1 nullable)
         const arrayInfo = getEffectiveArrayType(schema);
@@ -389,20 +404,7 @@ export function getSchemaTitle(
             }
             type = `${itemsTitle}[]`;
         } else if (Array.isArray(schema.type)) {
-            // Handle other union types (non-array)
-            // For nullable union types, we show the non-null types only
-            // since nullable is handled separately in getAdditionalItems
-            const { nonNullTypes } = extractNonNullTypes(schema.type);
-            if (nonNullTypes.length === 1) {
-                // Single non-null type - show just that type
-                type = nonNullTypes[0] ?? 'any';
-            } else if (nonNullTypes.length > 1) {
-                // Multiple non-null types - join them (excluding null)
-                type = nonNullTypes.join(' | ');
-            } else {
-                // Only null types - fallback to 'any'
-                type = 'any';
-            }
+            type = getTypeLabel(schema.type) || 'any';
         } else if (schema.type || schema.properties) {
             type = schema.type ?? 'object';
 

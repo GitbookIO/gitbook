@@ -117,6 +117,14 @@ describe('getSchemaTitle', () => {
         // Nullable is handled separately in getAdditionalItems, so type should be ProductPayoutSplitDto[]
         expect(getSchemaTitle(schema)).toBe('ProductPayoutSplitDto[]');
     });
+
+    it('should label an enum with its type when it has one', () => {
+        expect(getSchemaTitle({ type: 'string', enum: ['aa', 'bb'] })).toBe('string · enum');
+        expect(getSchemaTitle({ enum: ['aa', 'bb'] })).toBe('enum');
+        expect(getSchemaTitle({ type: ['string', 'null'], enum: ['aa', null] })).toBe(
+            'string · enum'
+        );
+    });
 });
 
 describe('getEffectiveArrayType', () => {
