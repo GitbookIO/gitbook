@@ -1,5 +1,43 @@
 # gitbook
 
+## 0.32.0
+
+### Minor Changes
+
+- 9e0f13c: Add informal German (`de-informal`) interface language.
+
+### Patch Changes
+
+- 555e564: Return 404 instead of 500 for malformed change request and revision IDs on published routes.
+- cec04a4: Center the cookie banner on desktop so it no longer covers the chat launcher.
+- dc19c4d: Show a not-found page instead of a server error when a change request preview is unavailable.
+- 12e4778: Render embeds shown by an integration with the token the API gives for them.
+- 77eed56: Fix attached files failing to open with a 502 on share-link and visitor-auth sites whose content is partly generated, such as from an OpenAPI spec.
+- 7c5b14a: Retry stalled font downloads during the build instead of waiting on them indefinitely.
+- 5d84546: Stop caching integration blocks for days when the API marks their render as uncacheable, such as for integrations in development mode.
+- 90aed53: Render pages with very large tables without running out of memory.
+- dc47fff: Log why a file of a share-link or visitor-auth site fails to load.
+- de0d5c0: Add an optional Connect with MCP button to the sidebar that shows how to connect AI tools to the site's MCP server. The MCP page action now opens the same dialog.
+- eb24a63: Let MCP clients search one variant of the docs, name the variant of each search result, and search only the variant of the MCP URL when it isn't the default one
+- 467e2bb: Read the spec of an OpenAPI block with the token the API gives for it.
+- bdbf3fb: Display custom badges on OpenAPI operations and webhooks with the `x-badges` extension. Each badge has a `name` and an optional CSS `color`.
+- 4baa192: Use an OpenAPI operation's `x-page-description`, or else its description, as the meta description of its page.
+- a33b065: Add PowerShell (`Invoke-RestMethod`) as a default code sample language for OpenAPI operations.
+- 9cb7e14: Preload OpenAPI specs with the token the API gives for their block, so a page fetches each spec once
+- 86583c9: Remove repository URL cross-space link resolution in favor of Git page references.
+- d3ff15d: Restrict scoped integration webframes (`site:visitor:claims` and `site:url:query`) to per-integration content origins by removing `content.<base>` from the scoped webframe allowlist.
+- 33c9a9d: Preserve the shared site URL when visitors sign in or out through Auth0.
+- 467e2bb: Follow the cache lifetime set by the API when rendering a site revision.
+- cc14767: Stop links from re-prefetching in a loop after the daily content token rotation.
+- 179ce78: Return 400 or upstream 4xx instead of 500 on malformed `POST /~gitbook/search` requests.
+- Updated dependencies [9e0f13c]
+- Updated dependencies [bdbf3fb]
+- Updated dependencies [4baa192]
+- Updated dependencies [358d264]
+- Updated dependencies [a33b065]
+  - @gitbook/react-openapi@2.0.5
+  - @gitbook/openapi-parser@3.3.1
+
 ## 0.31.0
 
 ### Minor Changes
