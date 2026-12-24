@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 
 import type { OpenAPIV3 } from '@gitbook/openapi-parser';
 
-import { generateSchemaExample } from './generateSchemaExample';
+import { generateMediaTypeExamples, generateSchemaExample } from './generateSchemaExample';
 
 describe('generateSchemaExample', () => {
     it('sets example values', () => {
@@ -27,6 +27,20 @@ describe('generateSchemaExample', () => {
                 enum: ['available', 'pending', 'sold'],
             })
         ).toBe('available');
+    });
+
+    it('uses the const value', () => {
+        expect(generateSchemaExample({ type: 'string', const: 'add' })).toBe('add');
+    });
+
+    it('writes the JSON document held by a string', () => {
+        expect(
+            generateSchemaExample({
+                type: 'string',
+                contentMediaType: 'application/json',
+                contentSchema: { type: 'object', properties: { id: { type: 'integer' } } },
+            })
+        ).toBe('{"id":1}');
     });
 
     it('uses "text" as a fallback for strings', () => {
@@ -1123,5 +1137,16 @@ describe('generateSchemaExample', () => {
         expect(result).toHaveProperty('discriminator');
         expect(result).toHaveProperty('bar');
         expect(result).toHaveProperty('baz');
+    });
+});
+
+describe('generateMediaTypeExamples', () => {
+    it('writes an item of a stream', () => {
+        expect(
+            generateMediaTypeExamples(
+                { itemSchema: { type: 'object', properties: { data: { type: 'string' } } } },
+                { mediaType: 'text/event-stream' }
+            )
+        ).toEqual([{ summary: 'default', value: 'data: text', isSerialized: true }]);
     });
 });

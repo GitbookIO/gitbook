@@ -26,6 +26,7 @@ export const es = {
     authorizations: 'Autorizaciones',
     responses: 'Respuestas',
     response: 'Respuesta',
+    each_item: 'Cada elemento',
     path_parameters: 'Parámetros de ruta',
     query_parameters: 'Parámetros de consulta',
     header_parameters: 'Parámetros de encabezado',

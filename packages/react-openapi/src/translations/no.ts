@@ -26,6 +26,7 @@ export const no = {
     authorizations: 'Autorisasjoner',
     responses: 'Responser',
     response: 'Respons',
+    each_item: 'Hvert element',
     path_parameters: 'Sti-parametere',
     query_parameters: 'Spørringsparametere',
     header_parameters: 'Header-parametere',

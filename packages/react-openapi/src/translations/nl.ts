@@ -26,6 +26,7 @@ export const nl = {
     authorizations: 'Autorisaties',
     responses: 'Antwoorden',
     response: 'Antwoord',
+    each_item: 'Elk item',
     path_parameters: 'Padparameters',
     query_parameters: 'Queryparameters',
     header_parameters: 'Headerparameters',

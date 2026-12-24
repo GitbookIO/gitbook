@@ -190,6 +190,7 @@ function generateCodeSamples(props: {
                     }),
                     examples: generateMediaTypeExamples(mediaTypeObject, {
                         mode: 'write',
+                        mediaType,
                     }).map((example) => ({
                         example,
                         element: context.renderCodeBlock({
@@ -197,6 +198,7 @@ function generateCodeSamples(props: {
                                 url,
                                 method: data.method,
                                 body: example.value,
+                                isBodySerialized: example.isSerialized,
                                 headers: mediaTypeHeaders,
                             }),
                             syntax: generator.syntax,

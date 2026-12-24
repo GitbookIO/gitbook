@@ -26,6 +26,7 @@ export const pt_br = {
     authorizations: 'Autorizações',
     responses: 'Respostas',
     response: 'Resposta',
+    each_item: 'Cada item',
     path_parameters: 'Parâmetros de rota',
     query_parameters: 'Parâmetros de consulta',
     header_parameters: 'Parâmetros de cabeçalho',

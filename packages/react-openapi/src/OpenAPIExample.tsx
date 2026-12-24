@@ -31,7 +31,7 @@ function stringifyExample(args: {
 }): string | null {
     const { example, syntax } = args;
 
-    if (!example.value) {
+    if (example.value === undefined || example.value === null || example.value === '') {
         return null;
     }
 

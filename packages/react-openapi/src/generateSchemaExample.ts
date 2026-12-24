@@ -1,6 +1,9 @@
 import type { OpenAPIV3 } from '@gitbook/openapi-parser';
 
 import { isPlainObject } from './contentTypeChecks';
+import { stringifyOpenAPI } from './stringifyOpenAPI';
+import type { OpenAPIMediaTypeWithItems } from './types';
+import { resolveExampleValue, resolveStreamValue } from './util/example-value';
 import { checkIsReference } from './utils';
 
 type JSONValue = string | number | boolean | null | JSONValue[] | { [key: string]: JSONValue };
@@ -28,9 +31,9 @@ export function generateSchemaExample(
  * Generate an example for a media type.
  */
 export function generateMediaTypeExamples(
-    mediaType: OpenAPIV3.MediaTypeObject,
-    options?: GenerateSchemaExampleOptions
-): OpenAPIV3.ExampleObject[] {
+    mediaType: OpenAPIMediaTypeWithItems,
+    options?: GenerateSchemaExampleOptions & { mediaType?: string }
+): (OpenAPIV3.ExampleObject & { isSerialized?: boolean })[] {
     if (mediaType.example) {
         return [{ summary: 'default', value: mediaType.example }];
     }
@@ -39,20 +42,32 @@ export function generateMediaTypeExamples(
         const { examples } = mediaType;
         const keys = Object.keys(examples);
         if (keys.length > 0) {
-            return keys.reduce<OpenAPIV3.ExampleObject[]>((result, key) => {
+            return keys.reduce<ReturnType<typeof generateMediaTypeExamples>>((result, key) => {
                 const example = examples[key];
                 if (!example || checkIsReference(example)) {
                     return result;
                 }
                 result.push({
                     summary: example.summary || key,
-                    value: example.value,
+                    ...resolveExampleValue({ example, mediaType: options?.mediaType }),
                     description: example.description,
                     externalValue: example.externalValue,
                 });
                 return result;
             }, []);
         }
+    }
+
+    if (mediaType.itemSchema) {
+        return [
+            {
+                summary: 'default',
+                ...resolveStreamValue({
+                    mediaType: options?.mediaType ?? '',
+                    items: [generateSchemaExample(mediaType.itemSchema, options)],
+                }),
+            },
+        ];
     }
 
     if (mediaType.schema) {
@@ -215,6 +230,11 @@ const getExampleFromSchema = (
 
             return cache(schema, value);
         }
+    }
+
+    // Only one value is valid
+    if (schema.const !== undefined) {
+        return cache(schema, schema.const);
     }
 
     // Use the first example, if there’s an array
@@ -473,6 +493,22 @@ const getExampleFromSchema = (
         }
 
         return [];
+    }
+
+    // A string can hold a JSON document, such as the `data` of a server-sent event.
+    if (
+        isPlainObject(schema.contentSchema) &&
+        (schema.contentMediaType ?? 'application/json').includes('json')
+    ) {
+        const content = getExampleFromSchema(
+            schema.contentSchema,
+            options,
+            level + 1,
+            undefined,
+            undefined,
+            resultCache
+        );
+        return typeof content === 'string' ? content : stringifyOpenAPI(content);
     }
 
     const exampleValues: Record<any, any> = {

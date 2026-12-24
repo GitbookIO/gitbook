@@ -212,6 +212,10 @@ button.openapi-mcp {
     @apply prose-sm text-balance mt-1.5 text-[0.813rem]! text-tint overflow-hidden font-normal! select-text [&_strong]:font-semibold [&_strong]:text-inherit;
 }
 
+.openapi-schema-item-label {
+    @apply mt-1.5 text-[0.813rem] text-tint;
+}
+
 .openapi-section-schemas > .openapi-section-body > .openapi-schema-root-description {
     @apply px-2.5 pt-2.5 mt-0 !text-sm;
 }

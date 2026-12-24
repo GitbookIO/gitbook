@@ -26,6 +26,11 @@ export type OpenAPICustomSecurityScheme = OpenAPIV3.SecuritySchemeObject &
         scopes?: OpenAPISecurityScope[] | null;
     };
 
+/** Media type with the schema of the items of a stream, added by OpenAPI 3.2. */
+export type OpenAPIMediaTypeWithItems = OpenAPIV3.MediaTypeObject & {
+    itemSchema?: OpenAPIV3.SchemaObject;
+};
+
 export interface OpenAPIOperationData extends OpenAPICustomSpecProperties {
     path: string;
     method: string;

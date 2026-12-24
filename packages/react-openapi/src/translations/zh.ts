@@ -26,6 +26,7 @@ export const zh = {
     authorizations: '授权',
     responses: '响应',
     response: '响应',
+    each_item: '每一项',
     path_parameters: '路径参数',
     query_parameters: '查询参数',
     header_parameters: '头参数',
