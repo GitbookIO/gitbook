@@ -6,6 +6,13 @@ const stabilityEnum: Record<OpenAPIStabilityType, string> = {
     beta: 'Beta',
 } as const;
 
+/**
+ * Whether a badge exists for a stability level.
+ */
+export function hasStabilityBadge(stability: string | undefined) {
+    return stability !== undefined && Object.hasOwn(stabilityEnum, stability);
+}
+
 export function OpenAPIStability(props: { stability: OpenAPIStabilityType }) {
     const { stability } = props;
 
