@@ -4,4 +4,6 @@
 "@gitbook/openapi-parser": minor
 ---
 
-Display more of OpenAPI 3.2: the schema and an example of streams described with `itemSchema`, examples that use `dataValue` or `serializedValue`, the operations of `additionalOperations`, and tags declared with `kind: badge`, next to the badges of `x-badges`. Parameters now show the value of their examples instead of the whole Example Object, and generated examples follow `const` and `contentSchema`.
+Display OpenAPI 3.2: streams described with `itemSchema`, `dataValue` and `serializedValue` examples, `additionalOperations`, `kind: badge` tags, `in: querystring` parameters, response summaries, server names, the default alternative of a discriminator, the device authorization flow, and deprecated or URI-referenced security schemes. References are resolved from `$self`.
+
+Older specs benefit too: parameters show the value of their examples and the schema of their `content`, generated examples follow `const`, `contentSchema` and `prefixItems`, and XML request samples are valid XML.
