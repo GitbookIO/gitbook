@@ -1,4 +1,4 @@
-/* The vendor stylesheet is imported by ScalarApiModal so it ships with the lazy client chunk:
+/* The vendor stylesheet is imported by openScalarClient so it ships with the lazy client chunk:
    its `group-has-*` rules make every DOM change restyle the whole document. */
 @reference "../../RootLayout/globals.css";
 
@@ -148,41 +148,9 @@ body {
     --scalar-line-height-3: 20px;
     --scalar-line-height-4: 18px;
     --scalar-line-height-5: 16px;
-
-    --scalar-app-header-height: 35px;
 }
 .scalar input::placeholder {
     color: var(--scalar-color-3);
-}
-.scalar .scalar-app-header {
-    width: 100%;
-    z-index: 1000;
-    padding: 6px 12px 6px 12px;
-    border-radius: 0.25rem 0.25rem 0 0;
-    font-size: 14px;
-    height: var(--scalar-app-header-height);
-    display: flex;
-    align-items: center;
-    flex-shrink: 0;
-    gap: 6px;
-}
-.scalar .scalar-api-client {
-    max-height: calc(100dvh - (100px + var(--scalar-app-header-height))) !important;
-    border-radius: 8px;
-}
-.scalar-api-client__close {
-    appearance: none;
-    border: none;
-    outline: none;
-    display: flex;
-    align-items: center;
-    background: transparent;
-    color: var(--scalar-color-1);
-    font-size: var(--scalar-small);
-    font-weight: var(--scalar-semibold);
-}
-.scalar-api-client__close:hover {
-    cursor: pointer;
 }
 .scalar .scalar-app-layout {
     background: var(--scalar-background-3);
@@ -192,8 +160,6 @@ body {
     margin: auto;
     opacity: 0;
     animation: scalarapiclientfadein 0.35s forwards;
-    z-index: 1002;
-    position: relative;
     overflow: hidden;
     border-radius: 8px;
     display: flex;
@@ -208,58 +174,6 @@ body {
         transform: translate3d(0, 0, 0) scale(1);
         opacity: 1;
     }
-}
-.scalar .scalar-app-exit {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    background: rgba(0, 0, 0, 0.62);
-    transition: all 0.3s ease-in-out;
-    z-index: 1000;
-    cursor: pointer;
-    animation: scalardrawerexitfadein 0.35s forwards;
-}
-@keyframes scalardrawerexitfadein {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
-}
-.scalar-container {
-    overflow: hidden;
-    visibility: visible;
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 1001;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.scalar .url-form-input {
-    min-height: auto !important;
-}
-
-.scalar .scalar-container {
-    line-height: normal;
-}
-.scalar .scalar-app-header span {
-    color: var(--scalar-color-3);
-}
-.scalar .scalar-app-header a {
-    color: var(--scalar-color-1);
-}
-.scalar .scalar-app-header a:hover {
-    text-decoration: underline;
 }
 .scalar-activate {
     width: fit-content;
@@ -290,12 +204,6 @@ body {
     @apply animate-spin motion-reduce:animate-none;
 }
 
-.scalar-app-loading {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
 .scalar .request-method {
     white-space: nowrap;
 }
@@ -343,18 +251,16 @@ body {
         padding-right: 12px;
     }
 }
-.dark .scalar .client-wrapper-bg-color {
-    background: linear-gradient(
-        color-mix(in srgb, var(--tw-bg-base) 6%, transparent) 1%,
-        color-mix(in srgb, var(--scalar-background-1) 30%, black) 9%
-    );
+/* The animation of the layout moves this fixed button inside the header, where it needs its own place. */
+.scalar.scalar-app .app-exit-button {
+    position: static;
+    padding: 6px;
+    background: transparent;
+    color: var(--scalar-color-1);
 }
-.light .scalar .client-wrapper-bg-color {
-    background-color: var(--scalar-background-2) !important;
+.scalar.scalar-app .app-exit-button:hover {
+    background: var(--scalar-background-3);
 }
 .scalar .gitbook-show {
     display: block !important;
-}
-.scalar .gitbook-hidden {
-    display: none !important;
 }

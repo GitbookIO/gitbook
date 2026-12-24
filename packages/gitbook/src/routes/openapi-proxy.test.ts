@@ -237,6 +237,7 @@ describe('handleOpenAPIProxyRequest', () => {
                     cookie: 'gitbook_visitor=secret',
                     'x-scalar-cookie': 'session=abc123',
                     'x-scalar-user-agent': 'ScalarClient/1.0',
+                    'x-scalar-dnt': '1',
                     'x-gitbook-url': 'https://docs.example.com/~scalar/proxy',
                     'x-gitbook-url-signature': 'a'.repeat(64),
                 },
@@ -255,8 +256,24 @@ describe('handleOpenAPIProxyRequest', () => {
         // The browser's own cookie must not leak to the target; only the scalar cookie is sent.
         expect(headers.get('cookie')).toBe('session=abc123');
         expect(headers.get('user-agent')).toBe('ScalarClient/1.0');
+        expect(headers.get('dnt')).toBe('1');
+        expect(headers.get('x-scalar-dnt')).toBeNull();
         // Host set to target
         expect(headers.get('host')).toBe('api.example.com');
+    });
+
+    it('uses the method named in a header, for those Next.js cannot route', async () => {
+        await handleOpenAPIProxyRequest(
+            createRequest(signedProxyUrl('https://api.example.com/v1'), {
+                method: 'POST',
+                headers: { 'x-gitbook-proxy-method': 'QUERY' },
+                body: '{}',
+            })
+        );
+
+        const [, options] = (globalThis.fetch as ReturnType<typeof mock>).mock.calls[0] ?? [];
+        expect(options.method).toBe('QUERY');
+        expect(getForwardedHeaders().get('x-gitbook-proxy-method')).toBeNull();
     });
 
     it('adds CORS headers and strips upstream CORS/transport headers', async () => {
