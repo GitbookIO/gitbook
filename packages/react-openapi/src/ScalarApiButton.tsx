@@ -5,7 +5,7 @@ import { type ComponentType, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as ReactJSXRuntime from 'react/jsx-runtime';
 
-import type { OpenAPIV3_1 } from '@gitbook/openapi-parser';
+import type { AnyObject } from '@gitbook/openapi-parser';
 
 import type { OpenAPIClientContext } from './context';
 import type {
@@ -24,11 +24,30 @@ type ScalarClient = {
     Modal: ComponentType<ScalarApiModalProps>;
 };
 
+const SCALAR_METHODS = ['get', 'post', 'put', 'delete', 'options', 'head', 'patch', 'trace'];
+
+/** The installed Scalar API Client drops operations that use the methods or parameters of OpenAPI 3.2. */
+export function isSupportedByScalar(
+    data: Pick<OpenAPIOperationData, 'method' | 'operation'>
+): boolean {
+    // Invalid specs can hold an object instead of a list.
+    const parameters: AnyObject[] = Array.isArray(data.operation.parameters)
+        ? data.operation.parameters
+        : [];
+
+    return (
+        SCALAR_METHODS.includes(data.method.toLowerCase()) &&
+        !parameters.some(
+            (parameter) => parameter?.in === 'querystring' || parameter?.style === 'cookie'
+        )
+    );
+}
+
 /**
  * Button which launches the Scalar API Client
  */
 export function ScalarApiButton(props: {
-    method: OpenAPIV3_1.HttpMethods;
+    method: string;
     path: string;
     securities: OpenAPIOperationData['securities'];
     servers: OpenAPIOperationData['servers'];

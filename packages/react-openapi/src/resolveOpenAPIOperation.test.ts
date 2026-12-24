@@ -376,6 +376,24 @@ describe('#resolveOpenAPIOperation', () => {
         });
     });
 
+    it('should resolve QUERY operations', async () => {
+        const filesystem = await loadFixture({
+            openapi: '3.2.0',
+            info: { title: 'Search API', version: '1.0.0' },
+            paths: {
+                '/search': {
+                    query: { summary: 'Search', responses: { '200': { description: 'OK' } } },
+                },
+            },
+        });
+
+        for (const method of ['query', 'QUERY']) {
+            expect(
+                await resolveOpenAPIOperation(filesystem, { method, path: '/search' })
+            ).toMatchObject({ method, operation: { summary: 'Search' } });
+        }
+    });
+
     describe('server precedence', () => {
         it('should use root-level servers when no path or operation servers are defined', async () => {
             const filesystem = await loadFixture(serverPrecedenceSpec);
