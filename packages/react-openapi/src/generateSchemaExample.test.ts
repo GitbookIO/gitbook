@@ -1149,4 +1149,48 @@ describe('generateMediaTypeExamples', () => {
             )
         ).toEqual([{ summary: 'default', value: 'data: text', isSerialized: true }]);
     });
+
+    it('writes the kind of XML node each schema asks for', () => {
+        const [example] = generateMediaTypeExamples(
+            {
+                schema: {
+                    type: 'object',
+                    xml: { name: 'pet' },
+                    properties: {
+                        id: { type: 'integer', xml: { nodeType: 'attribute' } },
+                        legacy: { type: 'integer', xml: { attribute: true } },
+                        tags: {
+                            type: 'array',
+                            xml: { nodeType: 'element' },
+                            items: { type: 'string' },
+                        },
+                        empty: {
+                            type: 'object',
+                            properties: { id: { type: 'integer', xml: { nodeType: 'attribute' } } },
+                        },
+                        group: {
+                            type: 'object',
+                            xml: { nodeType: 'none' },
+                            properties: { inner: { type: 'string' } },
+                        },
+                        note: { type: 'string', example: '<b>', xml: { nodeType: 'cdata' } },
+                    },
+                },
+            },
+            { mediaType: 'application/xml' }
+        );
+        expect(example?.isSerialized).toBe(true);
+        expect(example?.value.replace(/\n\t*/g, '')).toBe(
+            '<?xml version="1.0"?><pet id="1" legacy="1"><tags><tags>text</tags></tags><empty id="1"/><inner>text</inner><![CDATA[<b>]]></pet>'
+        );
+    });
+
+    it('writes the first items of an array from their own schema', () => {
+        expect(
+            generateSchemaExample({
+                type: 'array',
+                prefixItems: [{ type: 'string' }, { type: 'integer' }],
+            })
+        ).toEqual(['text', 1]);
+    });
 });
