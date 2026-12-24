@@ -1,5 +1,17 @@
 # @gitbook/react-openapi
 
+## 2.0.5
+
+### Patch Changes
+
+- 9e0f13c: Add informal German (`de-informal`) interface language.
+- bdbf3fb: Display custom badges on OpenAPI operations and webhooks with the `x-badges` extension. Each badge has a `name` and an optional CSS `color`.
+- a33b065: Add PowerShell (`Invoke-RestMethod`) as a default code sample language for OpenAPI operations.
+- Updated dependencies [bdbf3fb]
+- Updated dependencies [4baa192]
+- Updated dependencies [358d264]
+  - @gitbook/openapi-parser@3.3.1
+
 ## 2.0.4
 
 ### Patch Changes
