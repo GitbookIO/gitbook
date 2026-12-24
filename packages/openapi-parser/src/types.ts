@@ -115,7 +115,7 @@ export interface OpenAPICustomOperationProperties {
     'x-stability'?: OpenAPIStability;
 
     /**
-     * Custom badges displayed above the operation's title.
+     * Custom badges displayed next to the deprecated and stability ones.
      * https://redocly.com/docs/realm/content/api-docs/openapi-extensions/x-badges
      */
     'x-badges'?: OpenAPICustomBadge[];
