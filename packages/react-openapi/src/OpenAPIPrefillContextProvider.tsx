@@ -10,9 +10,12 @@ import * as React from 'react';
 export type PrefillInputContextData = Record<string, unknown>;
 
 /**
- * Context value is function that returns prefill data.
+ * Context value is function that returns prefill data. It's called outside of render, so it can't suspend.
  */
-type PrefillContextValue = () => PrefillInputContextData | null;
+type PrefillContextValue = () =>
+    | PrefillInputContextData
+    | null
+    | Promise<PrefillInputContextData | null>;
 
 const OpenAPIPrefillContext = React.createContext<PrefillContextValue | null>(null);
 
@@ -21,7 +24,7 @@ const OpenAPIPrefillContext = React.createContext<PrefillContextValue | null>(nu
  */
 export function OpenAPIPrefillContextProvider(
     props: React.PropsWithChildren<{
-        getPrefillInputContextData: () => PrefillInputContextData | null;
+        getPrefillInputContextData: PrefillContextValue;
     }>
 ) {
     const { getPrefillInputContextData, children } = props;
