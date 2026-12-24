@@ -1,11 +1,15 @@
 {
     "name": "@gitbook/openapi-parser",
-    "description": "Modern OpenAPI parser written in TypeScript with support for OpenAPI 3.1, OpenAPI 3.0 and Swagger 2.0.",
+    "description": "Modern OpenAPI parser written in TypeScript with support for OpenAPI 3.2, OpenAPI 3.1, OpenAPI 3.0 and Swagger 2.0.",
     "type": "module",
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",
             "default": "./dist/index.js"
+        },
+        "./operations": {
+            "types": "./dist/operations.d.ts",
+            "default": "./dist/operations.js"
         }
     },
     "version": "3.3.0",
@@ -25,7 +29,7 @@
         "typescript": "catalog:"
     },
     "scripts": {
-        "build": "tsdown",
+        "build": "tsdown src/index.ts src/operations.ts",
         "typecheck": "tsc --noEmit",
         "unit": "bun test",
         "dev": "bun run build -- --watch ./src",

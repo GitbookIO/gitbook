@@ -883,3 +883,10 @@ describe('serialized bodies', () => {
         expect(output).toContain(expected);
     });
 });
+
+it('should keep the casing of custom methods', () => {
+    for (const { generate } of codeSampleGenerators) {
+        const url = { origin: exampleEndpointUrl.origin, path: exampleEndpointUrl.pathname };
+        expect(generate({ method: 'Notify', url })).toContain('Notify');
+    }
+});
