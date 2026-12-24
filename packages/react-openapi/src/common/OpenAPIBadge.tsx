@@ -7,14 +7,20 @@ import type { OpenAPICustomBadge, OpenAPICustomOperationProperties } from '@gitb
 const SAFE_COLOR_REGEX = /^[\w\s#%.,()/+-]+$/;
 
 /**
- * Read the `x-badges` extension of an operation, dropping the entries without a name.
+ * Read the `x-tags` and `x-badges` extensions of an operation, dropping the entries without a name.
  */
 export function getOperationBadges(
     operation: OpenAPICustomOperationProperties
 ): OpenAPICustomBadge[] {
-    const badges: unknown = operation['x-badges'];
-    return Array.isArray(badges)
-        ? badges.filter((badge) => typeof badge?.name === 'string' && badge.name.trim())
+    const badges = [...parseBadges(operation['x-tags']), ...parseBadges(operation['x-badges'])];
+    return Array.from(new Map(badges.map((badge) => [badge.name, badge])).values());
+}
+
+function parseBadges(value: unknown): OpenAPICustomBadge[] {
+    return Array.isArray(value)
+        ? value
+              .map((badge) => (typeof badge === 'string' ? { name: badge } : badge))
+              .filter((badge) => typeof badge?.name === 'string' && badge.name.trim())
         : [];
 }
 

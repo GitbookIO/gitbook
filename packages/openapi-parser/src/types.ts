@@ -118,7 +118,12 @@ export interface OpenAPICustomOperationProperties {
      * Custom badges displayed next to the deprecated and stability ones.
      * https://redocly.com/docs/realm/content/api-docs/openapi-extensions/x-badges
      */
-    'x-badges'?: OpenAPICustomBadge[];
+    'x-badges'?: (string | OpenAPICustomBadge)[];
+
+    /**
+     * Same as `x-badges`, which wins when both have a badge with the same name.
+     */
+    'x-tags'?: (string | OpenAPICustomBadge)[];
 
     /**
      * If `true`, indicates this operation is available as a tool in an MCP server.

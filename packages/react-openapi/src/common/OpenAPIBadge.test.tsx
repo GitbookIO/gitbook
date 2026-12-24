@@ -12,9 +12,22 @@ async function render(badge: OpenAPICustomBadge) {
 describe('getOperationBadges', () => {
     it('should keep only the entries with a name', () => {
         const operation: object = {
-            'x-badges': [{ name: 'Partner', color: '#22c55e' }, { color: 'red' }, null, 'Beta'],
+            'x-badges': [{ name: 'Partner', color: '#22c55e' }, { color: 'red' }, null, ' '],
         };
         expect(getOperationBadges(operation)).toEqual([{ name: 'Partner', color: '#22c55e' }]);
+    });
+
+    it('should merge x-tags and x-badges by name', () => {
+        expect(
+            getOperationBadges({
+                'x-tags': ['Partner', { name: 'Internal', color: 'gold' }],
+                'x-badges': [{ name: 'Partner', color: '#22c55e' }, 'Beta'],
+            })
+        ).toEqual([
+            { name: 'Partner', color: '#22c55e' },
+            { name: 'Internal', color: 'gold' },
+            { name: 'Beta' },
+        ]);
     });
 
     it('should ignore a value that is not a list', () => {
