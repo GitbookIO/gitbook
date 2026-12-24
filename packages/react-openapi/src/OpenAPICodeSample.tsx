@@ -11,7 +11,7 @@ import {
 } from './OpenAPICodeSampleInteractive';
 import { OpenAPICodeSampleBody } from './OpenAPICodeSampleSelector';
 import { useSelectState } from './OpenAPISelect';
-import { ScalarApiButton, isSupportedByScalar } from './ScalarApiButton';
+import { ScalarApiButton } from './ScalarApiButton';
 import { stringifyOpenAPI } from './stringifyOpenAPI';
 import type { OpenAPIOperationData, OpenAPIServerWithCustomProperties } from './types';
 import { mergeHeaders } from './util/headers';
@@ -279,7 +279,7 @@ function OpenAPICodeSampleFooter(props: {
     // Check if any server has a host that can be used in an HTTP request
     const hasValidHost = hasValidServerHost(servers);
 
-    const canTryIt = !hideTryItPanel && hasValidHost && isSupportedByScalar(data);
+    const canTryIt = !hideTryItPanel && hasValidHost;
 
     if (!canTryIt && !hasMultipleMediaTypes) {
         return null;

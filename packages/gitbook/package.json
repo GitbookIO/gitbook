@@ -90,7 +90,8 @@
     "devDependencies": {
         "@argos-ci/playwright": "^7.2.0",
         "@playwright/test": "^1.61.1",
-        "@scalar/api-client-react": "catalog:",
+        "@scalar/api-client": "catalog:",
+        "@scalar/workspace-store": "catalog:",
         "@tailwindcss/postcss": "^4.1.11",
         "@types/js-cookie": "^3.0.6",
         "@types/jsontoxml": "^1.0.5",
