@@ -1,4 +1,5 @@
 import type {
+    OpenAPICustomBadge,
     OpenAPICustomOperationProperties,
     OpenAPICustomPrefillProperties,
     OpenAPICustomSpecProperties,
@@ -41,6 +42,9 @@ export interface OpenAPIOperationData extends OpenAPICustomSpecProperties {
     /** Spec of the operation */
     operation: OpenAPIV3.OperationObject<OpenAPICustomOperationProperties>;
 
+    /** Badges of its tags declared with `kind: badge` */
+    tagBadges?: OpenAPICustomBadge[];
+
     /** Securities that should be used for this operation */
     securities: [string, OpenAPICustomSecurityScheme][];
 }
@@ -54,4 +58,7 @@ export interface OpenAPIWebhookData extends OpenAPICustomSpecProperties {
 
     /** Spec of the webhook */
     operation: OpenAPIV3.OperationObject<OpenAPICustomOperationProperties>;
+
+    /** Badges of its tags declared with `kind: badge` */
+    tagBadges?: OpenAPICustomBadge[];
 }
