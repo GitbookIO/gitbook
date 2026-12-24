@@ -190,6 +190,19 @@ export interface GitBookDataFetcher {
     }): Promise<DataFetcherResponse<api.OpenAPISpecContent>>;
 
     /**
+     * Get the generated page that describes an operation of an OpenAPI spec in a site.
+     */
+    getOpenAPIOperationPage(params: {
+        organizationId: string;
+        siteId: string;
+        slug: string;
+        /** Method and path of the operation (`GET/pets`), or its `operationId`. */
+        operation: string;
+        /** Space to look in first. */
+        spaceId: string;
+    }): Promise<DataFetcherResponse<{ ref: api.ContentRefPage | api.ContentRefAnchor }>>;
+
+    /**
      * Get a site redirect by its source path.
      */
     getSiteRedirectBySource(params: {

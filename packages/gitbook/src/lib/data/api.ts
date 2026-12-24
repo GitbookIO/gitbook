@@ -3,6 +3,8 @@ import { cacheLife, cacheTag } from 'next/cache';
 
 import {
     type ComputedContentSource,
+    type ContentRefAnchor,
+    type ContentRefPage,
     GitBookAPI,
     type HttpResponse,
     type JSONDocument,
@@ -254,6 +256,15 @@ export function createDataFetcher(
                         ...version,
                     })
             );
+        },
+        getOpenAPIOperationPage(params) {
+            return getOpenAPIOperationPage(input, {
+                organizationId: params.organizationId,
+                siteId: params.siteId,
+                slug: params.slug,
+                operation: params.operation,
+                spaceId: params.spaceId,
+            });
         },
         getSpace(params) {
             return getSpace(input, {
@@ -1107,6 +1118,64 @@ const getLatestOpenAPISpecVersionContent = cache(
                 }
             );
         });
+    }
+);
+
+const getOpenAPIOperationPage = cache(
+    async (
+        input: DataFetcherInput,
+        params: {
+            organizationId: string;
+            siteId: string;
+            slug: string;
+            operation: string;
+            spaceId: string;
+        }
+    ) => {
+        'use cache';
+        cacheTag(
+            getCacheTag({ tag: 'site', site: params.siteId }),
+            getCacheTag({
+                tag: 'openapi',
+                organization: params.organizationId,
+                openAPISpec: params.slug,
+            })
+        );
+
+        const result = await wrapDataFetcherError(async () => {
+            return trace(
+                `getOpenAPIOperationPage(${params.siteId}, ${params.slug}, ${params.operation})`,
+                async () => {
+                    // Not a method of the pinned @gitbook/api yet; use it when bumping it.
+                    const res = await apiClient(input).request<{
+                        ref: ContentRefPage | ContentRefAnchor;
+                    }>({
+                        path: `/orgs/${params.organizationId}/sites/${params.siteId}/openapi/${encodeURIComponent(params.slug)}/operation-page`,
+                        method: 'GET',
+                        query: {
+                            operation: params.operation,
+                            space: params.spaceId,
+                            siteRevision: input.siteRevision?.siteRevisionId,
+                        },
+                        secure: true,
+                        format: 'json',
+                        ...noCacheFetchOptions,
+                    });
+                    cacheTag(...getCacheTagsFromResponse(res));
+                    if (isCacheableResponse(res)) {
+                        cacheLifeFromResponse(res, 'hours');
+                    } else {
+                        cacheLife('minutes');
+                    }
+                    return res.data;
+                }
+            );
+        });
+        if (result.error) {
+            // The page can appear in a space whose changes purge none of the tags above.
+            cacheLife('minutes');
+        }
+        return result;
     }
 );
 
