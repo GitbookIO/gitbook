@@ -1,4 +1,4 @@
-/* The vendor stylesheet is imported by ScalarApiModal so it ships with the lazy client chunk:
+/* The vendor stylesheet is imported by openScalarClient so it ships with the lazy client chunk:
    its `group-has-*` rules make every DOM change restyle the whole document. */
 @reference "../../RootLayout/globals.css";
 
@@ -160,8 +160,6 @@ body {
     margin: auto;
     opacity: 0;
     animation: scalarapiclientfadein 0.35s forwards;
-    z-index: 1002;
-    position: relative;
     overflow: hidden;
     border-radius: 8px;
     display: flex;
