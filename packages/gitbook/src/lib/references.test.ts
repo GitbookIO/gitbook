@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 
-import type { Revision, RevisionPageDocument, SiteSpace, Space } from '@gitbook/api';
+import type { ContentRef, Revision, RevisionPageDocument, SiteSpace, Space } from '@gitbook/api';
 
 import { fromPageMarkdown, toPageMarkdown } from './markdownPage';
 import { resolveContentRef, resolveStringContentRef } from './references';
@@ -110,6 +110,15 @@ describe('resolveStringContentRef', () => {
             expected: {
                 kind: 'openapi',
                 spec: 'spec-v1',
+            },
+        },
+        {
+            label: 'an OpenAPI operation ref',
+            input: '/openapi/pets#GET%2Fpets%2F%7BpetId%7D',
+            expected: {
+                kind: 'openapi',
+                spec: 'pets',
+                operation: 'GET/pets/{petId}',
             },
         },
         {
@@ -923,6 +932,38 @@ describe('git-page links', () => {
                 )
             )?.href
         ).toBe('/api/authentication#tokens');
+    });
+
+    it('resolves an OpenAPI operation to the section of the page describing it', async () => {
+        const { context } = fixture();
+        const getOpenAPIOperationPage = mock(async () => ({
+            data: {
+                ref: { kind: 'anchor', space: 'target', page: 'target-page', anchor: 'get-pets' },
+            },
+        }));
+        Object.assign(context.dataFetcher, { getOpenAPIOperationPage });
+        const operationRef = { kind: 'openapi', spec: 'pets', operation: 'GET/pets' } as ContentRef;
+
+        expect((await resolveContentRef(operationRef, context))?.href).toBe(
+            '/api/authentication#get-pets'
+        );
+        expect(getOpenAPIOperationPage).toHaveBeenCalledWith({
+            organizationId: 'org',
+            siteId: 'site',
+            slug: 'pets',
+            operation: 'GET/pets',
+            spaceId: 'source',
+        });
+    });
+
+    it('does not resolve an OpenAPI operation no page describes', async () => {
+        const { context } = fixture();
+        Object.assign(context.dataFetcher, {
+            getOpenAPIOperationPage: async () => ({ error: { code: 404, message: 'Not found' } }),
+        });
+        const operationRef = { kind: 'openapi', spec: 'pets', operation: 'GET/cats' } as ContentRef;
+
+        expect(await resolveContentRef(operationRef, context)).toBeNull();
     });
 
     it('resolves a space syncing from the repository root', async () => {

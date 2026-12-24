@@ -59,7 +59,7 @@ import { type GitBookLinker, createLinker, linkerWithAbsoluteURLs } from '@/lib/
 const siteGitPageSpaces = new WeakMap<SiteStructure, { id: string; directory: string | null }[]>();
 
 export interface ResolvedContentRef {
-    /** Effective destination when a Git page ref resolves to a site page. */
+    /** Effective destination when a Git page or OpenAPI operation ref resolves to a site page. */
     resolvedRef?: ContentRef;
     /** Text to render in the content ref */
     text: string;
@@ -413,6 +413,20 @@ async function resolveContentRefTarget(
         }
 
         case 'openapi': {
+            // @ts-expect-error -- `operation` isn't in the pinned @gitbook/api yet; remove when bumping it.
+            const operation: string | undefined = contentRef.operation;
+            if (operation) {
+                // Only a site has pages describing the operations of a spec.
+                return 'site' in context
+                    ? resolveOpenAPIOperationRef({
+                          slug: contentRef.spec,
+                          operation,
+                          context,
+                          options,
+                      })
+                    : null;
+            }
+
             const openAPISpecVersionContent = await getDataOrNull(
                 dataFetcher.getLatestOpenAPISpecVersionContent({
                     organizationId: context.organizationId,
@@ -740,6 +754,37 @@ async function resolveGitPageRef(
 }
 
 /**
+ * Resolve a link to an operation of an OpenAPI spec to the generated page that describes it.
+ */
+async function resolveOpenAPIOperationRef({
+    slug,
+    operation,
+    context,
+    options,
+}: {
+    slug: string;
+    operation: string;
+    context: GitBookSiteContext;
+    options: ResolveContentRefOptions;
+}): Promise<ResolvedContentRef | null> {
+    const operationPage = await getDataOrNull(
+        context.dataFetcher.getOpenAPIOperationPage({
+            organizationId: context.organizationId,
+            siteId: context.site.id,
+            slug,
+            operation,
+            spaceId: context.space.id,
+        }),
+        [404, 403]
+    );
+    if (!operationPage) {
+        return null;
+    }
+    const resolved = await resolveContentRef(operationPage.ref, context, options);
+    return resolved && { ...resolved, resolvedRef: operationPage.ref };
+}
+
+/**
  * Create a new context for a specific spaceId.
  *
  * As the resolved space may not be the same as the given spaceId, this function also
@@ -1017,17 +1062,25 @@ const RESOLVERS: {
 
     openapi: {
         resolve: (src) => {
-            const match = src.match(/^\/openapi\/([^/]+)$/);
-            if (match?.[1]) {
+            const match = src.match(/^\/openapi\/([^/#]+)(?:#(.+))?$/);
+            if (!match?.[1]) {
+                return null;
+            }
+            try {
                 return {
                     kind: 'openapi',
                     spec: match[1],
+                    ...(match[2] ? { operation: decodeURIComponent(match[2]) } : {}),
                 };
+            } catch {
+                return null;
             }
-
-            return null;
         },
-        format: (ref) => `/openapi/${ref.spec}`,
+        format: (ref) => {
+            // @ts-expect-error -- `operation` isn't in the pinned @gitbook/api yet; remove when bumping it.
+            const operation: string | undefined = ref.operation;
+            return `/openapi/${ref.spec}${operation ? `#${encodeURIComponent(operation)}` : ''}`;
+        },
     },
 
     'git-page': {
