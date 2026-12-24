@@ -4,7 +4,7 @@ import type { OpenAPIV3 } from '@gitbook/openapi-parser';
 
 import type { OpenAPIClientContext } from './context';
 import { t, tString } from './translate';
-import { getEffectiveArrayType } from './utils';
+import { formatSchemaValue, getEffectiveArrayType } from './utils';
 
 interface OpenAPISchemaNameProps {
     schema?: OpenAPIV3.SchemaObject;
@@ -38,8 +38,10 @@ export function OpenAPISchemaName(props: OpenAPISchemaNameProps) {
             ) : null}
             {type || additionalItems ? (
                 <span>
-                    {schema?.const ? (
-                        <span className="openapi-schema-type">const: {schema?.const}</span>
+                    {schema?.const !== undefined ? (
+                        <span className="openapi-schema-type">
+                            const: {formatSchemaValue(schema.const)}
+                        </span>
                     ) : type ? (
                         <span className="openapi-schema-type">{type}</span>
                     ) : null}
@@ -77,12 +79,15 @@ export function OpenAPISchemaName(props: OpenAPISchemaNameProps) {
 function getAdditionalItems(schema: OpenAPIV3.SchemaObject, context: OpenAPIClientContext): string {
     let additionalItems = '';
 
-    if (schema.minimum || schema.minLength || schema.minItems) {
-        additionalItems += ` · ${tString(context.translation, 'min').toLowerCase()}: ${schema.minimum || schema.minLength || schema.minItems}`;
+    // A minimum length of 0 is the default, unlike a minimum value of 0.
+    const min = schema.minimum ?? (schema.minLength || schema.minItems || null);
+    if (min !== null) {
+        additionalItems += ` · ${tString(context.translation, 'min').toLowerCase()}: ${min}`;
     }
 
-    if (schema.maximum || schema.maxLength || schema.maxItems) {
-        additionalItems += ` · ${tString(context.translation, 'max').toLowerCase()}: ${schema.maximum || schema.maxLength || schema.maxItems}`;
+    const max = schema.maximum ?? schema.maxLength ?? schema.maxItems ?? null;
+    if (max !== null) {
+        additionalItems += ` · ${tString(context.translation, 'max').toLowerCase()}: ${max}`;
     }
 
     // Check for nullable in both OpenAPI 3.0 (nullable: true) and OpenAPI 3.1 (type: ['null', ...])
