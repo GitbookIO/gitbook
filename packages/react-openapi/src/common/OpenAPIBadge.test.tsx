@@ -14,13 +14,22 @@ describe('getOperationBadges', () => {
         const operation: object = {
             'x-badges': [{ name: 'Partner', color: '#22c55e' }, { color: 'red' }, null, 'Beta'],
         };
-        expect(getOperationBadges(operation)).toEqual([{ name: 'Partner', color: '#22c55e' }]);
+        expect(getOperationBadges({ operation })).toEqual([{ name: 'Partner', color: '#22c55e' }]);
+    });
+
+    it('should add the badges of the tags, unless x-badges has the same one', () => {
+        expect(
+            getOperationBadges({
+                operation: { 'x-badges': [{ name: 'Partner', color: '#22c55e' }] },
+                tagBadges: [{ name: 'New' }, { name: 'Partner' }],
+            })
+        ).toEqual([{ name: 'New' }, { name: 'Partner', color: '#22c55e' }]);
     });
 
     it('should ignore a value that is not a list', () => {
         const operation: object = { 'x-badges': { name: 'Partner' } };
-        expect(getOperationBadges(operation)).toEqual([]);
-        expect(getOperationBadges({})).toEqual([]);
+        expect(getOperationBadges({ operation })).toEqual([]);
+        expect(getOperationBadges({ operation: {} })).toEqual([]);
     });
 });
 

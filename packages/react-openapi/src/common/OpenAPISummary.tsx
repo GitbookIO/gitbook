@@ -14,7 +14,7 @@ export function OpenAPISummary(props: {
     const { operation } = data;
 
     const title = getOperationTitle(data);
-    const badges = getOperationBadges(operation);
+    const badges = getOperationBadges(data);
     const hasTags =
         operation.deprecated ||
         hasStabilityBadge(operation['x-stability']) ||
