@@ -26,4 +26,13 @@ describe('getPathItemOperation', () => {
             expect(getPathItemOperation({ pathItem, method })).toBeNull();
         }
     });
+
+    it('should find additional operations by their exact method', () => {
+        const operation = { summary: 'Copy' };
+        const pathItem = { additionalOperations: { COPY: operation, Notify: [] } };
+        expect(getPathItemOperation({ pathItem, method: 'COPY' })).toBe(operation);
+        for (const method of ['copy', 'Notify', 'constructor']) {
+            expect(getPathItemOperation({ pathItem, method })).toBeNull();
+        }
+    });
 });

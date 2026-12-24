@@ -47,6 +47,11 @@
 .openapi-method-head,
 .openapi-method-options,
 .openapi-method-trace,
-.openapi-method-hook {
+.openapi-method-hook,
+.openapi-method-custom {
     @apply bg-tint;
+}
+
+.openapi-method-custom {
+    @apply normal-case;
 }

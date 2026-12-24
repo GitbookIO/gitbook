@@ -1,5 +1,7 @@
 import yaml from 'js-yaml';
 
+import { isOperationMethod } from '@gitbook/openapi-parser/operations';
+
 import {
     isCSV,
     isFormData,
@@ -40,6 +42,11 @@ const PYTHON_REQUESTS_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'HEA
 
 // Methods accepted by `-Method`. Others need `-CustomMethod`.
 const POWERSHELL_METHODS = [...PYTHON_REQUESTS_METHODS, 'TRACE'];
+
+/** Methods of `additionalOperations` are sent as they are written. */
+function getRequestMethod(method: string): string {
+    return isOperationMethod(method) ? method.toUpperCase() : method;
+}
 
 export const codeSampleGenerators: CodeSampleGenerator[] = [
     {
@@ -91,7 +98,7 @@ export const codeSampleGenerators: CodeSampleGenerator[] = [
             const hasValidHost = isValidServerHost(origin);
             const hostLine = hasValidHost ? `Host: ${origin.replaceAll(/https?:\/\//g, '')}\n` : '';
 
-            const httpRequest = `${method.toUpperCase()} ${decodeURI(path)} HTTP/1.1
+            const httpRequest = `${getRequestMethod(method)} ${decodeURI(path)} HTTP/1.1
 ${hostLine}${headerString}${bodyString}`;
 
             return httpRequest;
@@ -104,8 +111,8 @@ ${hostLine}${headerString}${bodyString}`;
         generate: ({ method, url: { origin, path }, headers, body, isBodySerialized }) => {
             const lines: string[] = ['curl -L'];
 
-            if (method.toUpperCase() !== 'GET') {
-                lines.push(`--request ${method.toUpperCase()}`);
+            if (getRequestMethod(method) !== 'GET') {
+                lines.push(`--request ${getRequestMethod(method)}`);
             }
 
             lines.push(`--url '${origin}${path}'`);
@@ -159,7 +166,7 @@ ${hostLine}${headerString}${bodyString}`;
             }
 
             code += `const response = await fetch('${origin}${path}', {
-    method: '${method.toUpperCase()}',\n`;
+    method: '${getRequestMethod(method)}',\n`;
 
             if (headers && Object.keys(headers).length > 0) {
                 code += indent(`headers: ${stringifyOpenAPI(headers, null, 2)},\n`, 4);
@@ -196,11 +203,11 @@ ${hostLine}${headerString}${bodyString}`;
                 }
             }
 
-            if (PYTHON_REQUESTS_METHODS.includes(method.toUpperCase())) {
+            if (PYTHON_REQUESTS_METHODS.includes(getRequestMethod(method))) {
                 code += `response = requests.${method.toLowerCase()}(\n`;
             } else {
                 code += 'response = requests.request(\n';
-                code += indent(`"${method.toUpperCase()}",\n`, 4);
+                code += indent(`"${getRequestMethod(method)}",\n`, 4);
             }
             code += indent(`"${origin}${path}",\n`, 4);
 
@@ -229,12 +236,12 @@ ${hostLine}${headerString}${bodyString}`;
         syntax: 'powershell',
         generate: ({ method, url: { origin, path }, headers = {}, body, isBodySerialized }) => {
             const { 'Content-Type': contentType, ...otherHeaders } = headers;
-            const methodParameter = POWERSHELL_METHODS.includes(method.toUpperCase())
+            const methodParameter = POWERSHELL_METHODS.includes(getRequestMethod(method))
                 ? '-Method'
                 : '-CustomMethod';
             const parameters = [
                 `-Uri ${quotePowerShell(`${origin}${path}`)}`,
-                `${methodParameter} ${method.toUpperCase()}`,
+                `${methodParameter} ${getRequestMethod(method)}`,
             ];
             let code = '';
 
