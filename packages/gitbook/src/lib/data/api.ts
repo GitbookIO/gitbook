@@ -1162,7 +1162,11 @@ const getOpenAPIOperationPage = cache(
                         ...noCacheFetchOptions,
                     });
                     cacheTag(...getCacheTagsFromResponse(res));
-                    cacheLifeFromResponse(res, 'hours');
+                    if (isCacheableResponse(res)) {
+                        cacheLifeFromResponse(res, 'hours');
+                    } else {
+                        cacheLife('minutes');
+                    }
                     return res.data;
                 }
             );
