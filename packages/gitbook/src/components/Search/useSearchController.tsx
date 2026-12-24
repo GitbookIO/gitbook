@@ -57,9 +57,13 @@ function useInitialAskBootstrap(props: {
         // calls `assistant.open` directly) and must not re-trigger this effect.
         hasBootstrappedRef.current = true;
 
-        if (initialAsk !== null) {
-            // For simplicity we're only triggering the first assistant.
-            assistants[0]?.open(initialAsk || undefined);
+        // For simplicity we're only triggering the first assistant.
+        const assistant = assistants[0];
+        if (initialAsk && assistant?.prefill) {
+            // Crawlers open these links too, so only the visitor can send the question.
+            assistant.prefill(initialAsk);
+        } else if (initialAsk !== null) {
+            assistant?.open(initialAsk || undefined);
         }
     }, [asEmbeddable, assistants, initialAsk, isLoaded]);
 }

@@ -789,6 +789,12 @@ const searchTestCases: Test[] = [
             await expect(page.getByTestId('search-input')).not.toBeFocused();
             await expect(page.getByTestId('search-input')).not.toHaveValue('What is GitBook?');
             await expect(page.getByTestId('ai-chat')).toBeVisible();
+            // The question is only filled in: opening the URL must not send it.
+            const chatInput = page.getByTestId('ai-chat-input');
+            await expect(chatInput).toHaveValue(AI_PROMPT);
+            await expect(chatInput).toBeFocused();
+            await expect(page.getByTestId('ai-chat-message-user')).toHaveCount(0);
+            await chatInput.press('Enter');
             await expect(page.getByTestId('ai-chat-message-user').first()).toHaveText(AI_PROMPT);
             await expect(page.getByTestId('ai-chat-message-assistant').first()).toBeVisible();
             // Wait for the stream, follow-up phase included, to finish before screenshotting.
