@@ -60,6 +60,12 @@ export function resolveDescription(object: OpenAPIV3.SchemaObject | AnyObject) {
     return undefined;
 }
 
+/** Read the `summary` of a response, added by OpenAPI 3.2. */
+export function resolveResponseSummary(response: object): string | undefined {
+    const summary = 'summary' in response ? response.summary : undefined;
+    return typeof summary === 'string' && summary.trim() ? summary.trim() : undefined;
+}
+
 /**
  * Extract descriptions from an object.
  */
@@ -109,12 +115,17 @@ export function resolveFirstExample(object: AnyObject): string | undefined {
 export function resolveParameterSchema(
     parameter: OpenAPIV3.ParameterBaseObject
 ): OpenAPIV3.SchemaObject {
-    const schema = checkIsReference(parameter.schema) ? undefined : parameter.schema;
+    // A parameter has either a `schema`, or a `content` with a single media type.
+    const content: OpenAPIV3.MediaTypeObject | undefined = Object.values(
+        parameter.content ?? {}
+    )[0];
+    const parameterSchema = parameter.schema ?? content?.schema;
+    const schema = checkIsReference(parameterSchema) ? undefined : parameterSchema;
     return {
         // Description of the parameter is defined at the parameter level
         // we use display it if the schema doesn't override it
         ...extractDescriptions(parameter),
-        example: resolveFirstExample(parameter),
+        example: resolveFirstExample(parameter) ?? (content && resolveFirstExample(content)),
         // Deprecated can be defined at the parameter level
         deprecated: parameter.deprecated,
         ...schema,

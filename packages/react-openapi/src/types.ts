@@ -25,6 +25,10 @@ export type OpenAPICustomSecurityScheme = OpenAPIV3.SecuritySchemeObject &
     OpenAPICustomPrefillProperties & {
         required?: boolean;
         scopes?: OpenAPISecurityScope[] | null;
+        /** Added by OpenAPI 3.2 */
+        deprecated?: boolean;
+        /** Added by OpenAPI 3.2 */
+        oauth2MetadataUrl?: string;
     };
 
 /** Media type with the schema of the items of a stream, added by OpenAPI 3.2. */

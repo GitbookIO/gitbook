@@ -32,6 +32,8 @@ export interface OpenAPISchemaPropertyEntry {
     propertyName?: string;
     required?: boolean | null;
     isDiscriminatorProperty?: boolean;
+    /** Whether it's used when the discriminator matches no other alternative */
+    isDefaultAlternative?: boolean;
     schema: OpenAPIV3.SchemaObject;
 }
 
@@ -288,6 +290,19 @@ export function OpenAPIRootSchemaFromServer(props: {
     );
 }
 
+/** Whether a discriminator names a schema, by its name or by a reference to it. */
+function checkIsMappedSchema(args: {
+    schema: OpenAPIV3.SchemaObject;
+    reference: unknown;
+}): boolean {
+    const { schema, reference } = args;
+    return (
+        typeof reference === 'string' &&
+        !!schema.title &&
+        (reference === schema.title || reference.endsWith(`/${schema.title}`))
+    );
+}
+
 /**
  * Get the discriminator value for a schema.
  */
@@ -301,7 +316,7 @@ function getDiscriminatorValue(
 
     if (discriminator.mapping) {
         const mappingEntry = Object.entries(discriminator.mapping).find(([key, ref]) => {
-            if (schema.title === ref || (!!schema.title && ref.endsWith(`/${schema.title}`))) {
+            if (checkIsMappedSchema({ schema, reference: ref })) {
                 return true;
             }
 
@@ -414,11 +429,19 @@ function OpenAPISchemaAlternative(props: {
     const discriminatorValue =
         props.discriminatorValue || getDiscriminatorValue(schema, discriminator);
     const properties = getSchemaProperties(schema, discriminator, discriminatorValue);
+    const property = {
+        schema,
+        isDefaultAlternative: checkIsMappedSchema({
+            schema,
+            reference:
+                discriminator && 'defaultMapping' in discriminator && discriminator.defaultMapping,
+        }),
+    };
 
     return properties?.length ? (
         <OpenAPIDisclosure
             icon={context.icons.plus}
-            header={<OpenAPISchemaPresentation property={{ schema }} context={context} />}
+            header={<OpenAPISchemaPresentation property={property} context={context} />}
             label={(isExpanded) => getDisclosureLabel({ schema, isExpanded, context })}
             defaultExpanded={context.expandAllModelSections}
         >
@@ -430,7 +453,7 @@ function OpenAPISchemaAlternative(props: {
         </OpenAPIDisclosure>
     ) : (
         <OpenAPISchemaProperty
-            property={{ schema }}
+            property={property}
             discriminator={discriminator}
             discriminatorValue={discriminatorValue}
             circularRefs={circularRefs}
@@ -547,7 +570,7 @@ export function OpenAPISchemaPresentation(props: {
 }) {
     const {
         id,
-        property: { schema, propertyName, required, isDiscriminatorProperty },
+        property: { schema, propertyName, required, isDiscriminatorProperty, isDefaultAlternative },
         circularRefId,
         context,
     } = props;
@@ -562,6 +585,7 @@ export function OpenAPISchemaPresentation(props: {
                 type={getSchemaTitle(schema, { ignoreAlternatives: !propertyName })}
                 propertyName={propertyName}
                 isDiscriminatorProperty={isDiscriminatorProperty}
+                isDefaultAlternative={isDefaultAlternative}
                 required={required}
                 context={context}
             />
@@ -769,6 +793,14 @@ export function getSchemaProperties(
         }
 
         return [{ propertyName: 'items', schema: items }];
+    }
+
+    // The first items can each have their own schema, such as the parts of a `multipart/mixed` body.
+    if (arrayInfo.isArray && Array.isArray(schema.prefixItems)) {
+        return schema.prefixItems.map((item: OpenAPIV3.SchemaObject, index: number) => ({
+            propertyName: `[${index}]`,
+            schema: item,
+        }));
     }
 
     // Handle allOf by collecting properties from all schemas in the allOf

@@ -15,6 +15,7 @@ import { ScalarApiButton, isSupportedByScalar } from './ScalarApiButton';
 import { stringifyOpenAPI } from './stringifyOpenAPI';
 import type { OpenAPIOperationData, OpenAPIServerWithCustomProperties } from './types';
 import { mergeHeaders } from './util/headers';
+import { generateEncodedParameterContent } from './util/parameter-content';
 import {
     extractOrigin,
     getAllServerOrigins,
@@ -113,6 +114,7 @@ function generateCodeSamples(props: {
     const { data, context, server } = props;
 
     const searchParams = new URLSearchParams();
+    const encodedParams: string[] = [];
     const headersObject: { [k: string]: string } = {};
 
     // The parser can sometimes returns invalid parameters (an object instead of an array).
@@ -141,7 +143,14 @@ function generateCodeSamples(props: {
                     param.name,
                     String(Array.isArray(example) ? example[0] : example)
                 );
+            } else if (param.content && param.name) {
+                const content = generateEncodedParameterContent(param);
+                if (content !== undefined) {
+                    encodedParams.push(`${encodeURIComponent(param.name)}=${content}`);
+                }
             }
+        } else if (param.in === 'querystring' && param.required) {
+            encodedParams.push(generateEncodedParameterContent(param) ?? '');
         }
     });
 
@@ -150,7 +159,8 @@ function generateCodeSamples(props: {
         : undefined;
 
     const serverUrlParts = resolveServerUrlParts(server);
-    const operationPath = data.path + (searchParams.size ? `?${searchParams.toString()}` : '');
+    const query = [searchParams.toString(), ...encodedParams].filter(Boolean).join('&');
+    const operationPath = data.path + (query ? `?${query}` : '');
     const pathWithServer = serverUrlParts.path + operationPath;
     const getCodeSampleUrl = (generator: CodeSampleGenerator) => {
         if (serverUrlParts.prefillUrl) {

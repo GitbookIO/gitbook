@@ -8,6 +8,7 @@ export const no = {
     available_in_mcp: 'Tilgjengelig i MCP',
     copy_url: 'Kopier URL',
     discriminator: 'Diskriminator',
+    default: 'Standard',
     copy_to_clipboard: 'Kopier til utklippstavle',
     copied: 'Kopiert',
     no_content: 'Ingen innhold',

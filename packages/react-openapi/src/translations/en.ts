@@ -8,6 +8,7 @@ export const en = {
     available_in_mcp: 'Available in MCP',
     copy_url: 'Copy URL',
     discriminator: 'Discriminator',
+    default: 'Default',
     copy_to_clipboard: 'Copy to clipboard',
     copied: 'Copied',
     no_content: 'No content',
