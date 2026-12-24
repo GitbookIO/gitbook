@@ -36,6 +36,24 @@ export function getPathItemOperation(args: {
     return operation;
 }
 
+/** List the operations of a path item, including its `additionalOperations`, with the method to send for each. */
+export function listPathItemOperations(args: { pathItem: object }): {
+    method: string;
+    operation: OpenAPIV3.OperationObject<OpenAPICustomOperationProperties>;
+}[] {
+    const { pathItem } = args;
+    const { additionalOperations } = pathItem as Record<string, unknown>;
+    const additionalMethods =
+        additionalOperations && typeof additionalOperations === 'object'
+            ? Object.keys(additionalOperations).filter((method) => !isOperationMethod(method))
+            : [];
+
+    return [...OPERATION_METHODS, ...additionalMethods].flatMap((method) => {
+        const operation = getPathItemOperation({ pathItem, method });
+        return operation ? [{ method, operation }] : [];
+    });
+}
+
 /** The keys are the methods to send, so their casing matters. */
 function getAdditionalOperation(args: { additionalOperations: unknown; method: string }): unknown {
     const { additionalOperations, method } = args;
