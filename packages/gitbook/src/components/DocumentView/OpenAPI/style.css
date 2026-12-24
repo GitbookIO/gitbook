@@ -110,6 +110,7 @@ button.openapi-mcp {
     initial-value: gray;
 }
 
+/* stylelint-disable plugin/no-unsupported-browser-features -- without relative colors, the badge keeps the neutral style above */
 /* The lightness is fixed to keep the label readable with any color, in both themes. */
 @supports (color: oklch(from red l c h)) {
     .openapi-badge-colored {
@@ -123,6 +124,7 @@ button.openapi-mcp {
         background-color: oklch(from var(--openapi-badge-color) 0.6 min(c, 0.15) h / 0.12);
     }
 }
+/* stylelint-enable plugin/no-unsupported-browser-features */
 
 .openapi-deprecated-sunset-date {
     @apply font-semibold font-mono truncate;
