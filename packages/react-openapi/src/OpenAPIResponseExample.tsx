@@ -7,7 +7,12 @@ import { OpenAPIMediaTypeContent } from './OpenAPIMediaType';
 import { OpenAPIResponseExampleContent } from './OpenAPIResponseExampleContent';
 import type { OpenAPIOperationData, OpenAPIWebhookData } from './types';
 import { getExampleFromReference, getExamples } from './util/example';
-import { createStateKey, getStatusCodeDefaultLabel, resolveDescription } from './utils';
+import {
+    createStateKey,
+    getStatusCodeDefaultLabel,
+    resolveDescription,
+    resolveResponseSummary,
+} from './utils';
 import { checkIsReference } from './utils';
 
 /**
@@ -52,11 +57,13 @@ export function OpenAPIResponseExample(props: {
         )
         .map(([key, responseObject]) => {
             const description = resolveDescription(responseObject);
-            const label = description ? (
-                <Markdown key={`response-description-${key}`} source={description} />
-            ) : (
-                getStatusCodeDefaultLabel(key, context)
-            );
+            const label =
+                resolveResponseSummary(responseObject) ??
+                (description ? (
+                    <Markdown key={`response-description-${key}`} source={description} />
+                ) : (
+                    getStatusCodeDefaultLabel(key, context)
+                ));
 
             if (checkIsReference(responseObject)) {
                 return {

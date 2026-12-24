@@ -861,3 +861,32 @@ describe('powershell code sample generator', () => {
         );
     });
 });
+
+describe('serialized bodies', () => {
+    it.each([
+        ['http', 'Content-Length: 11\nAccept: */*\n\na\n\'b\' \\ "c"'],
+        ['curl', `--data-binary $'a\\n\\'b\\' \\\\ "c"'`],
+        ['javascript', 'body: "a\\n\'b\' \\\\ \\"c\\""'],
+        ['python', 'data="a\\n\'b\' \\\\ \\"c\\""'],
+        ['powershell', `$body = 'a\n''b'' \\ "c"'`],
+    ])('should send the body as is with %s', (id, expected) => {
+        const output = codeSampleGenerators
+            .find((generator) => generator.id === id)
+            ?.generate({
+                method: 'POST',
+                url: { origin: exampleEndpointUrl.origin, path: exampleEndpointUrl.pathname },
+                headers: { 'Content-Type': 'application/json' },
+                body: `a\n'b' \\ "c"`,
+                isBodySerialized: true,
+            });
+
+        expect(output).toContain(expected);
+    });
+});
+
+it('should keep the casing of custom methods', () => {
+    for (const { generate } of codeSampleGenerators) {
+        const url = { origin: exampleEndpointUrl.origin, path: exampleEndpointUrl.pathname };
+        expect(generate({ method: 'Notify', url })).toContain('Notify');
+    }
+});

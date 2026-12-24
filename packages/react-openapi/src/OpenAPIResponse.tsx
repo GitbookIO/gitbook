@@ -2,9 +2,12 @@ import type { OpenAPIV3 } from '@gitbook/openapi-parser';
 
 import type { OpenAPIClientContext } from './context';
 import { OpenAPIDisclosure } from './OpenAPIDisclosure';
+import { OpenAPIMediaTypeSchema } from './OpenAPIMediaTypeSchema';
 import { OpenAPISchemaPresentation } from './OpenAPISchema';
-import { OpenAPIRootSchema, OpenAPISchemaProperties } from './OpenAPISchemaServer';
+import { OpenAPISchemaProperties } from './OpenAPISchemaServer';
 import { tString } from './translate';
+import type { OpenAPIMediaTypeWithItems } from './types';
+import { expandItemAlternatives } from './util/stream';
 import { parameterToProperty, resolveDescription } from './utils';
 
 /**
@@ -12,18 +15,28 @@ import { parameterToProperty, resolveDescription } from './utils';
  */
 export function OpenAPIResponse(props: {
     response: OpenAPIV3.ResponseObject;
-    mediaType: OpenAPIV3.MediaTypeObject | null;
+    mediaType: OpenAPIMediaTypeWithItems | null;
     context: OpenAPIClientContext;
 }) {
     const { response, context, mediaType } = props;
     const headers = Object.entries(response.headers ?? {}).map(
         ([name, header]) => [name, header ?? {}] as const
     );
-    const content = Object.entries(mediaType?.schema ?? {});
+    const { schema, itemSchema } = mediaType ?? {};
+    const hasSchema = Object.keys(schema ?? {}).length > 0 || Boolean(itemSchema);
+    const schemas = [
+        { propertyName: tString(context.translation, 'response'), schema },
+        {
+            propertyName: tString(context.translation, 'each_item'),
+            schema: itemSchema && expandItemAlternatives(itemSchema),
+        },
+    ].flatMap(({ propertyName, schema }) =>
+        schema ? [{ propertyName, schema, required: null }] : []
+    );
 
     const description = resolveDescription(response);
 
-    if (content.length === 0 && !description && headers.length === 0) {
+    if (!hasSchema && !description && headers.length === 0) {
         return null;
     }
 
@@ -64,22 +77,16 @@ export function OpenAPIResponse(props: {
                     />
                 </OpenAPIDisclosure>
             ) : null}
-            {mediaType?.schema && (
+            {mediaType && schemas.length > 0 && (
                 <div className="openapi-responsebody">
                     {headers.length > 0 ? (
                         <OpenAPISchemaProperties
                             id={`response-${context.blockKey}`}
-                            properties={[
-                                {
-                                    schema: mediaType.schema,
-                                    propertyName: tString(context.translation, 'response'),
-                                    required: null,
-                                },
-                            ]}
+                            properties={schemas}
                             context={context}
                         />
                     ) : (
-                        <OpenAPIRootSchema schema={mediaType.schema} context={context} />
+                        <OpenAPIMediaTypeSchema mediaType={mediaType} context={context} />
                     )}
                 </div>
             )}

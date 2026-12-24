@@ -43,4 +43,14 @@ describe('getUrlFromServerState', () => {
 
         expect(xml).toMatchSnapshot();
     });
+
+    it('writes text and CDATA next to elements', () => {
+        const xml = json2xml({
+            pet: { '@': { id: 1 }, name: 'Rex', '#text': 'a & b', '#cdata': '<b> & "c"' },
+        });
+
+        expect(xml).toBe(
+            '<?xml version="1.0"?>\n<pet id="1">\n\t<name>Rex</name>a &amp; b<![CDATA[<b> & "c"]]></pet>\n'
+        );
+    });
 });

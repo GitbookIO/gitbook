@@ -3,6 +3,7 @@ import { normalize, validate } from '@scalar/openapi-parser';
 import { OpenAPIParseError } from './error';
 import { createFileSystem } from './filesystem';
 import type { ParseOpenAPIInput, ParseOpenAPIResult } from './parse';
+import { createSelfFetcher, normalizeOpenAPIV32References, usesOpenAPIV32References } from './v32';
 
 /**
  * Parse a raw string into an OpenAPI document.
@@ -54,6 +55,24 @@ export async function parseOpenAPIV3(
             rootURL,
             errors: result.errors,
         });
+    }
+
+    if (usesOpenAPIV32References(result.specification)) {
+        const { specification, baseURL } = normalizeOpenAPIV32References({
+            specification: result.specification,
+            rootURL,
+        });
+        // The first validation reports the references that are only resolved now.
+        const { errors } = await validateDocument(specification);
+        const filesystem = await createFileSystem({
+            value: specification,
+            rootURL: baseURL,
+            options: {
+                ...options,
+                fetch: createSelfFetcher({ fetcher: options.fetch ?? fetch, baseURL, rootURL }),
+            },
+        });
+        return { filesystem, errors: errors ?? [] };
     }
 
     const filesystem = await createFileSystem({

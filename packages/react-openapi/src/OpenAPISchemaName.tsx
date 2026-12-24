@@ -11,6 +11,7 @@ interface OpenAPISchemaNameProps {
     propertyName?: string | React.JSX.Element;
     required?: boolean | null;
     isDiscriminatorProperty?: boolean;
+    isDefaultAlternative?: boolean;
     type?: string;
     context: OpenAPIClientContext;
 }
@@ -20,7 +21,15 @@ interface OpenAPISchemaNameProps {
  * It includes the property name, type, required and deprecated status.
  */
 export function OpenAPISchemaName(props: OpenAPISchemaNameProps) {
-    const { schema, type, propertyName, required, isDiscriminatorProperty, context } = props;
+    const {
+        schema,
+        type,
+        propertyName,
+        required,
+        isDiscriminatorProperty,
+        isDefaultAlternative,
+        context,
+    } = props;
 
     const additionalItems = schema && getAdditionalItems(schema, context);
 
@@ -34,6 +43,11 @@ export function OpenAPISchemaName(props: OpenAPISchemaNameProps) {
             {isDiscriminatorProperty ? (
                 <span className="openapi-schema-discriminator">
                     {t(context.translation, 'discriminator')}
+                </span>
+            ) : null}
+            {isDefaultAlternative ? (
+                <span className="openapi-schema-discriminator">
+                    {t(context.translation, 'default')}
                 </span>
             ) : null}
             {type || additionalItems ? (

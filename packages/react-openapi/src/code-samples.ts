@@ -1,5 +1,7 @@
 import yaml from 'js-yaml';
 
+import { isOperationMethod } from '@gitbook/openapi-parser/operations';
+
 import {
     isCSV,
     isFormData,
@@ -24,6 +26,8 @@ export interface CodeSampleInput {
     };
     headers?: Record<string, string>;
     body?: any;
+    /** Whether the body is a string already written in its media type, to send as is. */
+    isBodySerialized?: boolean;
 }
 
 export interface CodeSampleGenerator {
@@ -39,19 +43,32 @@ const PYTHON_REQUESTS_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'HEA
 // Methods accepted by `-Method`. Others need `-CustomMethod`.
 const POWERSHELL_METHODS = [...PYTHON_REQUESTS_METHODS, 'TRACE'];
 
+/** Methods of `additionalOperations` are sent as they are written. */
+function getRequestMethod(method: string): string {
+    return isOperationMethod(method) ? method.toUpperCase() : method;
+}
+
 export const codeSampleGenerators: CodeSampleGenerator[] = [
     {
         id: 'http',
         label: 'HTTP',
         syntax: 'http',
-        generate: ({ method, url: { origin, path }, headers = {}, body }: CodeSampleInput) => {
+        generate: ({
+            method,
+            url: { origin, path },
+            headers = {},
+            body,
+            isBodySerialized,
+        }: CodeSampleInput) => {
             if (body) {
                 // if we had a body add a content length header
-                const bodyContent = body ? stringifyOpenAPI(body) : '';
+                const bodyContent = isBodySerialized ? body : stringifyOpenAPI(body);
                 // handle unicode chars with a text encoder
                 const encoder = new TextEncoder();
 
-                const bodyString = BodyGenerators.getHTTPBody(body, headers);
+                const bodyString = isBodySerialized
+                    ? body
+                    : BodyGenerators.getHTTPBody(body, headers);
 
                 if (bodyString) {
                     body = bodyString;
@@ -81,7 +98,7 @@ export const codeSampleGenerators: CodeSampleGenerator[] = [
             const hasValidHost = isValidServerHost(origin);
             const hostLine = hasValidHost ? `Host: ${origin.replaceAll(/https?:\/\//g, '')}\n` : '';
 
-            const httpRequest = `${method.toUpperCase()} ${decodeURI(path)} HTTP/1.1
+            const httpRequest = `${getRequestMethod(method)} ${decodeURI(path)} HTTP/1.1
 ${hostLine}${headerString}${bodyString}`;
 
             return httpRequest;
@@ -91,17 +108,19 @@ ${hostLine}${headerString}${bodyString}`;
         id: 'curl',
         label: 'cURL',
         syntax: 'bash',
-        generate: ({ method, url: { origin, path }, headers, body }) => {
+        generate: ({ method, url: { origin, path }, headers, body, isBodySerialized }) => {
             const lines: string[] = ['curl -L'];
 
-            if (method.toUpperCase() !== 'GET') {
-                lines.push(`--request ${method.toUpperCase()}`);
+            if (getRequestMethod(method) !== 'GET') {
+                lines.push(`--request ${getRequestMethod(method)}`);
             }
 
             lines.push(`--url '${origin}${path}'`);
 
             if (body) {
-                const bodyContent = BodyGenerators.getCurlBody(body, headers);
+                const bodyContent = isBodySerialized
+                    ? { body: `--data-binary ${quoteBash(body)}`, headers }
+                    : BodyGenerators.getCurlBody(body, headers);
 
                 if (bodyContent) {
                     body = bodyContent.body;
@@ -130,11 +149,13 @@ ${hostLine}${headerString}${bodyString}`;
         id: 'javascript',
         label: 'JavaScript',
         syntax: 'javascript',
-        generate: ({ method, url: { origin, path }, headers, body }) => {
+        generate: ({ method, url: { origin, path }, headers, body, isBodySerialized }) => {
             let code = '';
 
             if (body) {
-                const lines = BodyGenerators.getJavaScriptBody(body, headers);
+                const lines = isBodySerialized
+                    ? { code: '', body: JSON.stringify(body), headers }
+                    : BodyGenerators.getJavaScriptBody(body, headers);
 
                 if (lines) {
                     // add the generated code to the top
@@ -145,7 +166,7 @@ ${hostLine}${headerString}${bodyString}`;
             }
 
             code += `const response = await fetch('${origin}${path}', {
-    method: '${method.toUpperCase()}',\n`;
+    method: '${getRequestMethod(method)}',\n`;
 
             if (headers && Object.keys(headers).length > 0) {
                 code += indent(`headers: ${stringifyOpenAPI(headers, null, 2)},\n`, 4);
@@ -165,12 +186,14 @@ ${hostLine}${headerString}${bodyString}`;
         id: 'python',
         label: 'Python',
         syntax: 'python',
-        generate: ({ method, url: { origin, path }, headers, body }) => {
-            const contentType = headers?.['Content-Type'];
-            let code = `${isJSON(contentType) ? 'import json\n' : ''}import requests\n\n`;
+        generate: ({ method, url: { origin, path }, headers, body, isBodySerialized }) => {
+            const hasJSONBody = isJSON(headers?.['Content-Type']) && !isBodySerialized;
+            let code = `${hasJSONBody ? 'import json\n' : ''}import requests\n\n`;
 
             if (body) {
-                const lines = BodyGenerators.getPythonBody(body, headers);
+                const lines = isBodySerialized
+                    ? { code: '', body: JSON.stringify(body), headers }
+                    : BodyGenerators.getPythonBody(body, headers);
 
                 // add the generated code to the top
                 if (lines) {
@@ -180,11 +203,11 @@ ${hostLine}${headerString}${bodyString}`;
                 }
             }
 
-            if (PYTHON_REQUESTS_METHODS.includes(method.toUpperCase())) {
+            if (PYTHON_REQUESTS_METHODS.includes(getRequestMethod(method))) {
                 code += `response = requests.${method.toLowerCase()}(\n`;
             } else {
                 code += 'response = requests.request(\n';
-                code += indent(`"${method.toUpperCase()}",\n`, 4);
+                code += indent(`"${getRequestMethod(method)}",\n`, 4);
             }
             code += indent(`"${origin}${path}",\n`, 4);
 
@@ -195,7 +218,7 @@ ${hostLine}${headerString}${bodyString}`;
             if (body) {
                 if (body === 'files') {
                     code += indent(`files=${body}\n`, 4);
-                } else if (isJSON(contentType)) {
+                } else if (hasJSONBody) {
                     code += indent(`data=json.dumps(${body})\n`, 4);
                 } else {
                     code += indent(`data=${body}\n`, 4);
@@ -211,14 +234,14 @@ ${hostLine}${headerString}${bodyString}`;
         id: 'powershell',
         label: 'PowerShell',
         syntax: 'powershell',
-        generate: ({ method, url: { origin, path }, headers = {}, body }) => {
+        generate: ({ method, url: { origin, path }, headers = {}, body, isBodySerialized }) => {
             const { 'Content-Type': contentType, ...otherHeaders } = headers;
-            const methodParameter = POWERSHELL_METHODS.includes(method.toUpperCase())
+            const methodParameter = POWERSHELL_METHODS.includes(getRequestMethod(method))
                 ? '-Method'
                 : '-CustomMethod';
             const parameters = [
                 `-Uri ${quotePowerShell(`${origin}${path}`)}`,
-                `${methodParameter} ${method.toUpperCase()}`,
+                `${methodParameter} ${getRequestMethod(method)}`,
             ];
             let code = '';
 
@@ -228,7 +251,9 @@ ${hostLine}${headerString}${bodyString}`;
             }
 
             if (body !== undefined) {
-                const bodyContent = BodyGenerators.getPowerShellBody(body, contentType);
+                const bodyContent = isBodySerialized
+                    ? buildPowerShellTextBody({ text: body, contentType })
+                    : BodyGenerators.getPowerShellBody(body, contentType);
                 code += bodyContent.code;
                 parameters.push(...bodyContent.parameters);
             } else if (contentType) {
@@ -517,14 +542,29 @@ const BodyGenerators = {
             bodyText = yaml.dump(body);
         }
 
-        const parameters = ['-Body $body'];
-        if (bodyContentType) {
-            parameters.unshift(`-ContentType ${quotePowerShell(bodyContentType)}`);
-        }
-
-        return { code: `$body = ${quotePowerShell(bodyText)}\n\n`, parameters };
+        return buildPowerShellTextBody({ text: bodyText, contentType: bodyContentType });
     },
 };
+
+function buildPowerShellTextBody(args: { text: string; contentType?: string }) {
+    const { text, contentType } = args;
+    const parameters = ['-Body $body'];
+    if (contentType) {
+        parameters.unshift(`-ContentType ${quotePowerShell(contentType)}`);
+    }
+
+    return { code: `$body = ${quotePowerShell(text)}\n\n`, parameters };
+}
+
+/** Quotes on a single line, as the lines of a cURL command are indented. */
+function quoteBash(value: string): string {
+    const escaped = value
+        .replaceAll('\\', '\\\\')
+        .replaceAll("'", "\\'")
+        .replaceAll('\r', '\\r')
+        .replaceAll('\n', '\\n');
+    return `$'${escaped}'`;
+}
 
 // PowerShell also treats typographic single quotes as string delimiters.
 const POWERSHELL_PREFILL_OR_QUOTE_REGEX =

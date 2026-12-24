@@ -8,6 +8,7 @@ import {
 
 import { dereferenceFilesystem } from './dereference';
 import type { OpenAPIOperationData, OpenAPISecurityScope } from './types';
+import { resolveTagBadges } from './util/tag-badges';
 import { checkIsReference, readMcpUrl } from './utils';
 
 export { fromJSON, toJSON } from 'flatted';
@@ -81,6 +82,7 @@ export async function resolveOpenAPIOperation(
         method,
         path,
         securities: Array.from(securitiesMap.entries()),
+        tagBadges: resolveTagBadges({ tags: schema.tags, operation }),
         'x-codeSamples':
             typeof schema['x-codeSamples'] === 'boolean' ? schema['x-codeSamples'] : undefined,
         'x-hideTryItPanel':

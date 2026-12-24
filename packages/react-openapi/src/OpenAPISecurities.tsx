@@ -74,12 +74,15 @@ export function OpenAPISecurities(props: {
 }
 
 function getLabelForType(security: OpenAPICustomSecurityScheme, context: OpenAPIClientContext) {
+    const schema = security.deprecated ? { deprecated: true } : undefined;
+
     switch (security.type) {
         case 'apiKey':
             return (
                 <OpenAPISchemaName
                     context={context}
                     propertyName={security.name ?? 'apiKey'}
+                    schema={schema}
                     type="string"
                     required={security.required}
                 />
@@ -90,6 +93,7 @@ function getLabelForType(security: OpenAPICustomSecurityScheme, context: OpenAPI
                     <OpenAPISchemaName
                         context={context}
                         propertyName="Authorization"
+                        schema={schema}
                         type="string"
                         required={security.required}
                     />
@@ -102,6 +106,7 @@ function getLabelForType(security: OpenAPICustomSecurityScheme, context: OpenAPI
                         <OpenAPISchemaName
                             context={context}
                             propertyName="Authorization"
+                            schema={schema}
                             type="string"
                             required={security.required}
                         />
@@ -120,6 +125,7 @@ function getLabelForType(security: OpenAPICustomSecurityScheme, context: OpenAPI
                 <OpenAPISchemaName
                     context={context}
                     propertyName="HTTP"
+                    schema={schema}
                     required={security.required}
                 />
             );
@@ -130,6 +136,7 @@ function getLabelForType(security: OpenAPICustomSecurityScheme, context: OpenAPI
                 <OpenAPISchemaName
                     context={context}
                     propertyName="OpenID Connect"
+                    schema={schema}
                     required={security.required}
                 />
             );
@@ -165,9 +172,14 @@ function OpenAPISchemaOAuth2Flows(props: {
 }
 
 function OpenAPISchemaOAuth2Item(props: {
-    flow: NonNullable<OpenAPIV3.OAuth2SecurityScheme['flows']>[keyof NonNullable<
-        OpenAPIV3.OAuth2SecurityScheme['flows']
-    >];
+    flow:
+        | {
+              authorizationUrl?: string;
+              deviceAuthorizationUrl?: string;
+              tokenUrl?: string;
+              refreshUrl?: string;
+          }
+        | undefined;
     name: string;
     context: OpenAPIClientContext;
     security: OpenAPICustomSecurityScheme & { flows?: OpenAPIV3.OAuth2SecurityScheme['flows'] };
@@ -179,12 +191,20 @@ function OpenAPISchemaOAuth2Item(props: {
     }
 
     const description = resolveDescription(security);
+    const urls = [
+        { label: 'Authorization URL', url: flow.authorizationUrl },
+        { label: 'Device authorization URL', url: flow.deviceAuthorizationUrl },
+        { label: 'Token URL', url: flow.tokenUrl },
+        { label: 'Refresh URL', url: flow.refreshUrl },
+        { label: 'Metadata URL', url: security.oauth2MetadataUrl },
+    ];
 
     return (
         <div>
             <OpenAPISchemaName
                 context={context}
                 propertyName="OAuth2"
+                schema={security.deprecated ? { deprecated: true } : undefined}
                 type={name}
                 required={security.required}
             />
@@ -192,45 +212,21 @@ function OpenAPISchemaOAuth2Item(props: {
                 {description ? (
                     <Markdown source={description} className="openapi-securities-description" />
                 ) : null}
-                {'authorizationUrl' in flow && flow.authorizationUrl ? (
-                    <span>
-                        Authorization URL:{' '}
-                        <OpenAPICopyButton
-                            value={flow.authorizationUrl}
-                            context={context}
-                            className="openapi-securities-url"
-                            withTooltip
-                        >
-                            {flow.authorizationUrl}
-                        </OpenAPICopyButton>
-                    </span>
-                ) : null}
-                {'tokenUrl' in flow && flow.tokenUrl ? (
-                    <span>
-                        Token URL:{' '}
-                        <OpenAPICopyButton
-                            value={flow.tokenUrl}
-                            context={context}
-                            className="openapi-securities-url"
-                            withTooltip
-                        >
-                            {flow.tokenUrl}
-                        </OpenAPICopyButton>
-                    </span>
-                ) : null}
-                {'refreshUrl' in flow && flow.refreshUrl ? (
-                    <span>
-                        Refresh URL:{' '}
-                        <OpenAPICopyButton
-                            value={flow.refreshUrl}
-                            context={context}
-                            className="openapi-securities-url"
-                            withTooltip
-                        >
-                            {flow.refreshUrl}
-                        </OpenAPICopyButton>
-                    </span>
-                ) : null}
+                {urls.map(({ label, url }) =>
+                    url ? (
+                        <span key={label}>
+                            {label}:{' '}
+                            <OpenAPICopyButton
+                                value={url}
+                                context={context}
+                                className="openapi-securities-url"
+                                withTooltip
+                            >
+                                {url}
+                            </OpenAPICopyButton>
+                        </span>
+                    ) : null
+                )}
             </div>
         </div>
     );

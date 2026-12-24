@@ -3,7 +3,7 @@ import type { OpenAPI } from '@gitbook/openapi-parser';
 import type { OpenAPIClientContext } from './context';
 import { OpenAPIRequestBody } from './OpenAPIRequestBody';
 import { OpenAPIResponses } from './OpenAPIResponses';
-import { OpenAPISchemaProperties } from './OpenAPISchemaServer';
+import { OpenAPIRootSchema, OpenAPISchemaProperties } from './OpenAPISchemaServer';
 import { OpenAPISecurities } from './OpenAPISecurities';
 import { StaticSection } from './StaticSection';
 import { tString } from './translate';
@@ -41,10 +41,21 @@ export function OpenAPISpec(props: {
                         className="openapi-parameters"
                         header={group.label}
                     >
-                        <OpenAPISchemaProperties
-                            properties={group.parameters.map(parameterToProperty)}
-                            context={context}
-                        />
+                        {group.key === 'querystring' ? (
+                            // It describes the whole query string, so its own name is never sent.
+                            group.parameters.map((parameter, index) => (
+                                <OpenAPIRootSchema
+                                    key={index}
+                                    schema={parameterToProperty(parameter).schema}
+                                    context={context}
+                                />
+                            ))
+                        ) : (
+                            <OpenAPISchemaProperties
+                                properties={group.parameters.map(parameterToProperty)}
+                                context={context}
+                            />
+                        )}
                     </StaticSection>
                 );
             })}
@@ -76,7 +87,7 @@ function groupParameters(
     label: string;
     parameters: OpenAPI.Parameters;
 }[] {
-    const sorted = ['path', 'query', 'header'];
+    const sorted = ['path', 'query', 'querystring', 'header'];
 
     const groups: {
         key: string;
@@ -112,6 +123,7 @@ function getParameterGroupName(paramIn: string, context: OpenAPIClientContext): 
         case 'path':
             return tString(context.translation, 'path_parameters');
         case 'query':
+        case 'querystring':
             return tString(context.translation, 'query_parameters');
         case 'header':
             return tString(context.translation, 'header_parameters');

@@ -8,6 +8,7 @@ import {
 
 import { dereferenceFilesystem } from './dereference';
 import type { OpenAPIWebhookData } from './types';
+import { resolveTagBadges } from './util/tag-badges';
 import { readMcpUrl } from './utils';
 
 export { fromJSON, toJSON } from 'flatted';
@@ -52,6 +53,7 @@ export async function resolveOpenAPIWebhook(
         },
         method,
         name,
+        tagBadges: resolveTagBadges({ tags: schema.tags, operation }),
         'x-expandAllResponses':
             typeof schema['x-expandAllResponses'] === 'boolean'
                 ? schema['x-expandAllResponses']
