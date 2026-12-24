@@ -549,6 +549,17 @@ describe('python code sample generator', () => {
             'import requests\n\nfiles = {\n    "key": "value",\n}\n\nresponse = requests.get(\n    "https://example.com/path",\n    headers={"Content-Type":"multipart/form-data"},\n    files=files\n)\n\ndata = response.json()'
         );
     });
+
+    it.each(['QUERY', 'TRACE'])('should use requests.request for %s', (method) => {
+        const output = generator?.generate({
+            method,
+            url: { origin: exampleEndpointUrl.origin, path: exampleEndpointUrl.pathname },
+        });
+
+        expect(output).toBe(
+            `import requests\n\nresponse = requests.request(\n    "${method}",\n    "https://example.com/path",\n)\n\ndata = response.json()`
+        );
+    });
 });
 
 describe('http code sample generator', () => {
@@ -833,6 +844,20 @@ describe('powershell code sample generator', () => {
 
         expect(output).toBe(
             "$headers = @{\n    'Authorization' = 'Bearer $$__X-GITBOOK-PREFILL[(user.token) ?? 'TOKEN']__$$'\n}\n\n$response = Invoke-RestMethod `\n    -Uri '$$__X-GITBOOK-PREFILL[(user.url) ?? 'https://example.com']__$$/path' `\n    -Method GET `\n    -Headers $headers"
+        );
+    });
+
+    it.each([
+        ['TRACE', '-Method TRACE'],
+        ['QUERY', '-CustomMethod QUERY'],
+    ])('should call the API with %s', (method, parameter) => {
+        const output = generator?.generate({
+            method,
+            url: { origin: exampleEndpointUrl.origin, path: exampleEndpointUrl.pathname },
+        });
+
+        expect(output).toBe(
+            `$response = Invoke-RestMethod \`\n    -Uri 'https://example.com/path' \`\n    ${parameter}`
         );
     });
 });

@@ -11,7 +11,7 @@ import {
 } from './OpenAPICodeSampleInteractive';
 import { OpenAPICodeSampleBody } from './OpenAPICodeSampleSelector';
 import { useSelectState } from './OpenAPISelect';
-import { ScalarApiButton } from './ScalarApiButton';
+import { ScalarApiButton, isSupportedByScalar } from './ScalarApiButton';
 import { stringifyOpenAPI } from './stringifyOpenAPI';
 import type { OpenAPIOperationData, OpenAPIServerWithCustomProperties } from './types';
 import { mergeHeaders } from './util/headers';
@@ -28,7 +28,7 @@ import {
     resolvePrefillCodePlaceholderFromSecurityScheme,
     resolveURLWithPrefillCodePlaceholdersFromServer,
 } from './util/tryit-prefill';
-import { checkIsReference, extractOperationSecurityInfo, isHttpMethod } from './utils';
+import { checkIsReference, extractOperationSecurityInfo } from './utils';
 
 const CUSTOM_CODE_SAMPLES_KEYS = ['x-custom-examples', 'x-code-samples', 'x-codeSamples'] as const;
 
@@ -267,11 +267,9 @@ function OpenAPICodeSampleFooter(props: {
     // Check if any server has a host that can be used in an HTTP request
     const hasValidHost = hasValidServerHost(servers);
 
-    if (hideTryItPanel && !hasMultipleMediaTypes) {
-        return null;
-    }
+    const canTryIt = !hideTryItPanel && hasValidHost && isSupportedByScalar(data);
 
-    if (!isHttpMethod(method) || (!hasMultipleMediaTypes && !hasValidHost)) {
+    if (!canTryIt && !hasMultipleMediaTypes) {
         return null;
     }
 
@@ -288,7 +286,7 @@ function OpenAPICodeSampleFooter(props: {
             ) : (
                 <span />
             )}
-            {!hideTryItPanel && hasValidHost && specUrl && (
+            {canTryIt && specUrl && (
                 <ScalarApiButton
                     context={resolveScalarClientContext(context, servers, specUrl)}
                     withProxy={Boolean(data.operation['x-enable-proxy'] ?? data['x-enable-proxy'])}
