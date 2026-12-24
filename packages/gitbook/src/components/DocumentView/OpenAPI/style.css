@@ -60,7 +60,7 @@ body:has(.print-mode) .openapi-block {
 }
 
 .openapi-summary-tags {
-    @apply flex flex-row gap-2 mt-[0.75em];
+    @apply flex flex-row flex-wrap gap-2 mt-[0.75em];
 }
 
 .openapi-summary-tags + .heading {
@@ -74,7 +74,8 @@ body:has(.print-mode) .openapi-block {
 
 .openapi-deprecated,
 .openapi-stability,
-.openapi-mcp {
+.openapi-mcp,
+.openapi-badge {
     @apply py-0.5 px-1.5 min-w-[1.625rem] font-normal w-fit justify-center items-center ring-1 ring-inset ring-tint bg-tint rounded-md straight-corners:rounded-none circular-corners:rounded-lg text-sm leading-[calc(max(1.20em,1.25rem))] before:content-none! after:!content-none;
 }
 
@@ -101,6 +102,29 @@ button.openapi-mcp {
 .openapi-stability-experimental {
     @apply text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-900/6 ring-violet-500/5;
 }
+
+/* Typed so that a value from the spec that isn't a color falls back to gray. */
+@property --openapi-badge-color {
+    syntax: '<color>';
+    inherits: false;
+    initial-value: gray;
+}
+
+/* stylelint-disable plugin/no-unsupported-browser-features -- without relative colors, the badge keeps the neutral style above */
+/* The lightness is fixed to keep the label readable with any color, in both themes. */
+@supports (color: oklch(from red l c h)) {
+    .openapi-badge-colored {
+        color: oklch(from var(--openapi-badge-color) 0.5 min(c, 0.15) h);
+        background-color: oklch(from var(--openapi-badge-color) 0.97 min(c, 0.02) h);
+        --tw-ring-color: oklch(from var(--openapi-badge-color) 0.6 min(c, 0.15) h / 0.1);
+    }
+
+    .dark .openapi-badge-colored {
+        color: oklch(from var(--openapi-badge-color) 0.85 min(c, 0.12) h);
+        background-color: oklch(from var(--openapi-badge-color) 0.6 min(c, 0.15) h / 0.12);
+    }
+}
+/* stylelint-enable plugin/no-unsupported-browser-features */
 
 .openapi-deprecated-sunset-date {
     @apply font-semibold font-mono truncate;
