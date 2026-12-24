@@ -26,6 +26,7 @@ export const de = {
     authorizations: 'Autorisierungen',
     responses: 'Antworten',
     response: 'Antwort',
+    each_item: 'Jedes Element',
     path_parameters: 'Pfadparameter',
     query_parameters: 'Abfrageparameter',
     header_parameters: 'Header-Parameter',

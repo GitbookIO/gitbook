@@ -445,9 +445,10 @@ function OpenAPISchemaAlternativeSeparator(props: {
 }) {
     const { schema, context } = props;
 
-    const anyOf = schema.anyOf || schema.items?.anyOf;
-    const oneOf = schema.oneOf || schema.items?.oneOf;
-    const allOf = schema.allOf || schema.items?.allOf;
+    const { items, contentSchema } = schema;
+    const anyOf = schema.anyOf || items?.anyOf || contentSchema?.anyOf;
+    const oneOf = schema.oneOf || items?.oneOf || contentSchema?.oneOf;
+    const allOf = schema.allOf || items?.allOf || contentSchema?.allOf;
 
     if (!anyOf && !oneOf && !allOf) {
         return null;
@@ -821,6 +822,11 @@ export function getSchemaProperties(
         return processSchemaProperties(schema, discriminator, discriminatorValue);
     }
 
+    // A string can hold a document, such as the JSON `data` of a server-sent event.
+    if (schema.contentSchema && !checkIsReference(schema.contentSchema)) {
+        return getSchemaProperties(schema.contentSchema, discriminator, discriminatorValue);
+    }
+
     return null;
 }
 
@@ -845,6 +851,10 @@ export function getSchemaAlternatives(
         ('oneOf' in schema.items || 'allOf' in schema.items || 'anyOf' in schema.items)
     ) {
         return getSchemaAlternatives(schema.items, ancestors);
+    }
+
+    if (schema.contentSchema && !checkIsReference(schema.contentSchema)) {
+        return getSchemaAlternatives(schema.contentSchema, ancestors);
     }
 
     const alternatives:

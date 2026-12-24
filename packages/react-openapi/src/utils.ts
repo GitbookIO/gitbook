@@ -9,6 +9,7 @@ import type {
     OpenAPISecurityScope,
     OpenAPIWebhookData,
 } from './types';
+import { checkIsExampleObject, resolveExampleValue } from './util/example-value';
 
 export function checkIsReference(input: unknown): input is OpenAPIV3.ReferenceObject {
     return typeof input === 'object' && !!input && '$ref' in input;
@@ -77,10 +78,14 @@ export function extractDescriptions(object: AnyObject) {
  */
 export function resolveFirstExample(object: AnyObject): string | undefined {
     if ('examples' in object && typeof object.examples === 'object' && object.examples) {
-        const keys = Object.keys(object.examples);
-        const firstKey = keys[0];
-        if (firstKey && object.examples[firstKey]) {
-            return formatExample(object.examples[firstKey]);
+        const firstExample = Object.values(object.examples)[0];
+        if (firstExample) {
+            // Schemas list raw values, while parameters and headers name Example Objects.
+            return formatExample(
+                !Array.isArray(object.examples) && checkIsExampleObject(firstExample)
+                    ? resolveExampleValue({ example: firstExample }).value
+                    : firstExample
+            );
         }
     }
 

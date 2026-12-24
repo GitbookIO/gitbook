@@ -26,6 +26,7 @@ export const ja = {
     authorizations: '認可',
     responses: 'レスポンス',
     response: 'レスポンス',
+    each_item: '各アイテム',
     path_parameters: 'パスパラメータ',
     query_parameters: 'クエリパラメータ',
     header_parameters: 'ヘッダーパラメータ',

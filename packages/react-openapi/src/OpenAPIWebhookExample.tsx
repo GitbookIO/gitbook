@@ -22,9 +22,7 @@ export function OpenAPIWebhookExample(props: {
         return Object.entries(
             operation.requestBody.content as Record<string, OpenAPIV3.MediaTypeObject | null>
         ).map(([key, value]) => {
-            const schema = value?.schema;
-
-            if (!schema) {
+            if (!value) {
                 return {
                     key,
                     label: key,

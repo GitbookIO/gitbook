@@ -26,6 +26,7 @@ export const en = {
     authorizations: 'Authorizations',
     responses: 'Responses',
     response: 'Response',
+    each_item: 'Each item',
     path_parameters: 'Path parameters',
     query_parameters: 'Query parameters',
     header_parameters: 'Header parameters',
