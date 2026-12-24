@@ -47,6 +47,7 @@ const defaultDeps: Deps = {
             : resolveContentRef(ref, context, options),
     loadIcons: (context, document) =>
         getInlineIconSources(
+            context,
             getContentInlineIconSourceRequests({
                 iconStyle: getCustomizationIconStyle(context.customization),
                 document,

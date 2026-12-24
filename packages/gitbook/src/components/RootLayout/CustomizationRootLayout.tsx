@@ -134,7 +134,7 @@ export async function CustomizationRootLayout(props: {
         preloadFont(headingFontData);
     }
     const iconStyle = getCustomizationIconStyle(customization);
-    const iconSources = await getInlineIconSources([
+    const iconSources = await getInlineIconSources(context, [
         ...getDefaultInlineIconSourceRequests(iconStyle),
         ...getContentInlineIconSourceRequests({
             iconStyle,

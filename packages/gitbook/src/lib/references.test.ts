@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 import type { Revision, RevisionPageDocument, SiteSpace, Space } from '@gitbook/api';
 
@@ -204,6 +205,7 @@ describe('resolveContentRef', () => {
             type: 'document',
             kind: 'sheet',
             title: 'Space B Page',
+            icon: 'custom-acme',
             path: 'space-b-page',
             slug: 'space-b-page',
             pages: [],
@@ -274,6 +276,9 @@ describe('resolveContentRef', () => {
                 return { error: { code: 404, message: 'Not found' } };
             },
             getChangeRequest: async () => ({ error: { code: 404, message: 'Not found' } }),
+            getOrganizationIconSources: async () => ({
+                data: { 'custom-acme': { viewBox: '0 0 24 24', markup: '<path d="M1 2h3"/>' } },
+            }),
             withToken: function () {
                 return this;
             },
@@ -303,6 +308,7 @@ describe('resolveContentRef', () => {
         );
 
         expect(result?.text).toBe('Space B Page');
+        expect(renderToStaticMarkup(result?.icon)).toContain('<path d="M1 2h3"/>');
     });
 });
 

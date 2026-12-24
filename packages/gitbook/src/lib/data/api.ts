@@ -17,6 +17,7 @@ import { cache } from '../cache';
 import { DataFetcherError, wrapDataFetcherError } from './errors';
 import type { DataFetcherResponse, DataFetcherSiteRevision, GitBookDataFetcher } from './types';
 import { GITBOOK_API_TOKEN, GITBOOK_API_URL, GITBOOK_USER_AGENT } from '@/lib/env';
+import { parseIconsSprite } from '@/lib/icons/sprite';
 import { toSearchSiteContentBody } from '@/lib/search-results';
 import { trace } from '@/lib/tracing';
 
@@ -297,6 +298,9 @@ export function createDataFetcher(
                 source: params.source,
                 seed: params.seed,
             });
+        },
+        getOrganizationIconSources(params) {
+            return getOrganizationIconSources(input, { organizationId: params.organizationId });
         },
         getEmbedByUrl(params) {
             return getEmbedByUrl(input, {
@@ -1187,6 +1191,41 @@ const getSiteRedirectBySource = cache(
                     return res.data;
                 }
             );
+        });
+    }
+);
+
+const getOrganizationIconSources = cache(
+    async (input: DataFetcherInput, params: { organizationId: string }) => {
+        'use cache';
+        return wrapDataFetcherError(async () => {
+            return trace(`getOrganizationIconSources(${params.organizationId})`, async () => {
+                const api = apiClient(input);
+                // `getCustomIconsSprite` isn't in the pinned @gitbook/api yet; call it when bumping it.
+                const res = await api.request<{ url?: string }>({
+                    path: `/orgs/${params.organizationId}/icons/sprite`,
+                    method: 'GET',
+                    secure: true,
+                    format: 'json',
+                    ...noCacheFetchOptions,
+                });
+                cacheTag(...getCacheTagsFromResponse(res));
+
+                let sprite = '';
+                if (res.data.url) {
+                    const response = await fetch(res.data.url, { ...noCacheFetchOptions });
+                    if (!response.ok) {
+                        throw new DataFetcherError(
+                            'Failed to fetch the custom icons',
+                            response.status
+                        );
+                    }
+                    sprite = await response.text();
+                }
+
+                cacheLife('days');
+                return parseIconsSprite(sprite);
+            });
         });
     }
 );
