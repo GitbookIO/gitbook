@@ -1,7 +1,7 @@
 import type { OpenAPIV3 } from '@gitbook/openapi-parser';
 
 import type { OpenAPIContext } from '../context';
-import { generateSchemaExample } from '../generateSchemaExample';
+import { generateSchemaExample, generateXMLExample } from '../generateSchemaExample';
 import { OpenAPIExample } from '../OpenAPIExample';
 import { tString } from '../translate';
 import type { OpenAPIMediaTypeWithItems } from '../types';
@@ -52,19 +52,11 @@ export function getExamplesFromMediaTypeObject(args: {
 
     if (mediaTypeObject.schema) {
         if (mediaType === 'application/xml') {
-            // @TODO normally we should use the name of the schema but we don't have it
-            // fix it when we got the reference name
-            const root = mediaTypeObject.schema.xml?.name ?? 'object';
             return [
                 {
                     key: 'default',
                     example: {
-                        value: {
-                            [root]: generateSchemaExample(mediaTypeObject.schema, {
-                                xml: mediaType === 'application/xml',
-                                mode: 'read',
-                            }),
-                        },
+                        value: generateXMLExample({ schema: mediaTypeObject.schema, mode: 'read' }),
                     },
                 },
             ];

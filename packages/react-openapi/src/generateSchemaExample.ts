@@ -1,6 +1,13 @@
 import type { OpenAPIV3 } from '@gitbook/openapi-parser';
 
-import { isPlainObject } from './contentTypeChecks';
+import { isPlainObject, isXML } from './contentTypeChecks';
+import {
+    XML_ATTRIBUTES_KEY,
+    XML_CDATA_KEY,
+    XML_CONTENT_KEY,
+    XML_TEXT_KEY,
+    json2xml,
+} from './json2xml';
 import { stringifyOpenAPI } from './stringifyOpenAPI';
 import type { OpenAPIMediaTypeWithItems } from './types';
 import { resolveExampleValue, resolveStreamValue } from './util/example-value';
@@ -25,6 +32,17 @@ export function generateSchemaExample(
         emptyString: 'text',
         ...options,
     });
+}
+
+/** Generate an example of an XML document, as an object holding its root element. */
+export function generateXMLExample(args: {
+    schema: OpenAPIV3.SchemaObject;
+    mode: 'read' | 'write' | undefined;
+}): Record<string, unknown> {
+    const { schema, mode } = args;
+    // @TODO normally we should use the name of the schema but we don't have it
+    // fix it when we got the reference name
+    return { [schema.xml?.name ?? 'object']: generateSchemaExample(schema, { xml: true, mode }) };
 }
 
 /**
@@ -70,11 +88,40 @@ export function generateMediaTypeExamples(
         ];
     }
 
+    if (mediaType.schema && isXML(options?.mediaType)) {
+        const document = generateXMLExample({ schema: mediaType.schema, mode: options?.mode });
+        return [{ summary: 'default', value: json2xml(document).trim(), isSerialized: true }];
+    }
+
     if (mediaType.schema) {
         return [{ summary: 'default', value: generateSchemaExample(mediaType.schema, options) }];
     }
 
     return [];
+}
+
+/** Add the example of a property to the one of its object, as the kind of XML node its schema asks for. */
+function addXMLNode(args: {
+    response: Record<string, any>;
+    name: string;
+    value: unknown;
+    xml: { attribute?: boolean; nodeType?: string };
+}): void {
+    const { response, name, value, xml } = args;
+    // OpenAPI 3.2 replaces `attribute: true` with `nodeType: attribute`.
+    const nodeType = xml.nodeType ?? (xml.attribute ? 'attribute' : 'element');
+
+    if (nodeType === 'attribute') {
+        response[XML_ATTRIBUTES_KEY] = { ...response[XML_ATTRIBUTES_KEY], [name]: value };
+    } else if (nodeType === 'text') {
+        response[XML_TEXT_KEY] = value;
+    } else if (nodeType === 'cdata') {
+        response[XML_CDATA_KEY] = value;
+    } else if (nodeType === 'none' && isPlainObject(value)) {
+        Object.assign(response, value);
+    } else {
+        response[name] = value;
+    }
 }
 
 /** Hard limit for rendering circular references */
@@ -289,7 +336,7 @@ const getExampleFromSchema = (
                     const property = schema.properties[propertyName];
                     const propertyXmlTagName = options?.xml ? property.xml?.name : undefined;
 
-                    response[propertyXmlTagName ?? propertyName] = getExampleFromSchema(
+                    const value = getExampleFromSchema(
                         property,
                         options,
                         level + 1,
@@ -298,8 +345,18 @@ const getExampleFromSchema = (
                         resultCache
                     );
 
-                    if (typeof response[propertyXmlTagName ?? propertyName] === 'undefined') {
-                        delete response[propertyXmlTagName ?? propertyName];
+                    if (value === undefined) {
+                        continue;
+                    }
+                    if (options?.xml) {
+                        addXMLNode({
+                            response,
+                            name: propertyXmlTagName ?? propertyName,
+                            value,
+                            xml: property.xml ?? {},
+                        });
+                    } else {
+                        response[propertyName] = value;
                     }
                 }
             }
@@ -394,13 +451,35 @@ const getExampleFromSchema = (
             mergeAllOfIntoResponse(schema.allOf, response, schema);
         }
 
+        // Without a content, the library writes the attributes object itself as the text of the element.
+        const [firstKey, ...otherKeys] = Object.keys(response);
+        if (options?.xml && firstKey === XML_ATTRIBUTES_KEY && otherKeys.length === 0) {
+            response[XML_CONTENT_KEY] = '';
+        }
+
         return cache(schema, response);
+    }
+
+    // Array whose first items have their own schema
+    if (Array.isArray(schema.prefixItems) && !schema.items) {
+        return cache(
+            schema,
+            schema.prefixItems.map((item: Record<string, any>) =>
+                getExampleFromSchema(item, options, level + 1, schema, undefined, resultCache)
+            )
+        );
     }
 
     // Array
     if (schema.type === 'array' || schema.items !== undefined) {
-        const itemsXmlTagName = schema?.items?.xml?.name;
-        const wrapItems = !!(options?.xml && schema.xml?.wrapped && itemsXmlTagName);
+        // OpenAPI 3.2 replaces `wrapped: true` with `nodeType: element`.
+        const isXMLElement = schema.xml?.nodeType === 'element';
+        const itemsXmlTagName = schema?.items?.xml?.name ?? (isXMLElement ? name : undefined);
+        const wrapItems = !!(
+            options?.xml &&
+            (schema.xml?.wrapped || isXMLElement) &&
+            itemsXmlTagName
+        );
 
         if (schema.example !== undefined) {
             return cache(
