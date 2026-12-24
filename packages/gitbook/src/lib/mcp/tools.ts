@@ -106,6 +106,12 @@ export function createSiteMcpTools(
             handler: async ({ query, language, variant }) => {
                 // zod can't type `language` and `variant`, since not every site declares them.
                 const searchLanguage = typeof language === 'string' ? language : endpointLanguage;
+                const searchVariant =
+                    typeof variant === 'string'
+                        ? variant
+                        : searchLanguage === endpointLanguage
+                          ? defaultVariant
+                          : undefined;
                 const results = await throwIfDataError(
                     dataFetcher.searchSiteContent({
                         organizationId: context.organizationId,
@@ -114,7 +120,7 @@ export function createSiteMcpTools(
                         scope: getSearchScope({
                             structure: context.structure,
                             language: searchLanguage,
-                            variant: typeof variant === 'string' ? variant : defaultVariant,
+                            variant: searchVariant,
                         }),
                         // Agents read results in full: request expanded sections and richer excerpts.
                         expandSections: true,
@@ -529,8 +535,11 @@ function variantArgument({
     endpointVariant: SiteSpace;
     defaultVariant: string | undefined;
 }) {
-    const visibleVariants = variants.filter((variant) => !variant.hidden);
-    const titles = new Set(visibleVariants.map((variant) => variant.title));
+    const listedVariants = variants.filter(
+        (variant) =>
+            !variant.hidden || (defaultVariant !== undefined && variant.id === endpointVariant.id)
+    );
+    const titles = new Set(listedVariants.map((variant) => variant.title));
     const [first, ...rest] = titles;
     if (!first) {
         return undefined;
@@ -547,10 +556,10 @@ function variantArgument({
         description.push(`The current variant is "${endpointVariant.title}".`);
     }
     // Titles can be translated: without their language, an agent could pick one in another language.
-    const languages = getSiteSpaceLanguages(visibleVariants);
+    const languages = getSiteSpaceLanguages(listedVariants);
     if (languages.length > 1) {
         const titlesByLanguage = languages.map((language) => {
-            const inLanguage = visibleVariants.filter(
+            const inLanguage = listedVariants.filter(
                 (variant) => getLanguage(variant) === language
             );
             const quoted = new Set(inLanguage.map((variant) => `"${variant.title}"`));

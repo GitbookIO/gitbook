@@ -220,6 +220,7 @@ describe('searchDocumentation MCP tool', () => {
         it.each([
             ['an older version', 'guides_v1', {}, ['guides_v1', 'blog_en']],
             ['a named version', 'guides_v1', { variant: 'v2' }, ['guides_v2', 'blog_en']],
+            ['a hidden version', 'guides_v0', {}, ['guides_v0', 'blog_en']],
             [
                 'the default version',
                 'guides_v2',
@@ -247,12 +248,104 @@ describe('searchDocumentation MCP tool', () => {
             });
         });
 
+        it('does not let the URL variant override an explicit language with translated titles', async () => {
+            const searchSiteContent = mock(async (_params: { scope: unknown }) => ({ data: [] }));
+            const translated = [
+                makeSiteSpace({ id: 'v2_en', title: 'v2', default: true }),
+                makeSiteSpace({ id: 'v1_en', title: 'v1' }),
+                makeSiteSpace({ id: 'v1_fr', title: 'Version 1', language: 'fr' }),
+            ];
+            const searchTool = getSearchTool([], {
+                structure: { type: 'siteSpaces', structure: translated },
+                searchSiteContent,
+                siteSpace: translated[1],
+                visibleSiteSpaces: translated,
+            });
+
+            await searchTool.handler(
+                { query: 'auth', language: 'fr' },
+                {} as Parameters<typeof searchTool.handler>[1]
+            );
+
+            expect(searchSiteContent.mock.calls[0]?.[0].scope).toEqual({
+                mode: 'specific',
+                siteSpaceIds: ['v1_fr'],
+            });
+        });
+
         it('only accepts the visible variants readers choose between', () => {
             const { variant } = getSearchTool([], { structure: sections }).inputSchema;
 
             expect(variant?.safeParse('v1').success).toBe(true);
             expect(variant?.safeParse('v0').success).toBe(false);
             expect(variant?.safeParse('Blog').success).toBe(false);
+        });
+
+        it('accepts and describes a hidden variant when connected to its URL', () => {
+            const guides = sections.structure[0]?.siteSpaces ?? [];
+            const { variant } = getSearchTool([], {
+                structure: sections,
+                siteSpace: guides.find(({ id }) => id === 'guides_v0'),
+                visibleSiteSpaces: guides.filter(({ hidden }) => !hidden),
+            }).inputSchema;
+
+            expect(variant?.safeParse('v0').success).toBe(true);
+            expect(variant?.description).toContain(
+                'Defaults to "v0", the variant of this server\'s URL.'
+            );
+        });
+
+        it('describes the current variant on the default URL and omits it on unversioned sections', () => {
+            const guides = sections.structure[0]?.siteSpaces ?? [];
+            const blog = sections.structure[1]?.siteSpaces ?? [];
+
+            const onGuides = getSearchTool([], {
+                structure: sections,
+                siteSpace: guides[0],
+                visibleSiteSpaces: guides.filter(({ hidden }) => !hidden),
+            }).inputSchema.variant;
+            const onBlog = getSearchTool([], {
+                structure: sections,
+                siteSpace: blog[0],
+                visibleSiteSpaces: blog,
+            }).inputSchema.variant;
+
+            expect(onGuides?.description).toContain(
+                'Defaults to every variant. The current variant is "v2".'
+            );
+            expect(onBlog?.description).toContain('Defaults to every variant.');
+            expect(onBlog?.description).not.toContain('The current variant is');
+        });
+
+        it('omits the Variant line for results from a section without versions', async () => {
+            const structure = {
+                type: 'siteSpaces',
+                structure: [
+                    {
+                        id: 'ss_guides',
+                        title: 'English',
+                        default: true,
+                        space: { id: 'space_guides', language: 'en' },
+                        urls: { published: 'https://docs.acme.org/' },
+                    },
+                    {
+                        id: 'ss_fr',
+                        title: 'Français',
+                        default: false,
+                        space: { id: 'space_fr', language: 'fr' },
+                        urls: { published: 'https://docs.acme.org/fr/' },
+                    },
+                ],
+            };
+            const searchTool = getSearchTool([SEARCH_RESULTS[0]!], { structure });
+
+            const result = await searchTool.handler(
+                { query: 'overview' },
+                {} as Parameters<typeof searchTool.handler>[1]
+            );
+            const content = result.content as { type: 'text'; text: string }[];
+
+            expect(content[0]?.text).not.toContain('Variant:');
         });
 
         it('gives the language of each variant, including one alone in its language', () => {

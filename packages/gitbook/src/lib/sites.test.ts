@@ -18,6 +18,7 @@ import {
     getLinkerForSiteSpace,
     getSiteStructureSections,
     getSiteSpacePagePaths,
+    isOnNonDefaultVersion,
     listAllSiteSpaces,
     resolveSiteSpaceCustomHomePage,
 } from './sites';
@@ -133,6 +134,35 @@ describe('filterSiteSpacesByLocale', () => {
             undefinedLanguage,
             en,
         ]);
+    });
+});
+
+describe('isOnNonDefaultVersion', () => {
+    function makeVersion(
+        id: string,
+        { language, ...rest }: Partial<SiteSpace> & { language?: TranslationLanguage } = {}
+    ): SiteSpace {
+        return { id, default: false, space: { language }, ...rest } as SiteSpace;
+    }
+
+    const v4 = makeVersion('v4', { default: true, language: TranslationLanguage.En });
+    const v3 = makeVersion('v3', { language: TranslationLanguage.En });
+
+    it('is true on a variant other than the default in the same language', () => {
+        expect(isOnNonDefaultVersion(v3, [v4, v3])).toBe(true);
+    });
+
+    it('is false on the default variant', () => {
+        expect(isOnNonDefaultVersion(v4, [v4, v3])).toBe(false);
+    });
+
+    it('treats a variant without a language as English', () => {
+        expect(isOnNonDefaultVersion(makeVersion('v2'), [v4])).toBe(true);
+    });
+
+    it('is false on a translation without other versions', () => {
+        const fr = makeVersion('fr', { language: TranslationLanguage.Fr });
+        expect(isOnNonDefaultVersion(fr, [v4, fr])).toBe(false);
     });
 });
 
