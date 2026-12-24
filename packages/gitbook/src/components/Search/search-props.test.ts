@@ -7,9 +7,9 @@ import {
     findSearchSectionItem,
     getSearchSectionItemSiteSpaceIds,
     getSectionSearchSiteSpaces,
-    isOnNonDefaultVersion,
     type SearchSectionItem,
 } from './search-props';
+import { isOnNonDefaultVersion } from '@/lib/sites';
 
 function siteSpace(
     path: string,
@@ -141,6 +141,10 @@ describe('isOnNonDefaultVersion', () => {
 
     it('is false on the default variant', () => {
         expect(isOnNonDefaultVersion(v4, [v4, v3])).toBe(false);
+    });
+
+    it('treats a variant without a language as English', () => {
+        expect(isOnNonDefaultVersion(siteSpace('v2'), [v4])).toBe(true);
     });
 
     it('is false on a translation without other versions', () => {

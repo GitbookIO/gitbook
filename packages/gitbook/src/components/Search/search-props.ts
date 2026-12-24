@@ -4,7 +4,7 @@ import { hasMultipleSiteSections } from '../SiteSections';
 import type { GitBookSiteContext } from '@/lib/context';
 import { getSearchSpaceLookup } from '@/lib/search';
 import type { DirectSearchProps } from '@/lib/search-results';
-import { getLocalizedTitle, normalizeLanguage } from '@/lib/sites';
+import { getLocalizedTitle, isOnNonDefaultVersion, normalizeLanguage } from '@/lib/sites';
 
 /** A variant the full-screen search's filters can narrow a section to. */
 export type SearchVariant = {
@@ -103,24 +103,6 @@ function getSearchVariants(input: {
         language: normalizeLanguage(siteSpace.space.language),
         default: siteSpace.default === true,
     }));
-}
-
-/**
- * Whether the reader is on a variant other than the section's default that shares its language
- * with another one, such as an older version reached from a search engine.
- */
-export function isOnNonDefaultVersion(
-    siteSpace: SiteSpace,
-    siteSpaces: readonly SiteSpace[]
-): boolean {
-    return (
-        !siteSpace.default &&
-        siteSpaces.some(
-            (candidate) =>
-                candidate.id !== siteSpace.id &&
-                candidate.space.language === siteSpace.space.language
-        )
-    );
 }
 
 function encodeSearchSections(input: {

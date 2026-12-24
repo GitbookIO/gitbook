@@ -37,6 +37,7 @@ import {
     findSiteSpaceBy,
     getSiteSpaceLanguages,
     getSiteStructureSections,
+    isOnNonDefaultVersion,
     listAllSiteSpaces,
     normalizeLanguage,
 } from '@/lib/sites';
@@ -75,6 +76,11 @@ export function createSiteMcpTools(
     const examplePageURL = siteUrl ? joinPathWithBaseURL(siteUrl, 'getting-started') : undefined;
     const endpointLanguage = normalizeLanguage(context.siteSpace.space.language);
     const siteLanguages = getSiteSpaceLanguages(listAllSiteSpaces(context.structure));
+    const siteVariants = listVariants(context.structure);
+    // The site advertises its default variant's URL: a client on another version chose it.
+    const defaultVariant = isOnNonDefaultVersion(context.siteSpace, context.visibleSiteSpaces)
+        ? context.siteSpace.title
+        : undefined;
     const aiEnabled = isAIEnabled(context.customization.ai.mode);
 
     const tools: SiteMcpTool[] = [
@@ -84,6 +90,11 @@ export function createSiteMcpTools(
             inputSchema: {
                 query: z.string(),
                 ...languageArgument(siteLanguages, endpointLanguage),
+                ...variantArgument({
+                    variants: siteVariants,
+                    endpointVariant: context.siteSpace,
+                    defaultVariant,
+                }),
             },
             annotations: {
                 title: 'Search documentation',
@@ -92,15 +103,19 @@ export function createSiteMcpTools(
                 idempotentHint: true,
                 openWorldHint: true,
             },
-            handler: async ({ query, language }) => {
-                // zod can't type `language`, since only multi-language sites declare it.
+            handler: async ({ query, language, variant }) => {
+                // zod can't type `language` and `variant`, since not every site declares them.
                 const searchLanguage = typeof language === 'string' ? language : endpointLanguage;
                 const results = await throwIfDataError(
                     dataFetcher.searchSiteContent({
                         organizationId: context.organizationId,
                         siteId: site.id,
                         query,
-                        scope: getLanguageSearchScope(context.structure, searchLanguage),
+                        scope: getSearchScope({
+                            structure: context.structure,
+                            language: searchLanguage,
+                            variant: typeof variant === 'string' ? variant : defaultVariant,
+                        }),
                         // Agents read results in full: request expanded sections and richer excerpts.
                         expandSections: true,
                     })
@@ -139,6 +154,7 @@ export function createSiteMcpTools(
                         if (!spaceURL) {
                             return { type: 'pages', results: [] };
                         }
+                        const isVariant = siteVariants.includes(found.siteSpace);
 
                         return {
                             type: 'pages',
@@ -154,6 +170,9 @@ export function createSiteMcpTools(
                                 const lines = [
                                     `Title: ${joinTitles([...pageResult.ancestors, pageResult])}`,
                                 ];
+                                if (isVariant) {
+                                    lines.push(`Variant: ${found.siteSpace.title}`);
+                                }
                                 if (sections.length === 0) {
                                     lines.push(`Link: ${toURL(pageResult.path)}`);
                                 }
@@ -501,26 +520,90 @@ function languageArgument(languages: string[], defaultLanguage: string) {
     };
 }
 
+function variantArgument({
+    variants,
+    endpointVariant,
+    defaultVariant,
+}: {
+    variants: SiteSpace[];
+    endpointVariant: SiteSpace;
+    defaultVariant: string | undefined;
+}) {
+    const visibleVariants = variants.filter((variant) => !variant.hidden);
+    const titles = new Set(visibleVariants.map((variant) => variant.title));
+    const [first, ...rest] = titles;
+    if (!first) {
+        return undefined;
+    }
+
+    const description = [
+        'Search one variant of the documentation, such as a product version. Pass it whenever the user asks about a specific one.',
+        'Parts of the documentation without this variant are still searched.',
+        defaultVariant
+            ? `Defaults to "${defaultVariant}", the variant of this server's URL.`
+            : 'Defaults to every variant.',
+    ];
+    if (!defaultVariant && titles.has(endpointVariant.title)) {
+        description.push(`The current variant is "${endpointVariant.title}".`);
+    }
+    // Titles can be translated: without their language, an agent could pick one in another language.
+    const languages = getSiteSpaceLanguages(visibleVariants);
+    if (languages.length > 1) {
+        const titlesByLanguage = languages.map((language) => {
+            const inLanguage = visibleVariants.filter(
+                (variant) => getLanguage(variant) === language
+            );
+            const quoted = new Set(inLanguage.map((variant) => `"${variant.title}"`));
+            return `${language}: ${[...quoted].join(', ')}`;
+        });
+        description.push(`Variants by language: ${titlesByLanguage.join('; ')}.`);
+    }
+
+    return {
+        variant: z
+            .enum([first, ...rest])
+            .optional()
+            .describe(description.join(' ')),
+    };
+}
+
 /**
- * Search scope covering the site spaces in one language.
+ * Search scope covering the site spaces in one language and, in the sections that have it, one variant.
  */
-function getLanguageSearchScope(
-    structure: SiteStructure,
-    language: string
-): SearchSiteContentScope {
-    const sections =
-        structure.type === 'sections'
-            ? getSiteStructureSections(structure, { ignoreGroups: true }).map(
-                  (section) => section.siteSpaces
-              )
-            : [structure.structure];
-    const siteSpaces = sections.flatMap((variants) => getVariantsInLanguage(variants, language));
+function getSearchScope({
+    structure,
+    language,
+    variant,
+}: {
+    structure: SiteStructure;
+    language: string;
+    variant: string | undefined;
+}): SearchSiteContentScope {
+    const siteSpaces = getVariantsBySection(structure).flatMap((variants) => {
+        const matching = variants.filter((siteSpace) => siteSpace.title === variant);
+        return getVariantsInLanguage(matching.length > 0 ? matching : variants, language);
+    });
 
     if (siteSpaces.length === listAllSiteSpaces(structure).length) {
         return { mode: 'all' };
     }
 
     return { mode: 'specific', siteSpaceIds: siteSpaces.map((siteSpace) => siteSpace.id) };
+}
+
+function getVariantsBySection(structure: SiteStructure): SiteSpace[][] {
+    return structure.type === 'sections'
+        ? getSiteStructureSections(structure, { ignoreGroups: true }).map(
+              (section) => section.siteSpaces
+          )
+        : [structure.structure];
+}
+
+// A section with one site space per language only has translations, which `language` covers.
+function listVariants(structure: SiteStructure): SiteSpace[] {
+    return getVariantsBySection(structure)
+        .filter((variants) => variants.length > getSiteSpaceLanguages(variants).length)
+        .flat();
 }
 
 /**

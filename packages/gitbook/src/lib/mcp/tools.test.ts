@@ -138,6 +138,7 @@ describe('searchDocumentation MCP tool', () => {
         expect(content[0]?.text).toBe(
             [
                 'Title: Reference › API auth',
+                'Variant: API',
                 'Section: Tokens',
                 'Link: https://docs.acme.org/api/auth#tokens',
                 'Content: Bearer tokens',
@@ -178,28 +179,161 @@ describe('searchDocumentation MCP tool', () => {
             }),
         ]);
     });
+
+    describe('variants', () => {
+        const sections = {
+            type: 'sections',
+            structure: [
+                makeSection([
+                    makeSiteSpace({ id: 'guides_v2', title: 'v2', default: true }),
+                    makeSiteSpace({ id: 'guides_v1', title: 'v1' }),
+                    makeSiteSpace({ id: 'guides_v0', title: 'v0', hidden: true }),
+                    makeSiteSpace({ id: 'guides_v1_fr', title: 'v1', language: 'fr' }),
+                ]),
+                makeSection([
+                    makeSiteSpace({ id: 'blog_en', title: 'Blog', default: true }),
+                    makeSiteSpace({ id: 'blog_fr', title: 'Blog FR', language: 'fr' }),
+                ]),
+            ],
+        };
+
+        it.each([
+            [{}, ['guides_v2', 'guides_v1', 'guides_v0', 'blog_en']],
+            [{ variant: 'v1' }, ['guides_v1', 'blog_en']],
+            [{ variant: 'v1', language: 'fr' }, ['guides_v1_fr', 'blog_fr']],
+            [{ variant: 'v2', language: 'fr' }, ['guides_v2', 'blog_fr']],
+        ])('searches the site spaces matching %p', async (args, siteSpaceIds) => {
+            const searchSiteContent = mock(async (_params: { scope: unknown }) => ({ data: [] }));
+            const searchTool = getSearchTool([], { structure: sections, searchSiteContent });
+
+            await searchTool.handler(
+                { query: 'auth', ...args },
+                {} as Parameters<typeof searchTool.handler>[1]
+            );
+
+            expect(searchSiteContent.mock.calls[0]?.[0].scope).toEqual({
+                mode: 'specific',
+                siteSpaceIds,
+            });
+        });
+
+        it.each([
+            ['an older version', 'guides_v1', {}, ['guides_v1', 'blog_en']],
+            ['a named version', 'guides_v1', { variant: 'v2' }, ['guides_v2', 'blog_en']],
+            [
+                'the default version',
+                'guides_v2',
+                {},
+                ['guides_v2', 'guides_v1', 'guides_v0', 'blog_en'],
+            ],
+        ])('searches %s from the URL of %s', async (_, endpointId, args, siteSpaceIds) => {
+            const searchSiteContent = mock(async (_params: { scope: unknown }) => ({ data: [] }));
+            const guides = sections.structure[0]?.siteSpaces ?? [];
+            const searchTool = getSearchTool([], {
+                structure: sections,
+                searchSiteContent,
+                siteSpace: guides.find(({ id }) => id === endpointId),
+                visibleSiteSpaces: guides.filter(({ hidden }) => !hidden),
+            });
+
+            await searchTool.handler(
+                { query: 'auth', ...args },
+                {} as Parameters<typeof searchTool.handler>[1]
+            );
+
+            expect(searchSiteContent.mock.calls[0]?.[0].scope).toEqual({
+                mode: 'specific',
+                siteSpaceIds,
+            });
+        });
+
+        it('only accepts the visible variants readers choose between', () => {
+            const { variant } = getSearchTool([], { structure: sections }).inputSchema;
+
+            expect(variant?.safeParse('v1').success).toBe(true);
+            expect(variant?.safeParse('v0').success).toBe(false);
+            expect(variant?.safeParse('Blog').success).toBe(false);
+        });
+
+        it('gives the language of each variant, including one alone in its language', () => {
+            const structure = {
+                type: 'siteSpaces',
+                structure: [
+                    makeSiteSpace({ id: 'v2', title: 'v2', default: true }),
+                    makeSiteSpace({ id: 'v1', title: 'v1' }),
+                    makeSiteSpace({ id: 'v1_fr', title: 'Version 1', language: 'fr' }),
+                ],
+            };
+            const { variant } = getSearchTool([], { structure }).inputSchema;
+
+            expect(variant?.description).toContain('en: "v2", "v1"; fr: "Version 1".');
+        });
+
+        it('has no variant argument when the variants are translations', () => {
+            const structure = {
+                type: 'siteSpaces',
+                structure: [
+                    makeSiteSpace({ id: 'en', title: 'English', default: true }),
+                    makeSiteSpace({ id: 'fr', title: 'Français', language: 'fr' }),
+                ],
+            };
+
+            expect(getSearchTool([], { structure }).inputSchema).not.toHaveProperty('variant');
+        });
+    });
 });
 
-function getSearchTool(searchResults: (SearchSpaceResult | SearchRecordResult)[]) {
+function makeSection(siteSpaces: ReturnType<typeof makeSiteSpace>[]) {
+    return { object: 'site-section', siteSpaces };
+}
+
+function makeSiteSpace({
+    id,
+    language = 'en',
+    ...rest
+}: {
+    id: string;
+    title: string;
+    language?: string;
+    default?: boolean;
+    hidden?: boolean;
+}) {
+    return { id, space: { id: `space_${id}`, language }, urls: {}, ...rest };
+}
+
+function getSearchTool(
+    searchResults: (SearchSpaceResult | SearchRecordResult)[],
+    overrides: {
+        structure?: unknown;
+        siteSpace?: unknown;
+        visibleSiteSpaces?: unknown[];
+        searchSiteContent?: (params: { scope: unknown }) => Promise<unknown>;
+    } = {}
+) {
     const context = {
         organizationId: 'org_1',
         site: { id: 'site_1', title: 'Acme' },
-        siteSpace: {
+        siteSpace: overrides.siteSpace ?? {
             id: 'ss_guides',
+            title: 'Guides',
+            default: true,
             space: { id: 'space_guides', language: 'en' },
             urls: { published: 'https://docs.acme.org/' },
         },
-        structure: {
+        visibleSiteSpaces: overrides.visibleSiteSpaces ?? [],
+        structure: overrides.structure ?? {
             type: 'siteSpaces',
             structure: [
                 {
                     id: 'ss_guides',
+                    title: 'Guides',
                     default: true,
                     space: { id: 'space_guides', language: 'en' },
                     urls: { published: 'https://docs.acme.org/' },
                 },
                 {
                     id: 'ss_api',
+                    title: 'API',
                     default: false,
                     space: { id: 'space_api', language: 'en' },
                     urls: { published: 'https://docs.acme.org/api/' },
@@ -213,7 +347,8 @@ function getSearchTool(searchResults: (SearchSpaceResult | SearchRecordResult)[]
             spaceBasePath: '/',
         }),
         dataFetcher: {
-            searchSiteContent: async () => ({ data: searchResults }),
+            searchSiteContent:
+                overrides.searchSiteContent ?? (async () => ({ data: searchResults })),
         },
     } as unknown as GitBookSiteContext;
 
