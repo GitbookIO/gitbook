@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
-import { OPERATION_METHODS, getPathItemOperation } from './operations';
+import { OPERATION_METHODS, getPathItemOperation, listPathItemOperations } from './operations';
 
 describe('getPathItemOperation', () => {
     it('should find the operation of every method, in any casing', () => {
@@ -34,5 +34,30 @@ describe('getPathItemOperation', () => {
         for (const method of ['copy', 'Notify', 'constructor']) {
             expect(getPathItemOperation({ pathItem, method })).toBeNull();
         }
+    });
+});
+
+describe('listPathItemOperations', () => {
+    it('should list the operations with the method to send', () => {
+        const operation = { responses: {} };
+        expect(
+            listPathItemOperations({
+                pathItem: {
+                    summary: 'Pets',
+                    parameters: [],
+                    query: operation,
+                    get: operation,
+                    post: null,
+                    additionalOperations: { COPY: operation, GET: operation, 'M-SEARCH': null },
+                },
+            })
+        ).toEqual([
+            { method: 'get', operation },
+            { method: 'query', operation },
+            { method: 'COPY', operation },
+        ]);
+        expect(listPathItemOperations({ pathItem: { additionalOperations: 'invalid' } })).toEqual(
+            []
+        );
     });
 });
