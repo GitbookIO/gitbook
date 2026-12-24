@@ -28,7 +28,7 @@ export function OpenAPIPathMultipleServers(
             return {
                 key: url,
                 label: url,
-                description: server.description,
+                description: [server.name, server.description].filter(Boolean).join(' · '),
             };
         });
 

@@ -8,6 +8,7 @@ export const nl = {
     available_in_mcp: 'Beschikbaar in MCP',
     copy_url: 'URL kopiëren',
     discriminator: 'Discriminator',
+    default: 'Standaard',
     copy_to_clipboard: 'Kopiëren naar klembord',
     copied: 'Gekopieerd',
     no_content: 'Geen inhoud',

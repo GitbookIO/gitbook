@@ -8,6 +8,7 @@ export const ja = {
     available_in_mcp: 'MCPで利用可能',
     copy_url: 'URLをコピー',
     discriminator: 'ディスクリミネーター',
+    default: 'デフォルト',
     copy_to_clipboard: 'クリップボードにコピー',
     copied: 'コピー済み',
     no_content: 'コンテンツなし',
