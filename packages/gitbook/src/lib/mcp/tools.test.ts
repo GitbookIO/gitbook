@@ -273,6 +273,32 @@ describe('searchDocumentation MCP tool', () => {
             });
         });
 
+        it('keeps the URL variant when an explicit language has the same variant title', async () => {
+            const searchSiteContent = mock(async (_params: { scope: unknown }) => ({ data: [] }));
+            const variants = [
+                makeSiteSpace({ id: 'v2_en', title: 'v2', default: true }),
+                makeSiteSpace({ id: 'v1_en', title: 'v1' }),
+                makeSiteSpace({ id: 'v2_fr', title: 'v2', language: 'fr' }),
+                makeSiteSpace({ id: 'v1_fr', title: 'v1', language: 'fr' }),
+            ];
+            const searchTool = getSearchTool([], {
+                structure: { type: 'siteSpaces', structure: variants },
+                searchSiteContent,
+                siteSpace: variants[1],
+                visibleSiteSpaces: variants,
+            });
+
+            await searchTool.handler(
+                { query: 'auth', language: 'fr' },
+                {} as Parameters<typeof searchTool.handler>[1]
+            );
+
+            expect(searchSiteContent.mock.calls[0]?.[0].scope).toEqual({
+                mode: 'specific',
+                siteSpaceIds: ['v1_fr'],
+            });
+        });
+
         it('only accepts the visible variants readers choose between', () => {
             const { variant } = getSearchTool([], { structure: sections }).inputSchema;
 
@@ -341,6 +367,39 @@ describe('searchDocumentation MCP tool', () => {
 
             const result = await searchTool.handler(
                 { query: 'overview' },
+                {} as Parameters<typeof searchTool.handler>[1]
+            );
+            const content = result.content as { type: 'text'; text: string }[];
+
+            expect(content[0]?.text).not.toContain('Variant:');
+        });
+
+        it('omits the Variant line for hidden variants not listed in the argument', async () => {
+            const variants = [
+                {
+                    id: 'ss_guides',
+                    title: 'v2',
+                    default: true,
+                    space: { id: 'space_guides', language: 'en' },
+                    urls: { published: 'https://docs.acme.org/' },
+                },
+                {
+                    id: 'ss_api',
+                    title: 'v0',
+                    default: false,
+                    hidden: true,
+                    space: { id: 'space_api', language: 'en' },
+                    urls: { published: 'https://docs.acme.org/v0/' },
+                },
+            ];
+            const searchTool = getSearchTool([SEARCH_RESULTS[3]!], {
+                structure: { type: 'siteSpaces', structure: variants },
+                siteSpace: variants[0],
+                visibleSiteSpaces: [variants[0]],
+            });
+
+            const result = await searchTool.handler(
+                { query: 'auth' },
                 {} as Parameters<typeof searchTool.handler>[1]
             );
             const content = result.content as { type: 'text'; text: string }[];

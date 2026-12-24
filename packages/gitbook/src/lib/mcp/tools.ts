@@ -76,11 +76,14 @@ export function createSiteMcpTools(
     const examplePageURL = siteUrl ? joinPathWithBaseURL(siteUrl, 'getting-started') : undefined;
     const endpointLanguage = normalizeLanguage(context.siteSpace.space.language);
     const siteLanguages = getSiteSpaceLanguages(listAllSiteSpaces(context.structure));
-    const siteVariants = listVariants(context.structure);
     // The site advertises its default variant's URL: a client on another version chose it.
     const defaultVariant = isOnNonDefaultVersion(context.siteSpace, context.visibleSiteSpaces)
         ? context.siteSpace.title
         : undefined;
+    const listedVariants = listVariants(context.structure).filter(
+        (variant) =>
+            !variant.hidden || (defaultVariant !== undefined && variant.id === context.siteSpace.id)
+    );
     const aiEnabled = isAIEnabled(context.customization.ai.mode);
 
     const tools: SiteMcpTool[] = [
@@ -91,7 +94,7 @@ export function createSiteMcpTools(
                 query: z.string(),
                 ...languageArgument(siteLanguages, endpointLanguage),
                 ...variantArgument({
-                    variants: siteVariants,
+                    variants: listedVariants,
                     endpointVariant: context.siteSpace,
                     defaultVariant,
                 }),
@@ -106,12 +109,6 @@ export function createSiteMcpTools(
             handler: async ({ query, language, variant }) => {
                 // zod can't type `language` and `variant`, since not every site declares them.
                 const searchLanguage = typeof language === 'string' ? language : endpointLanguage;
-                const searchVariant =
-                    typeof variant === 'string'
-                        ? variant
-                        : searchLanguage === endpointLanguage
-                          ? defaultVariant
-                          : undefined;
                 const results = await throwIfDataError(
                     dataFetcher.searchSiteContent({
                         organizationId: context.organizationId,
@@ -120,7 +117,8 @@ export function createSiteMcpTools(
                         scope: getSearchScope({
                             structure: context.structure,
                             language: searchLanguage,
-                            variant: searchVariant,
+                            variant: typeof variant === 'string' ? variant : undefined,
+                            defaultVariant,
                         }),
                         // Agents read results in full: request expanded sections and richer excerpts.
                         expandSections: true,
@@ -160,7 +158,7 @@ export function createSiteMcpTools(
                         if (!spaceURL) {
                             return { type: 'pages', results: [] };
                         }
-                        const isVariant = siteVariants.includes(found.siteSpace);
+                        const isVariant = listedVariants.includes(found.siteSpace);
 
                         return {
                             type: 'pages',
@@ -535,11 +533,7 @@ function variantArgument({
     endpointVariant: SiteSpace;
     defaultVariant: string | undefined;
 }) {
-    const listedVariants = variants.filter(
-        (variant) =>
-            !variant.hidden || (defaultVariant !== undefined && variant.id === endpointVariant.id)
-    );
-    const titles = new Set(listedVariants.map((variant) => variant.title));
+    const titles = new Set(variants.map((variant) => variant.title));
     const [first, ...rest] = titles;
     if (!first) {
         return undefined;
@@ -556,12 +550,10 @@ function variantArgument({
         description.push(`The current variant is "${endpointVariant.title}".`);
     }
     // Titles can be translated: without their language, an agent could pick one in another language.
-    const languages = getSiteSpaceLanguages(listedVariants);
+    const languages = getSiteSpaceLanguages(variants);
     if (languages.length > 1) {
         const titlesByLanguage = languages.map((language) => {
-            const inLanguage = listedVariants.filter(
-                (variant) => getLanguage(variant) === language
-            );
+            const inLanguage = variants.filter((variant) => getLanguage(variant) === language);
             const quoted = new Set(inLanguage.map((variant) => `"${variant.title}"`));
             return `${language}: ${[...quoted].join(', ')}`;
         });
@@ -583,14 +575,28 @@ function getSearchScope({
     structure,
     language,
     variant,
+    defaultVariant,
 }: {
     structure: SiteStructure;
     language: string;
     variant: string | undefined;
+    defaultVariant: string | undefined;
 }): SearchSiteContentScope {
     const siteSpaces = getVariantsBySection(structure).flatMap((variants) => {
-        const matching = variants.filter((siteSpace) => siteSpace.title === variant);
-        return getVariantsInLanguage(matching.length > 0 ? matching : variants, language);
+        if (variant !== undefined) {
+            const matching = variants.filter((siteSpace) => siteSpace.title === variant);
+            return getVariantsInLanguage(matching.length > 0 ? matching : variants, language);
+        }
+
+        const inLanguage = getVariantsInLanguage(variants, language);
+        if (defaultVariant !== undefined) {
+            const matching = inLanguage.filter((siteSpace) => siteSpace.title === defaultVariant);
+            if (matching.length > 0) {
+                return matching;
+            }
+        }
+
+        return inLanguage;
     });
 
     if (siteSpaces.length === listAllSiteSpaces(structure).length) {
