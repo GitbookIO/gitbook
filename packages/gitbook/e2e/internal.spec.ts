@@ -314,7 +314,7 @@ const searchTestCases: Test[] = [
             await expect(searchPopup).toBeVisible({ timeout: 10_000 });
             const finalPopupControl = searchPopup
                 .locator(
-                    'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+                    ':is(a[href], button:not([disabled]), input:not([disabled]), [tabindex]):not([tabindex="-1"])'
                 )
                 .filter({ visible: true })
                 .last();
