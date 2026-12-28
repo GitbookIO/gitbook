@@ -34,15 +34,36 @@ export function generateSchemaExample(
     });
 }
 
-/** Generate an example of an XML document, as an object holding its root element. */
+/** Generate an example of an XML document, as an object holding its root element or as written in the spec. */
 export function generateXMLExample(args: {
     schema: OpenAPIV3.SchemaObject;
     mode: 'read' | 'write' | undefined;
-}): Record<string, unknown> {
+}): Record<string, unknown> | string {
     const { schema, mode } = args;
+    const example = generateSchemaExample(schema, { xml: true, mode });
+    if (typeof example === 'string' && example.trimStart().startsWith('<')) {
+        return example;
+    }
+    if (isPlainObject(example) && hasXMLRoot({ schema, example })) {
+        return example;
+    }
     // @TODO normally we should use the name of the schema but we don't have it
     // fix it when we got the reference name
-    return { [schema.xml?.name ?? 'object']: generateSchemaExample(schema, { xml: true, mode }) };
+    return { [schema.xml?.name ?? 'object']: example };
+}
+
+/** Whether the spec wrote the example with its root element, instead of only the content of it. */
+function hasXMLRoot(args: {
+    schema: OpenAPIV3.SchemaObject & { examples?: unknown[]; const?: unknown };
+    example: Record<string, unknown>;
+}): boolean {
+    const { schema, example } = args;
+    const isFromSpec = [schema.example, schema.examples?.[0], schema.const].includes(example);
+    const [key, ...otherKeys] = Object.keys(example);
+    if (!isFromSpec || key === undefined || otherKeys.length > 0 || schema.properties?.[key]) {
+        return false;
+    }
+    return schema.xml?.name ? key === schema.xml.name : isPlainObject(example[key]);
 }
 
 /**
@@ -90,7 +111,8 @@ export function generateMediaTypeExamples(
 
     if (mediaType.schema && isXML(options?.mediaType)) {
         const document = generateXMLExample({ schema: mediaType.schema, mode: options?.mode });
-        return [{ summary: 'default', value: json2xml(document).trim(), isSerialized: true }];
+        const value = typeof document === 'string' ? document : json2xml(document).trim();
+        return [{ summary: 'default', value, isSerialized: true }];
     }
 
     if (mediaType.schema) {

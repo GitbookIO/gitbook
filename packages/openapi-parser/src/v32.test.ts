@@ -60,6 +60,27 @@ describe('$self', () => {
         expect(schema.components.schemas.Relative.title).toBe('Copy');
     });
 
+    it('should only name the document when no file can be relative to it', async () => {
+        const { schema, fetched } = await parse({
+            document: {
+                ...document,
+                $self: 'urn:example:api',
+                components: {
+                    schemas: {
+                        Relative: { $ref: './pet.json' },
+                        Own: { $ref: 'urn:example:api#/components/schemas/Local' },
+                        Local: { type: 'string' },
+                    },
+                },
+            },
+            rootURL,
+            files: { 'https://cdn.example.com/raw/pet.json': { title: 'Next to the document' } },
+        });
+        expect(schema.components.schemas.Relative.title).toBe('Next to the document');
+        expect(schema.components.schemas.Own.type).toBe('string');
+        expect(fetched).toEqual(['https://cdn.example.com/raw/pet.json']);
+    });
+
     it('should be ignored before OpenAPI 3.2', async () => {
         const { fetched } = await parse({ document: { ...document, openapi: '3.1.0' }, rootURL });
         expect(fetched).toContain('https://cdn.example.com/raw/pet.json');

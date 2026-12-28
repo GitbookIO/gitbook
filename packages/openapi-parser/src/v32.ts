@@ -20,13 +20,19 @@ export function normalizeOpenAPIV32References(args: {
     specification: AnyObject;
     rootURL: string | null;
 }): { specification: AnyObject; baseURL: string | null } {
+    const { rootURL } = args;
     const specification = structuredClone(args.specification);
-    const baseURL = getBaseURL(args);
+    const selfURL =
+        typeof specification.$self === 'string'
+            ? resolveURL({ url: specification.$self, base: rootURL })
+            : null;
+    // `$self` can also only name the document, such as `urn:example:api`: no file is relative to it.
+    const baseURL = selfURL && /^https?:/.test(selfURL) ? selfURL : rootURL;
 
     const toLocalReference = (reference: string) => {
         const [target = '', fragment = ''] = reference.split('#');
-        const url = target && baseURL ? resolveURL({ url: target, base: baseURL }) : null;
-        return url !== null && url === baseURL ? `#${fragment}` : reference;
+        const url = target ? resolveURL({ url: target, base: baseURL }) : null;
+        return url !== null && (url === selfURL || url === baseURL) ? `#${fragment}` : reference;
     };
 
     visitObjects(specification, (node) => {
@@ -90,13 +96,6 @@ export function createSelfFetcher(args: {
             ? response
             : fetcher(new URL(url.slice(baseFolder.length), rootURL).href);
     };
-}
-
-function getBaseURL(args: { specification: AnyObject; rootURL: string | null }): string | null {
-    const { specification, rootURL } = args;
-    return typeof specification.$self === 'string'
-        ? (resolveURL({ url: specification.$self, base: rootURL }) ?? rootURL)
-        : rootURL;
 }
 
 function resolveURL(args: { url: string; base: string | null }): string | null {
