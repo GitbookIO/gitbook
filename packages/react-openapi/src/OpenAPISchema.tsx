@@ -83,19 +83,11 @@ function OpenAPISchemaProperty(
     const circularRefs = new Map(parentCircularRefs);
     circularRefs.set(schema, id);
 
-    const ancestors = new Set(circularRefs.keys());
-    const alternatives = getSchemaAlternatives(schema, ancestors);
-
-    // When allOf fully merges into a single schema, use it directly
-    // instead of rendering as "allOf" with one child.
-    const mergedAllOfSchema =
-        alternatives?.type === 'allOf' && alternatives.schemas.length === 1
-            ? alternatives.schemas[0]
-            : undefined;
-    const effectiveSchema = mergedAllOfSchema ?? schema;
-    const effectiveProperty = mergedAllOfSchema
-        ? { ...property, schema: mergedAllOfSchema }
-        : property;
+    const { schema: effectiveSchema, alternatives } = resolveSchemaAlternatives({
+        schema,
+        circularRefs,
+    });
+    const effectiveProperty = { ...property, schema: effectiveSchema };
 
     const properties = getSchemaProperties(effectiveSchema, discriminator, discriminatorValue);
 
@@ -104,11 +96,12 @@ function OpenAPISchemaProperty(
     );
     const content = (() => {
         // For oneOf/anyOf/allOf with multiple schemas, show alternatives
-        if (!mergedAllOfSchema && alternatives?.schemas && alternatives.schemas.length > 0) {
+        if (alternatives && alternatives.schemas.length > 0) {
             return (
                 <OpenAPISchemaAlternatives
                     alternatives={alternatives}
-                    schema={schema}
+                    schema={effectiveSchema}
+                    isNested={effectiveSchema !== schema}
                     circularRefs={circularRefs}
                     context={context}
                     parentDiscriminator={discriminator}
@@ -218,15 +211,10 @@ function OpenAPIRootSchema(props: {
     const schema = normalizeNullableUnion(props.schema);
 
     const id = useId();
-    const ancestors = new Set(parentCircularRefs.keys());
-    const alternatives = getSchemaAlternatives(schema, ancestors);
-
-    // When allOf fully merges into a single schema, use it directly
-    const mergedAllOfSchema =
-        alternatives?.type === 'allOf' && alternatives.schemas.length === 1
-            ? alternatives.schemas[0]
-            : undefined;
-    const effectiveSchema = mergedAllOfSchema ?? schema;
+    const { schema: effectiveSchema, alternatives } = resolveSchemaAlternatives({
+        schema,
+        circularRefs: parentCircularRefs,
+    });
 
     const properties = getSchemaProperties(effectiveSchema);
     const description = resolveDescription(effectiveSchema);
@@ -235,7 +223,7 @@ function OpenAPIRootSchema(props: {
     circularRefs.set(schema, id);
 
     // Handle root-level oneOf/anyOf/allOf with multiple schemas
-    if (!mergedAllOfSchema && alternatives?.schemas && alternatives.schemas.length > 0) {
+    if (alternatives && alternatives.schemas.length > 0) {
         return (
             <>
                 {description ? (
@@ -243,7 +231,8 @@ function OpenAPIRootSchema(props: {
                 ) : null}
                 <OpenAPISchemaAlternatives
                     alternatives={alternatives}
-                    schema={schema}
+                    schema={effectiveSchema}
+                    isNested={effectiveSchema !== schema}
                     circularRefs={circularRefs}
                     context={context}
                 />
@@ -342,8 +331,13 @@ function getDiscriminatorValue(
  * Render alternatives (oneOf/allOf/anyOf) for a schema.
  */
 function OpenAPISchemaAlternatives(props: {
-    alternatives: SchemaAlternatives;
+    alternatives: NonNullable<SchemaAlternatives>;
     schema: OpenAPIV3.SchemaObject;
+    /** Properties to display before the alternatives. Defaults to the ones of the schema. */
+    properties?: OpenAPISchemaPropertyEntry[];
+    /** Whether other alternatives are displayed next to these ones. */
+    hasSiblings?: boolean;
+    isNested?: boolean;
     circularRefs: CircularRefsIds;
     context: OpenAPIClientContext;
     parentDiscriminator?: OpenAPIV3.DiscriminatorObject;
@@ -352,20 +346,28 @@ function OpenAPISchemaAlternatives(props: {
     const {
         alternatives,
         schema,
-        circularRefs,
+        hasSiblings,
+        isNested,
+        circularRefs: parentCircularRefs,
         context,
         parentDiscriminator,
         parentDiscriminatorValue,
     } = props;
 
-    if (!alternatives?.schemas) {
-        return null;
+    const id = useId();
+    const { schemas, discriminator: alternativeDiscriminator, type } = alternatives;
+    const parent = getAlternativesParent(schema);
+    const parentProperties = omitRepeatedProperties({
+        properties: props.properties ?? getParentProperties({ parent, alternatives }),
+        alternatives,
+    });
+    const circularRefs = new Map(parentCircularRefs);
+    if (!circularRefs.has(schema)) {
+        circularRefs.set(schema, id);
     }
 
-    const { schemas, discriminator: alternativeDiscriminator, type } = alternatives;
-
-    return (
-        <div className="openapi-schema-alternatives">
+    const list = (
+        <div id={id} className="openapi-schema-alternatives">
             {schemas.map((alternativeSchema, index) => {
                 // If the alternative has its own discriminator, use it.
                 // Otherwise, for allOf, inherit from parent discriminator.
@@ -379,21 +381,86 @@ function OpenAPISchemaAlternatives(props: {
                         ? parentDiscriminatorValue
                         : undefined;
 
+                const requiredNames = getRequiredOnlyNames({ schema: alternativeSchema, parent });
+
                 return (
                     <div key={index} className="openapi-schema-alternative">
-                        <OpenAPISchemaAlternative
-                            schema={alternativeSchema}
-                            discriminator={effectiveDiscriminator}
-                            discriminatorValue={effectiveDiscriminatorValue}
-                            circularRefs={circularRefs}
-                            context={context}
-                        />
+                        {requiredNames.length > 0 ? (
+                            <OpenAPISchemaRequiredNames
+                                schema={alternativeSchema}
+                                names={requiredNames}
+                                context={context}
+                            />
+                        ) : (
+                            <OpenAPISchemaAlternative
+                                schema={alternativeSchema}
+                                discriminator={effectiveDiscriminator}
+                                discriminatorValue={effectiveDiscriminatorValue}
+                                isNested={isNested}
+                                circularRefs={circularRefs}
+                                context={context}
+                            />
+                        )}
                         {index < schemas.length - 1 ? (
-                            <OpenAPISchemaAlternativeSeparator schema={schema} context={context} />
+                            <OpenAPISchemaAlternativeSeparator type={type} context={context} />
                         ) : null}
                     </div>
                 );
             })}
+        </div>
+    );
+
+    if (parentProperties.length === 0 && !hasSiblings) {
+        return list;
+    }
+
+    return (
+        <>
+            <OpenAPISchemaProperties
+                properties={parentProperties}
+                circularRefs={circularRefs}
+                context={context}
+            />
+            {/* Without its own row, the list looks like the content of the property above it. */}
+            <div className="openapi-schema">
+                <div className="openapi-schema-presentation">
+                    <OpenAPISchemaName
+                        type={getSchemaTitle(parent)}
+                        required={null}
+                        context={context}
+                    />
+                </div>
+                {list}
+            </div>
+        </>
+    );
+}
+
+/**
+ * Render an alternative that only makes some properties of its parent required.
+ */
+function OpenAPISchemaRequiredNames(props: {
+    schema: OpenAPIV3.SchemaObject;
+    names: string[];
+    context: OpenAPIClientContext;
+}) {
+    const { schema, names, context } = props;
+    const description = resolveDescription(schema);
+
+    return (
+        <div className="openapi-schema-properties">
+            {description ? (
+                <div className="openapi-schema">
+                    <Markdown source={description} className="openapi-schema-description" />
+                </div>
+            ) : null}
+            {names.map((name) => (
+                <div key={name} className="openapi-schema">
+                    <div className="openapi-schema-presentation">
+                        <OpenAPISchemaName propertyName={name} required context={context} />
+                    </div>
+                </div>
+            ))}
         </div>
     );
 }
@@ -407,56 +474,83 @@ function OpenAPISchemaAlternative(props: {
     schema: OpenAPIV3.SchemaObject;
     discriminator: OpenAPIV3.DiscriminatorObject | undefined;
     discriminatorValue?: string;
+    isNested?: boolean;
     circularRefs: CircularRefsIds;
     context: OpenAPIClientContext;
 }) {
-    const { schema, discriminator, circularRefs, context } = props;
+    const { schema, discriminator, isNested, circularRefs, context } = props;
+    // Schemas nesting each other through unions would take forever to render when all expanded.
+    const contentContext = isNested ? { ...context, expandAllModelSections: false } : context;
     const discriminatorValue =
         props.discriminatorValue || getDiscriminatorValue(schema, discriminator);
     const properties = getSchemaProperties(schema, discriminator, discriminatorValue);
 
-    return properties?.length ? (
+    if (!properties?.length) {
+        const circularRefId = getCircularUnionId({ schema, circularRefs });
+        return circularRefId ? (
+            <OpenAPISchemaPresentation
+                property={{ schema }}
+                circularRefId={circularRefId}
+                context={context}
+            />
+        ) : (
+            <OpenAPISchemaProperty
+                property={{ schema }}
+                discriminator={discriminator}
+                discriminatorValue={discriminatorValue}
+                circularRefs={circularRefs}
+                context={contentContext}
+            />
+        );
+    }
+
+    const unions = getNestedUnions({ schema, circularRefs });
+
+    return (
         <OpenAPIDisclosure
             icon={context.icons.plus}
-            header={<OpenAPISchemaPresentation property={{ schema }} context={context} />}
+            header={
+                <OpenAPISchemaPresentation
+                    // A schema with properties is an object, even if only its `allOf` says so.
+                    property={{ schema: schema.type ? schema : { ...schema, type: 'object' } }}
+                    context={context}
+                />
+            }
             label={(isExpanded) => getDisclosureLabel({ schema, isExpanded, context })}
             defaultExpanded={context.expandAllModelSections}
         >
-            <OpenAPISchemaProperties
-                properties={properties}
-                circularRefs={circularRefs}
-                context={context}
-            />
+            {unions.length > 0 ? (
+                unions.map((union, index) => (
+                    <OpenAPISchemaAlternatives
+                        key={index}
+                        {...union}
+                        properties={index === 0 ? properties : []}
+                        hasSiblings={unions.length > 1}
+                        isNested
+                        circularRefs={circularRefs}
+                        context={contentContext}
+                    />
+                ))
+            ) : (
+                <OpenAPISchemaProperties
+                    properties={properties}
+                    circularRefs={circularRefs}
+                    context={contentContext}
+                />
+            )}
         </OpenAPIDisclosure>
-    ) : (
-        <OpenAPISchemaProperty
-            property={{ schema }}
-            discriminator={discriminator}
-            discriminatorValue={discriminatorValue}
-            circularRefs={circularRefs}
-            context={context}
-        />
     );
 }
 
 function OpenAPISchemaAlternativeSeparator(props: {
-    schema: OpenAPIV3.SchemaObject;
+    type: AlternativeType;
     context: OpenAPIClientContext;
 }) {
-    const { schema, context } = props;
-
-    const anyOf = schema.anyOf || schema.items?.anyOf;
-    const oneOf = schema.oneOf || schema.items?.oneOf;
-    const allOf = schema.allOf || schema.items?.allOf;
-
-    if (!anyOf && !oneOf && !allOf) {
-        return null;
-    }
+    const { type, context } = props;
 
     return (
         <span className="openapi-schema-alternative-separator">
-            {(anyOf || oneOf) && tString(context.translation, 'or')}
-            {allOf && tString(context.translation, 'and')}
+            {tString(context.translation, type === 'allOf' ? 'and' : 'or')}
         </span>
     );
 }
@@ -839,12 +933,9 @@ export function getSchemaAlternatives(
     schema: OpenAPIV3.SchemaObject,
     ancestors: Set<OpenAPIV3.SchemaObject> = new Set()
 ): SchemaAlternatives {
-    // Check for nested alternatives in `items`
-    if (
-        schema.items &&
-        ('oneOf' in schema.items || 'allOf' in schema.items || 'anyOf' in schema.items)
-    ) {
-        return getSchemaAlternatives(schema.items, ancestors);
+    const parent = getAlternativesParent(schema);
+    if (parent !== schema) {
+        return getSchemaAlternatives(parent, ancestors);
     }
 
     const alternatives:
@@ -907,6 +998,186 @@ export function getSchemaAlternatives(
         schemas: merged,
         discriminator,
     };
+}
+
+/**
+ * Get the schema holding the alternatives, which can be nested in `items`.
+ */
+function getAlternativesParent(schema: OpenAPIV3.SchemaObject): OpenAPIV3.SchemaObject {
+    const { items } = schema;
+    if (items && ('oneOf' in items || 'allOf' in items || 'anyOf' in items)) {
+        return getAlternativesParent(items);
+    }
+    return schema;
+}
+
+/**
+ * Get the schema to display and its alternatives. An `allOf` that fully merges into a single schema
+ * is replaced by it, instead of being rendered as an `allOf` with one child.
+ */
+function resolveSchemaAlternatives({
+    schema,
+    circularRefs,
+}: {
+    schema: OpenAPIV3.SchemaObject;
+    circularRefs: CircularRefsIds;
+}): { schema: OpenAPIV3.SchemaObject; alternatives: SchemaAlternatives } {
+    const alternatives = getSchemaAlternatives(schema, new Set(circularRefs.keys()));
+    const [merged, ...others] = alternatives?.type === 'allOf' ? alternatives.schemas : [];
+    if (!merged || others.length > 0) {
+        return { schema, alternatives };
+    }
+    return {
+        schema: replaceAllOf({ schema, merged }),
+        alternatives: getUnionAlternatives({ schema: merged, circularRefs }),
+    };
+}
+
+/**
+ * Replace an `allOf`, which can be nested in `items`, by its merged schema.
+ * What is written next to it, such as a description, takes precedence.
+ */
+function replaceAllOf({
+    schema,
+    merged,
+}: {
+    schema: OpenAPIV3.SchemaObject;
+    merged: OpenAPIV3.SchemaObject;
+}): OpenAPIV3.SchemaObject {
+    if (getAlternativesParent(schema) !== schema) {
+        return { ...schema, items: replaceAllOf({ schema: schema.items, merged }) };
+    }
+    const { allOf: _allOf, properties: _properties, required: _required, ...own } = schema;
+    return { ...merged, ...own };
+}
+
+/**
+ * Get each `anyOf` or `oneOf` of an alternative that also has properties, on its own or in its `allOf`.
+ */
+function getNestedUnions({
+    schema,
+    circularRefs,
+}: {
+    schema: OpenAPIV3.SchemaObject;
+    circularRefs: CircularRefsIds;
+}): { schema: OpenAPIV3.SchemaObject; alternatives: NonNullable<SchemaAlternatives> }[] {
+    const parent = getAlternativesParent(normalizeNullableUnion(schema));
+    if (!getSchemaProperties(parent)?.length) {
+        // The union is in the `items` property, which displays it.
+        return [];
+    }
+
+    const all = getSchemaAlternatives(parent, new Set(circularRefs.keys()));
+    return (all?.type === 'allOf' ? all.schemas : [parent]).flatMap((member) => {
+        const alternatives = getUnionAlternatives({ schema: member, circularRefs });
+        return alternatives?.schemas.length ? [{ schema: member, alternatives }] : [];
+    });
+}
+
+/**
+ * Get the `anyOf` or `oneOf` of a schema, unless an ancestor is already displaying it.
+ */
+function getUnionAlternatives({
+    schema,
+    circularRefs,
+}: {
+    schema: OpenAPIV3.SchemaObject;
+    circularRefs: CircularRefsIds;
+}): SchemaAlternatives {
+    if (!getUnion(schema) || getCircularUnionId({ schema, circularRefs })) {
+        return null;
+    }
+    return getSchemaAlternatives(schema, new Set(circularRefs.keys()));
+}
+
+function getUnion(schema: OpenAPIV3.SchemaObject) {
+    const parent = normalizeNullableUnion(getAlternativesParent(schema));
+    return parent.anyOf || parent.oneOf;
+}
+
+/**
+ * Get the id of the ancestor already displaying the `anyOf` or `oneOf` of a schema.
+ * Merging copies the schemas, so only the list of alternatives identifies a circular reference.
+ */
+function getCircularUnionId({
+    schema,
+    circularRefs,
+}: {
+    schema: OpenAPIV3.SchemaObject;
+    circularRefs: CircularRefsIds;
+}): string | undefined {
+    const union = getUnion(schema);
+    return (
+        union && Array.from(circularRefs).find(([ancestor]) => getUnion(ancestor) === union)?.[1]
+    );
+}
+
+/**
+ * Get the properties to display before the alternatives.
+ */
+function getParentProperties({
+    parent,
+    alternatives,
+}: {
+    parent: OpenAPIV3.SchemaObject;
+    alternatives: NonNullable<SchemaAlternatives>;
+}): OpenAPISchemaPropertyEntry[] {
+    if (alternatives.type === 'allOf') {
+        // Already merged with the alternatives.
+        return [];
+    }
+
+    const { anyOf: _anyOf, oneOf: _oneOf, ...schema } = parent;
+    const allOf = getSchemaAlternatives(schema)?.schemas ?? [];
+
+    return processSchemaProperties(
+        allOf.length > 0 ? mergeSchemas(allOf) : schema,
+        alternatives.discriminator
+    );
+}
+
+/**
+ * Remove the properties that every alternative repeats.
+ */
+function omitRepeatedProperties({
+    properties,
+    alternatives,
+}: {
+    properties: OpenAPISchemaPropertyEntry[];
+    alternatives: NonNullable<SchemaAlternatives>;
+}): OpenAPISchemaPropertyEntry[] {
+    const repeated = alternatives.schemas.map(
+        (alternative) =>
+            new Set(getSchemaProperties(alternative)?.map((property) => property.propertyName))
+    );
+    return properties.filter(
+        ({ propertyName }) => !repeated.every((names) => names.has(propertyName))
+    );
+}
+
+const requiredOnlyKeys = new Set(['required', 'type', 'title', 'description', 'not']);
+
+/**
+ * Get the properties required by an alternative that has nothing else to display.
+ */
+function getRequiredOnlyNames({
+    schema,
+    parent,
+}: {
+    schema: OpenAPIV3.SchemaObject;
+    parent: OpenAPIV3.SchemaObject;
+}): string[] {
+    if (
+        !Array.isArray(schema.required) ||
+        (schema.type && schema.type !== 'object') ||
+        !Object.keys(schema).every((key) => requiredOnlyKeys.has(key) || key.startsWith('x-'))
+    ) {
+        return [];
+    }
+
+    // Alternatives inherit the required fields of their parent.
+    const parentRequired = Array.isArray(parent.required) ? parent.required : [];
+    return schema.required.filter((name) => !parentRequired.includes(name));
 }
 
 // These extensions are safe to merge
@@ -1073,7 +1344,9 @@ function flattenSchema(
     ancestors: Set<OpenAPIV3.SchemaObject>,
     latestAncestor: OpenAPIV3.SchemaObject | undefined
 ): OpenAPIV3.SchemaObject[] {
-    if (schema[alternativeType] && !ancestors.has(schema)) {
+    // Flattening a nested union would lose its own properties.
+    const canFlatten = alternativeType === 'allOf' || !schema.properties;
+    if (schema[alternativeType] && canFlatten && !ancestors.has(schema)) {
         const alternatives = getSchemaAlternatives(schema, ancestors);
         if (alternatives?.schemas) {
             // For nested allOf, merge the flattened alternatives with the schema's own properties.
