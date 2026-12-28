@@ -8,6 +8,7 @@ import type { ComponentPropsWithoutRef } from 'react';
 
 import type { OpenAPICustomOperationProperties, OpenAPIV3 } from '@gitbook/openapi-parser';
 
+import { isPlainObject } from './contentTypeChecks';
 import type { OpenAPIClientContext } from './context';
 import { retrocycle } from './decycle';
 import { getDisclosureLabel } from './getDisclosureLabel';
@@ -486,22 +487,20 @@ function OpenAPISchemaEnum(props: {
 
     const enumValues = (() => {
         // Render x-gitbook-enum first, as it has a different format
-        if (schema['x-gitbook-enum']) {
-            return Object.entries(schema['x-gitbook-enum']).map(([name, { description }]) => {
-                return {
-                    value: name,
-                    description,
-                };
-            });
+        const gitbookEnum = schema['x-gitbook-enum'];
+        if (isPlainObject(gitbookEnum)) {
+            return Object.entries(gitbookEnum).map(([value, entry]) => ({
+                value,
+                description: getEnumDescription(entry?.description),
+            }));
         }
 
-        if (schema['x-enumDescriptions']) {
-            return Object.entries(schema['x-enumDescriptions']).map(([value, description]) => {
-                return {
-                    value,
-                    description,
-                };
-            });
+        const enumDescriptions = schema['x-enumDescriptions'];
+        if (isPlainObject(enumDescriptions)) {
+            return Object.entries(enumDescriptions).map(([value, description]) => ({
+                value,
+                description: getEnumDescription(description),
+            }));
         }
 
         return schema.enum?.map((value) => {
@@ -532,6 +531,10 @@ function OpenAPISchemaEnum(props: {
             ))}
         </span>
     );
+}
+
+function getEnumDescription(description: unknown): string | undefined {
+    return typeof description === 'string' ? description.trim() : undefined;
 }
 
 // Longer lists collapse; the gap between the two avoids a toggle that only reveals a row or two.
