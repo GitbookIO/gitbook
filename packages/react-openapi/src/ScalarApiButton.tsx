@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { OpenAPIClientContext } from './context';
 import { useOpenAPIOperationContext } from './OpenAPIOperationContext';
@@ -28,7 +28,16 @@ export function ScalarApiButton(props: {
     const getPrefillInputContextData = useOpenAPIPrefillContext();
     const { onOpenClient } = useOpenAPIOperationContext();
 
+    // The client lives outside of React: it must not stay, or open, over the next page.
+    const mountRef = useRef(new AbortController());
+    useEffect(() => {
+        const mount = new AbortController();
+        mountRef.current = mount;
+        return () => mount.abort();
+    }, []);
+
     const openClient = async () => {
+        const { signal } = mountRef.current;
         setIsLoading(true);
         try {
             // None of it is in the initial bundle.
@@ -43,8 +52,11 @@ export function ScalarApiButton(props: {
                 specUrl,
                 proxyUrl: withProxy ? context.proxyUrl : undefined,
                 prefillInputContext,
+                signal,
             });
-            onOpenClient({ method, path });
+            if (!signal.aborted) {
+                onOpenClient({ method, path });
+            }
         } catch (error) {
             console.error('Unable to load the Scalar API client', error);
         } finally {

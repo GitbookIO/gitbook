@@ -24,15 +24,16 @@ type ScalarClient = {
 
 let client: ScalarClient | null = null;
 
-/** Open the Scalar API Client on an operation, once its document is loaded. */
+/** Open the Scalar API Client on an operation once its document is loaded, until the signal aborts. */
 export async function openScalarClient(args: {
     runtime: ScalarRuntime;
     operation: Pick<OpenAPIOperationData, 'method' | 'path' | 'securities' | 'servers'>;
     specUrl: string;
     proxyUrl: string | undefined;
     prefillInputContext: PrefillInputContextData | null;
+    signal: AbortSignal;
 }): Promise<void> {
-    const { runtime, operation, specUrl, proxyUrl, prefillInputContext } = args;
+    const { runtime, operation, specUrl, proxyUrl, prefillInputContext, signal } = args;
 
     client ??= createScalarClient(runtime);
     const { modal, store, documents } = client;
@@ -54,6 +55,10 @@ export async function openScalarClient(args: {
     if (!(await loading)) {
         documents.delete(specUrl);
     }
+    if (signal.aborted) {
+        return;
+    }
+    signal.addEventListener('abort', () => modal.modalState.hide(), { once: true });
 
     const { path, method } = operation;
     modal.open({
