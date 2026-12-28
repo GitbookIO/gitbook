@@ -45,5 +45,7 @@ export const ja = {
     or: 'または',
     and: 'および',
     possible_values: '可能な値',
+    show_all_values: '${1}件の値をすべて表示',
+    show_fewer_values: '表示する値を減らす',
     direct_link_to_model: '${1} への直接リンク',
 };

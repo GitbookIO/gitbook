@@ -67,3 +67,33 @@ describe('OpenAPIRootSchema', () => {
         expect(html).toContain('AND');
     });
 });
+
+describe('enum values', () => {
+    const renderEnum = async (schema: Record<string, unknown>) => {
+        const stream = await renderToReadableStream(
+            <OpenAPIRootSchema schema={{ type: 'string', ...schema }} context={context} />
+        );
+        return new Response(stream).text();
+    };
+
+    it('should render descriptions in the page', async () => {
+        const html = await renderEnum({ 'x-enumDescriptions': { paid: 'Payment received' } });
+
+        expect(html).toContain('Payment received');
+        expect(html).not.toContain('data-collapsed');
+    });
+
+    it('should collapse a long list without dropping values', async () => {
+        const values = Array.from({ length: 11 }, (_, index) => [`V${index}`, `Value ${index}`]);
+        const html = await renderEnum({ 'x-enumDescriptions': Object.fromEntries(values) });
+
+        expect(html).toContain('Value 10');
+        expect(html.match(/data-collapsed/g)).toHaveLength(3);
+    });
+
+    it('should keep values without descriptions inline', async () => {
+        const html = await renderEnum({ enum: ['buy', 'sell'] });
+
+        expect(html).not.toContain('openapi-schema-enum-list');
+    });
+});

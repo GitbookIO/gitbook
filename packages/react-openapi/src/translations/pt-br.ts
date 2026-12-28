@@ -45,5 +45,7 @@ export const pt_br = {
     or: 'ou',
     and: 'e',
     possible_values: 'Valores possíveis',
+    show_all_values: 'Mostrar todos os ${1} valores',
+    show_fewer_values: 'Mostrar menos valores',
     direct_link_to_model: 'Link direto para ${1}',
 };

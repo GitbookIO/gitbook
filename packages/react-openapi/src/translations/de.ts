@@ -45,5 +45,7 @@ export const de = {
     or: 'oder',
     and: 'und',
     possible_values: 'Mögliche Werte',
+    show_all_values: 'Alle ${1} Werte anzeigen',
+    show_fewer_values: 'Weniger Werte anzeigen',
     direct_link_to_model: 'Direktlink zu ${1}',
 };

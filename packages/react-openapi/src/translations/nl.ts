@@ -45,5 +45,7 @@ export const nl = {
     or: 'of',
     and: 'en',
     possible_values: 'Mogelijke waarden',
+    show_all_values: 'Alle ${1} waarden tonen',
+    show_fewer_values: 'Minder waarden tonen',
     direct_link_to_model: 'Directe link naar ${1}',
 };

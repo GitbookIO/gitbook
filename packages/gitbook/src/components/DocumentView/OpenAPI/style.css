@@ -326,6 +326,31 @@ button.openapi-mcp {
     @apply rounded-r-md straight-corners:rounded-none circular-corners:rounded-r-lg;
 }
 
+/* Schema Enum with descriptions, one value per row */
+.openapi-schema-enum-list {
+    @apply flex flex-col gap-1 mt-1 list-none m-0 p-0;
+}
+
+.openapi-schema-enum-item {
+    @apply flex items-baseline gap-2 m-0 p-0;
+}
+
+.openapi-schema-enum-item[data-collapsed] {
+    @apply hidden print:flex;
+}
+
+.openapi-schema-enum-item .openapi-schema-enum-value {
+    @apply mr-0 shrink-0 max-w-[50%] break-all;
+}
+
+.openapi-schema-enum-description {
+    @apply min-w-0 break-words select-text;
+}
+
+.openapi-schema-enum-toggle {
+    @apply mt-1.5 text-sm underline underline-offset-2 text-tint hover:text-tint-strong print:hidden;
+}
+
 /* Schema Description */
 .openapi-schema-description.openapi-markdown {
     @apply prose-sm text-tint overflow-hidden text-pretty font-normal! select-text [&_strong]:font-semibold [&_strong]:text-inherit;
