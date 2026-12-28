@@ -17,6 +17,7 @@ import {
     getStatusCodeClassName,
     getStatusCodeDefaultLabel,
     resolveDescription,
+    resolveResponseSummary,
 } from './utils';
 
 /**
@@ -81,6 +82,7 @@ export function OpenAPIResponses(props: {
             })();
 
             const description = resolveDescription(response);
+            const summary = resolveResponseSummary(response);
 
             return {
                 key: statusCode,
@@ -94,7 +96,9 @@ export function OpenAPIResponses(props: {
                         >
                             {statusCode}
                         </span>
-                        {description ? (
+                        {summary ? (
+                            <span className="openapi-response-description">{summary}</span>
+                        ) : description ? (
                             <Markdown
                                 source={description}
                                 className="openapi-response-description"
@@ -104,7 +108,22 @@ export function OpenAPIResponses(props: {
                         )}
                     </div>
                 ),
-                tabs,
+                // The label only has room for one of them.
+                tabs:
+                    summary && description
+                        ? tabs.map((tab) => ({
+                              ...tab,
+                              body: (
+                                  <>
+                                      <Markdown
+                                          source={description}
+                                          className="openapi-schema-root-description"
+                                      />
+                                      {tab.body}
+                                  </>
+                              ),
+                          }))
+                        : tabs,
             };
         });
 

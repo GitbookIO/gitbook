@@ -1,10 +1,12 @@
 import type { OpenAPIV3 } from '@gitbook/openapi-parser';
 
 import type { OpenAPIContext } from '../context';
-import { generateSchemaExample } from '../generateSchemaExample';
+import { generateSchemaExample, generateXMLExample } from '../generateSchemaExample';
 import { OpenAPIExample } from '../OpenAPIExample';
 import { tString } from '../translate';
+import type { OpenAPIMediaTypeWithItems } from '../types';
 import { checkIsReference } from '../utils';
+import { resolveExampleValue, resolveStreamValue } from './example-value';
 
 /**
  * Generate an example from a reference object.
@@ -24,7 +26,7 @@ export function getExampleFromReference(
  */
 export function getExamplesFromMediaTypeObject(args: {
     mediaType: string;
-    mediaTypeObject: OpenAPIV3.MediaTypeObject;
+    mediaTypeObject: OpenAPIMediaTypeWithItems;
     context: OpenAPIContext;
 }): { key: string; example: OpenAPIV3.ExampleObject }[] {
     const { mediaTypeObject, mediaType, context } = args;
@@ -34,7 +36,7 @@ export function getExamplesFromMediaTypeObject(args: {
                 key,
                 example: checkIsReference(example)
                     ? getExampleFromReference(example, context)
-                    : example,
+                    : { ...example, value: resolveExampleValue({ example, mediaType }).value },
             };
         });
     }
@@ -43,21 +45,18 @@ export function getExamplesFromMediaTypeObject(args: {
         return [{ key: 'default', example: { value: mediaTypeObject.example } }];
     }
 
+    if (mediaTypeObject.itemSchema) {
+        const item = generateSchemaExample(mediaTypeObject.itemSchema, { mode: 'read' });
+        return [{ key: 'default', example: resolveStreamValue({ mediaType, items: [item] }) }];
+    }
+
     if (mediaTypeObject.schema) {
         if (mediaType === 'application/xml') {
-            // @TODO normally we should use the name of the schema but we don't have it
-            // fix it when we got the reference name
-            const root = mediaTypeObject.schema.xml?.name ?? 'object';
             return [
                 {
                     key: 'default',
                     example: {
-                        value: {
-                            [root]: generateSchemaExample(mediaTypeObject.schema, {
-                                xml: mediaType === 'application/xml',
-                                mode: 'read',
-                            }),
-                        },
+                        value: generateXMLExample({ schema: mediaTypeObject.schema, mode: 'read' }),
                     },
                 },
             ];
@@ -95,7 +94,7 @@ export function getExampleFromSchema(args: {
  * Get the examples from a media type object.
  */
 export function getExamples(props: {
-    mediaTypeObject: OpenAPIV3.MediaTypeObject;
+    mediaTypeObject: OpenAPIMediaTypeWithItems;
     mediaType: string;
     context: OpenAPIContext;
 }) {

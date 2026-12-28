@@ -1,21 +1,29 @@
 import clsx from 'classnames';
 import type { CSSProperties } from 'react';
 
-import type { OpenAPICustomBadge, OpenAPICustomOperationProperties } from '@gitbook/openapi-parser';
+import type { OpenAPICustomBadge } from '@gitbook/openapi-parser';
+
+import type { OpenAPIOperationData } from '../types';
 
 // Excludes `;` and `:`, so a color from the spec can't add declarations to the inline style.
 const SAFE_COLOR_REGEX = /^[\w\s#%.,()/+-]+$/;
 
 /**
- * Read the `x-badges` extension of an operation, dropping the entries without a name.
+ * Get the badges of an operation, from its tags and its `x-badges` extension.
+ * Entries of `x-badges` without a name are dropped, and the others replace a tag with the same name.
  */
 export function getOperationBadges(
-    operation: OpenAPICustomOperationProperties
+    data: Pick<OpenAPIOperationData, 'operation' | 'tagBadges'>
 ): OpenAPICustomBadge[] {
-    const badges: unknown = operation['x-badges'];
-    return Array.isArray(badges)
-        ? badges.filter((badge) => typeof badge?.name === 'string' && badge.name.trim())
+    const entries: unknown = data.operation['x-badges'];
+    const badges: OpenAPICustomBadge[] = Array.isArray(entries)
+        ? entries.filter((badge) => typeof badge?.name === 'string' && badge.name.trim())
         : [];
+    const tagBadges = (data.tagBadges ?? []).filter(
+        ({ name }) => !badges.some((badge) => badge.name === name)
+    );
+
+    return [...tagBadges, ...badges];
 }
 
 export function OpenAPIBadge(props: { badge: OpenAPICustomBadge }) {
