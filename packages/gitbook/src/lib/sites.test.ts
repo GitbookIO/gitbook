@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 
 import type {
     RevisionPageDocument,
+    SiteCustomizationSettings,
     SiteExternalLink,
     SiteSection,
     SiteSectionGroup,
@@ -16,6 +17,7 @@ import {
     findSiteSpaceBy,
     getFallbackSiteSpacePath,
     getLinkerForSiteSpace,
+    getLocalizedSuggestions,
     getSiteStructureSections,
     getSiteSpacePagePaths,
     isOnNonDefaultVersion,
@@ -309,5 +311,31 @@ describe('getFallbackSiteSpacePath', () => {
             structure: [defaultVariant, translationVariant],
         });
         expect(getFallbackSiteSpacePath(withoutSections, translationVariant)).toBe('landing-page');
+    });
+});
+
+describe('getLocalizedSuggestions', () => {
+    function makeAI(suggestions: string[], localizedSuggestions?: object) {
+        return { suggestions, localizedSuggestions } as unknown as SiteCustomizationSettings['ai'];
+    }
+
+    it('replaces the default list with the one for the language', () => {
+        const ai = makeAI(['One', 'Two'], { fr: ['Un'] });
+        expect(getLocalizedSuggestions(ai, TranslationLanguage.Fr)).toEqual(['Un']);
+    });
+
+    it('uses the language list when there are no default questions', () => {
+        const ai = makeAI([], { fr: ['Un'] });
+        expect(getLocalizedSuggestions(ai, TranslationLanguage.Fr)).toEqual(['Un']);
+    });
+
+    it('falls back to the default list', () => {
+        for (const localized of [undefined, {}, { fr: [] }, { es: ['Uno'] }]) {
+            const ai = makeAI(['One'], localized);
+            expect(getLocalizedSuggestions(ai, TranslationLanguage.Fr)).toEqual(['One']);
+        }
+        expect(getLocalizedSuggestions(makeAI(['One'], { fr: ['Un'] }), undefined)).toEqual([
+            'One',
+        ]);
     });
 });

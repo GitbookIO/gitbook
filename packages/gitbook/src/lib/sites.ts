@@ -9,6 +9,7 @@ import type {
     SiteSpace,
     SiteStructure,
     TranslationLanguage,
+    SiteCustomizationSettings,
 } from '@gitbook/api';
 
 import { type GitBookLinker, linkerWithDirectPagePaths } from './links';
@@ -488,6 +489,24 @@ export function getLocalizedDescription(
  */
 export function getSiteDescription(context: GitBookSiteContext): string | undefined {
     return getLocalizedDescription(context.customization, context.locale);
+}
+
+/**
+ * Get the AI assistant's suggested questions, in the language of the current site space.
+ * A language with its own questions replaces the whole default list.
+ */
+export function getLocalizedSuggestions(
+    ai: SiteCustomizationSettings['ai'],
+    currentLanguage: TranslationLanguage | undefined
+): string[] | undefined {
+    if (currentLanguage) {
+        // @ts-expect-error -- `localizedSuggestions` isn't in the pinned @gitbook/api yet; remove when bumping it.
+        const localized: string[] | undefined = ai.localizedSuggestions?.[currentLanguage];
+        if (localized?.length) {
+            return localized;
+        }
+    }
+    return ai.suggestions;
 }
 
 /**

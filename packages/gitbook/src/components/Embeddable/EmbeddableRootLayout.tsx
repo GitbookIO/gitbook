@@ -21,6 +21,7 @@ import {
 import type { VisitorAuthClaims } from '@/lib/adaptive';
 import type { GitBookSiteContext } from '@/lib/context';
 import { getEmbeddableBaseURL, resolveEmbeddableTheme } from '@/lib/embeddable';
+import { getLocalizedSuggestions } from '@/lib/sites';
 
 type EmbeddableRootLayoutProps = {
     context: GitBookSiteContext;
@@ -67,7 +68,7 @@ export async function EmbeddableRootLayout({
                 <EmbeddableThemeSync forcedTheme={rememberedTheme} />
                 <EmbeddableAIContextProvider
                     aiMode={context.customization.ai.mode}
-                    suggestions={context.customization.ai.suggestions}
+                    suggestions={getLocalizedSuggestions(context.customization.ai, context.locale)}
                     trademark={context.customization.trademark.enabled}
                 >
                     <SpaceLayoutServerContext
