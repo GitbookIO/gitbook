@@ -11,8 +11,6 @@ import {
     useRef,
 } from 'react';
 
-import type { OpenAPIV3_1 } from '@gitbook/openapi-parser';
-
 import type { OpenAPIClientContext } from './context';
 import { useOpenAPIOperationContext } from './OpenAPIOperationContext';
 import { useOpenAPIPrefillContext } from './OpenAPIPrefillContextProvider';
@@ -35,7 +33,7 @@ export type ScalarRuntime = {
 };
 
 export type ScalarApiModalProps = {
-    method: OpenAPIV3_1.HttpMethods;
+    method: string;
     path: string;
     securities: OpenAPIOperationData['securities'];
     servers: OpenAPIOperationData['servers'];
@@ -77,7 +75,7 @@ export function ScalarApiModal(props: ScalarApiModalProps) {
                 ...prefillConfig,
                 proxyUrl: withProxy ? context.proxyUrl : undefined,
             }}
-            initialRequest={{ method: toScalarHttpMethod(method), path }}
+            initialRequest={{ method: method.toUpperCase(), path }}
         >
             <ScalarModalController
                 method={method}
@@ -91,7 +89,7 @@ export function ScalarApiModal(props: ScalarApiModalProps) {
 }
 
 function ScalarModalController(props: {
-    method: OpenAPIV3_1.HttpMethods;
+    method: string;
     path: string;
     controllerRef: Ref<ScalarModalControllerRef>;
     runtime: ScalarRuntime;
@@ -105,7 +103,7 @@ function ScalarModalController(props: {
         if (openScalarClient) {
             return () => {
                 openScalarClient({
-                    method: toScalarHttpMethod(method),
+                    method: method.toUpperCase(),
                     path,
                     _source: 'gitbook',
                 });
@@ -132,8 +130,4 @@ function ScalarModalController(props: {
     }, [openClient]);
 
     return null;
-}
-
-function toScalarHttpMethod<T extends OpenAPIV3_1.HttpMethods>(method: T): Uppercase<T> {
-    return method.toUpperCase() as Uppercase<T>;
 }

@@ -33,6 +33,12 @@ export interface CodeSampleGenerator {
     generate: (operation: CodeSampleInput) => string;
 }
 
+// Methods with a `requests` function of the same name. Others go through `requests.request`.
+const PYTHON_REQUESTS_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'HEAD', 'PATCH'];
+
+// Methods accepted by `-Method`. Others need `-CustomMethod`.
+const POWERSHELL_METHODS = [...PYTHON_REQUESTS_METHODS, 'TRACE'];
+
 export const codeSampleGenerators: CodeSampleGenerator[] = [
     {
         id: 'http',
@@ -174,7 +180,12 @@ ${hostLine}${headerString}${bodyString}`;
                 }
             }
 
-            code += `response = requests.${method.toLowerCase()}(\n`;
+            if (PYTHON_REQUESTS_METHODS.includes(method.toUpperCase())) {
+                code += `response = requests.${method.toLowerCase()}(\n`;
+            } else {
+                code += 'response = requests.request(\n';
+                code += indent(`"${method.toUpperCase()}",\n`, 4);
+            }
             code += indent(`"${origin}${path}",\n`, 4);
 
             if (headers && Object.keys(headers).length > 0) {
@@ -202,9 +213,12 @@ ${hostLine}${headerString}${bodyString}`;
         syntax: 'powershell',
         generate: ({ method, url: { origin, path }, headers = {}, body }) => {
             const { 'Content-Type': contentType, ...otherHeaders } = headers;
+            const methodParameter = POWERSHELL_METHODS.includes(method.toUpperCase())
+                ? '-Method'
+                : '-CustomMethod';
             const parameters = [
                 `-Uri ${quotePowerShell(`${origin}${path}`)}`,
-                `-Method ${method.toUpperCase()}`,
+                `${methodParameter} ${method.toUpperCase()}`,
             ];
             let code = '';
 

@@ -1,13 +1,14 @@
-import type {
-    Filesystem,
-    OpenAPIV3,
-    OpenAPIV3_1,
-    OpenAPIV3xDocument,
+import {
+    type Filesystem,
+    type OpenAPIV3,
+    type OpenAPIV3_1,
+    type OpenAPIV3xDocument,
+    getPathItemOperation,
 } from '@gitbook/openapi-parser';
 
 import { dereferenceFilesystem } from './dereference';
 import type { OpenAPIOperationData, OpenAPISecurityScope } from './types';
-import { checkIsReference, isHttpMethod, readMcpUrl } from './utils';
+import { checkIsReference, readMcpUrl } from './utils';
 
 export { fromJSON, toJSON } from 'flatted';
 
@@ -173,20 +174,8 @@ function getOperationByPathAndMethod(
     path: string,
     method: string
 ): OpenAPIV3.OperationObject | null {
-    // Types are buffy for OpenAPIV3_1.OperationObject, so we use v3
-    const pathObject = getPathObject(schema, path);
-    if (!pathObject) {
-        return null;
-    }
-    const normalizedMethod = method.toLowerCase();
-    if (!isHttpMethod(normalizedMethod)) {
-        return null;
-    }
-    const operation = pathObject[normalizedMethod];
-    if (!operation || typeof operation !== 'object' || Array.isArray(operation)) {
-        return null;
-    }
-    return operation;
+    const pathItem = getPathObject(schema, path);
+    return pathItem ? getPathItemOperation({ pathItem, method }) : null;
 }
 
 /**
