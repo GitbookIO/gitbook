@@ -190,7 +190,7 @@ button.openapi-mcp {
        down with a small gap beneath the bar. The max-height subtracts that same 4rem top offset plus a
        1.5rem bottom margin. On mobile (single column) it flows normally, each block bounded by max-h-96, so
        the response isn't crammed into the viewport. */
-    --openapi-preview-height: calc(100vh - var(--toc-top-offset) - 5.5rem);
+    --openapi-preview-height: calc(100vh - var(--toc-top-offset, 4rem) - 5.5rem);
     @apply flex flex-col flex-1 scroll-mt-4 lg:sticky lg:self-start lg:max-h-(--openapi-preview-height) lg:top-[calc(var(--toc-top-offset)+4rem)];
 }
 
