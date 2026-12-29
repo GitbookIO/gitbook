@@ -1,4 +1,4 @@
-import type { ApiClientConfiguration } from '@scalar/types';
+import type { ApiClientOptions } from '@scalar/api-client/modal';
 
 import { ExpressionRuntime, type TemplatePart, parseTemplate } from '@gitbook/expr';
 import type { OpenAPIV3 } from '@gitbook/openapi-parser';
@@ -11,8 +11,8 @@ import type {
 } from '../types';
 
 export interface TryItPrefillConfiguration {
-    authentication?: ApiClientConfiguration['authentication'];
-    servers?: ApiClientConfiguration['servers'];
+    authentication?: ApiClientOptions['authentication'];
+    servers?: ApiClientOptions['servers'];
 }
 
 export const PREFILL_CUSTOM_PROPERTY = 'x-gitbook-prefill';
@@ -74,9 +74,11 @@ export function resolveTryItPrefillForOperation(args: {
 function resolveTryItPrefillAuthForOperationSecurities(args: {
     securities: OpenAPIOperationData['securities'];
     resolveTryItPrefillExpression?: (expr: string) => string | undefined;
-}): ApiClientConfiguration['authentication'] | undefined {
+}): ApiClientOptions['authentication'] | undefined {
     const { securities, resolveTryItPrefillExpression } = args;
-    const prefillAuthConfig: ApiClientConfiguration['authentication']['securitySchemes'] = {};
+    const prefillAuthConfig: NonNullable<
+        NonNullable<ApiClientOptions['authentication']>['securitySchemes']
+    > = {};
 
     for (const [schemeName, security] of Object.values(securities)) {
         const resolvedPrefill = security[PREFILL_CUSTOM_PROPERTY]
@@ -105,7 +107,7 @@ function resolveTryItPrefillAuthForOperationSecurities(args: {
             case 'apiKey': {
                 prefillAuthConfig[schemeName] = {
                     name: security.name,
-                    in: security.in,
+                    in: security.in as 'header' | 'query' | 'cookie',
                     value: tryitPrefillAuthValue,
                 };
                 break;
@@ -128,9 +130,9 @@ function resolveTryItPrefillAuthForOperationSecurities(args: {
 function resolveTryItPrefillServersForOperationServers(args: {
     servers: OpenAPIOperationData['servers'];
     resolveTryItPrefillExpression?: (expr: string) => string | undefined;
-}): ApiClientConfiguration['servers'] | undefined {
+}): ApiClientOptions['servers'] | undefined {
     const { servers, resolveTryItPrefillExpression } = args;
-    const resolvedServers: ApiClientConfiguration['servers'] = [];
+    const resolvedServers: NonNullable<ApiClientOptions['servers']> = [];
 
     for (const server of servers) {
         // Url-level prefill

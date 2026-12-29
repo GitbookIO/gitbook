@@ -190,7 +190,8 @@ button.openapi-mcp {
        down with a small gap beneath the bar. The max-height subtracts that same 4rem top offset plus a
        1.5rem bottom margin. On mobile (single column) it flows normally, each block bounded by max-h-96, so
        the response isn't crammed into the viewport. */
-    @apply flex flex-col flex-1 scroll-mt-4 lg:sticky lg:self-start lg:max-h-[calc(100vh-var(--toc-top-offset)-5.5rem)] lg:top-[calc(var(--toc-top-offset)+4rem)];
+    --openapi-preview-height: calc(100vh - var(--toc-top-offset, 4rem) - 5.5rem);
+    @apply flex flex-col flex-1 scroll-mt-4 lg:sticky lg:self-start lg:max-h-(--openapi-preview-height) lg:top-[calc(var(--toc-top-offset)+4rem)];
 }
 
 .openapi-column-preview-body {
@@ -210,6 +211,10 @@ button.openapi-mcp {
 
 .openapi-schema-root-description.openapi-markdown {
     @apply prose-sm text-balance mt-1.5 text-[0.813rem]! text-tint overflow-hidden font-normal! select-text [&_strong]:font-semibold [&_strong]:text-inherit;
+}
+
+.openapi-schema-item-label {
+    @apply mt-1.5 text-[0.813rem] text-tint;
 }
 
 .openapi-section-schemas > .openapi-section-body > .openapi-schema-root-description {
@@ -570,9 +575,9 @@ button.openapi-mcp {
     @apply border shrink min-h-32 overflow-hidden rounded-corners:rounded-xl circular-corners:rounded-2xl straight-corners:rounded-xs bg-tint-subtle theme-muted:bg-tint-base theme-bold-tint:bg-tint-base border-tint-subtle depth-subtle:shadow-sm;
 }
 
-/* The code sample stays at full height; only the response example shrinks/scrolls to fit the viewport */
+/* Only the response example shrinks, so the code sample leaves it 12rem (plus the gap), or half of a very short preview */
 .openapi-codesample {
-    @apply shrink-0 lg:max-h-96;
+    @apply shrink-0 lg:max-h-[min(24rem,max(var(--openapi-preview-height)/2,var(--openapi-preview-height)-13rem))];
 }
 
 .openapi-response-examples-panel {

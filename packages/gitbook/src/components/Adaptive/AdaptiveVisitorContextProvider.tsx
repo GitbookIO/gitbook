@@ -104,7 +104,7 @@ export function AdaptiveVisitorContextProvider(
         <AdaptiveVisitorContext.Provider value={getAdaptiveVisitorClaims}>
             <AdaptiveVisitorAsyncContext.Provider value={loadAdaptiveVisitorClaims}>
                 <OpenAPIPrefillContextProvider
-                    getPrefillInputContextData={getAdaptiveVisitorClaims}
+                    getPrefillInputContextData={loadAdaptiveVisitorClaims}
                 >
                     {children}
                 </OpenAPIPrefillContextProvider>
