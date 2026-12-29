@@ -1,34 +1,21 @@
 'use client';
 
-import * as React from 'react';
-import { type ComponentType, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import * as ReactJSXRuntime from 'react/jsx-runtime';
-
-import type { OpenAPIV3_1 } from '@gitbook/openapi-parser';
+import { useEffect, useRef, useState } from 'react';
 
 import type { OpenAPIClientContext } from './context';
-import type {
-    ScalarApiModalProps,
-    ScalarModalControllerRef,
-    ScalarRuntime,
-} from './ScalarApiModal';
+import { useOpenAPIOperationContext } from './OpenAPIOperationContext';
+import { useOpenAPIPrefillContext } from './OpenAPIPrefillContextProvider';
+import type { ScalarRuntime } from './openScalarClient';
 import { t } from './translate';
 import type { OpenAPIOperationData } from './types';
 
 let scalarRuntimePromise: Promise<ScalarRuntime> | null = null;
 
-/** Everything needed to render the client, none of it in the initial bundle. */
-type ScalarClient = {
-    runtime: ScalarRuntime;
-    Modal: ComponentType<ScalarApiModalProps>;
-};
-
 /**
  * Button which launches the Scalar API Client
  */
 export function ScalarApiButton(props: {
-    method: OpenAPIV3_1.HttpMethods;
+    method: string;
     path: string;
     securities: OpenAPIOperationData['securities'];
     servers: OpenAPIOperationData['servers'];
@@ -37,10 +24,45 @@ export function ScalarApiButton(props: {
     context: OpenAPIClientContext;
 }) {
     const { method, path, securities, servers, specUrl, withProxy, context } = props;
-    const [isOpen, setIsOpen] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
-    const [client, setClient] = useState<ScalarClient | null>(null);
-    const controllerRef = useRef<ScalarModalControllerRef>(null);
+    const getPrefillInputContextData = useOpenAPIPrefillContext();
+    const { onOpenClient } = useOpenAPIOperationContext();
+
+    // The client lives outside of React: it must not stay, or open, over the next page.
+    const mountRef = useRef(new AbortController());
+    useEffect(() => {
+        const mount = new AbortController();
+        mountRef.current = mount;
+        return () => mount.abort();
+    }, []);
+
+    const openClient = async () => {
+        const { signal } = mountRef.current;
+        setIsLoading(true);
+        try {
+            // None of it is in the initial bundle.
+            const [runtime, { openScalarClient }, prefillInputContext] = await Promise.all([
+                loadScalarRuntime(context.scalarRuntimeURL),
+                import('./openScalarClient'),
+                getPrefillInputContextData(),
+            ]);
+            await openScalarClient({
+                runtime,
+                operation: { method, path, securities, servers },
+                specUrl,
+                proxyUrl: withProxy ? context.proxyUrl : undefined,
+                prefillInputContext,
+                signal,
+            });
+            if (!signal.aborted) {
+                onOpenClient({ method, path });
+            }
+        } catch (error) {
+            console.error('Unable to load the Scalar API client', error);
+        } finally {
+            setIsLoading(false);
+        }
+    };
 
     return (
         <div className="scalar scalar-activate">
@@ -48,20 +70,7 @@ export function ScalarApiButton(props: {
                 type="button"
                 className="scalar-activate-button button"
                 aria-busy={isLoading}
-                onClick={() => {
-                    controllerRef.current?.openClient?.();
-                    setIsOpen(true);
-                    if (!client) {
-                        setIsLoading(true);
-                        loadScalarClient(context.scalarRuntimeURL)
-                            .then(setClient)
-                            .catch((error) => {
-                                console.error('Unable to load the Scalar API client', error);
-                                setIsOpen(false);
-                                setIsLoading(false);
-                            });
-                    }
-                }}
+                onClick={openClient}
             >
                 {t(context.translation, 'test_it')}
                 {isLoading ? (
@@ -102,49 +111,14 @@ export function ScalarApiButton(props: {
                     </svg>
                 )}
             </button>
-
-            {isOpen &&
-                client &&
-                createPortal(
-                    <client.Modal
-                        controllerRef={controllerRef}
-                        method={method}
-                        path={path}
-                        securities={securities}
-                        servers={servers}
-                        specUrl={specUrl}
-                        withProxy={withProxy}
-                        context={context}
-                        runtime={client.runtime}
-                        onReady={() => setIsLoading(false)}
-                    />,
-                    document.body
-                )}
         </div>
     );
 }
 
-/** Fetch the modal chunk and the Scalar runtime in parallel. */
-async function loadScalarClient(runtimeURL: string): Promise<ScalarClient> {
-    const [runtime, mod] = await Promise.all([
-        loadScalarRuntime(runtimeURL),
-        import('./ScalarApiModal'),
-    ]);
-
-    return { runtime, Modal: mod.ScalarApiModal };
-}
-
 async function loadScalarRuntime(runtimeURL: string): Promise<ScalarRuntime> {
-    if (!scalarRuntimePromise) {
-        Object.assign(globalThis, {
-            __gitbookScalarReact: React,
-            __gitbookScalarJSXRuntime: ReactJSXRuntime,
-        });
-        scalarRuntimePromise = import(/* webpackIgnore: true */ runtimeURL).catch((error) => {
-            scalarRuntimePromise = null;
-            throw error;
-        });
-    }
-
-    return scalarRuntimePromise;
+    scalarRuntimePromise ??= import(/* webpackIgnore: true */ runtimeURL).catch((error) => {
+        scalarRuntimePromise = null;
+        throw error;
+    });
+    return scalarRuntimePromise as Promise<ScalarRuntime>;
 }

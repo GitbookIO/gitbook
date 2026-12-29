@@ -571,11 +571,6 @@ const testCases: TestsCase[] = [
         contentBaseURL: 'https://help.blotato.com',
         tests: [{ name: 'Home', url: '/', run: waitForCookiesDialog }],
     },
-    {
-        name: 'docs.acestudio.ai',
-        contentBaseURL: 'https://docs.acestudio.ai',
-        tests: [{ name: 'Home', url: '/' }],
-    },
 ];
 
 runTestCases(testCases);

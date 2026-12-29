@@ -15,6 +15,7 @@ import { ScalarApiButton } from './ScalarApiButton';
 import { stringifyOpenAPI } from './stringifyOpenAPI';
 import type { OpenAPIOperationData, OpenAPIServerWithCustomProperties } from './types';
 import { mergeHeaders } from './util/headers';
+import { generateEncodedParameterContent } from './util/parameter-content';
 import {
     extractOrigin,
     getAllServerOrigins,
@@ -28,7 +29,7 @@ import {
     resolvePrefillCodePlaceholderFromSecurityScheme,
     resolveURLWithPrefillCodePlaceholdersFromServer,
 } from './util/tryit-prefill';
-import { checkIsReference, extractOperationSecurityInfo, isHttpMethod } from './utils';
+import { checkIsReference, extractOperationSecurityInfo } from './utils';
 
 const CUSTOM_CODE_SAMPLES_KEYS = ['x-custom-examples', 'x-code-samples', 'x-codeSamples'] as const;
 
@@ -113,6 +114,7 @@ function generateCodeSamples(props: {
     const { data, context, server } = props;
 
     const searchParams = new URLSearchParams();
+    const encodedParams: string[] = [];
     const headersObject: { [k: string]: string } = {};
 
     // The parser can sometimes returns invalid parameters (an object instead of an array).
@@ -141,7 +143,14 @@ function generateCodeSamples(props: {
                     param.name,
                     String(Array.isArray(example) ? example[0] : example)
                 );
+            } else if (param.content && param.name) {
+                const content = generateEncodedParameterContent(param);
+                if (content !== undefined) {
+                    encodedParams.push(`${encodeURIComponent(param.name)}=${content}`);
+                }
             }
+        } else if (param.in === 'querystring' && param.required) {
+            encodedParams.push(generateEncodedParameterContent(param) ?? '');
         }
     });
 
@@ -150,7 +159,8 @@ function generateCodeSamples(props: {
         : undefined;
 
     const serverUrlParts = resolveServerUrlParts(server);
-    const operationPath = data.path + (searchParams.size ? `?${searchParams.toString()}` : '');
+    const query = [searchParams.toString(), ...encodedParams].filter(Boolean).join('&');
+    const operationPath = data.path + (query ? `?${query}` : '');
     const pathWithServer = serverUrlParts.path + operationPath;
     const getCodeSampleUrl = (generator: CodeSampleGenerator) => {
         if (serverUrlParts.prefillUrl) {
@@ -190,6 +200,7 @@ function generateCodeSamples(props: {
                     }),
                     examples: generateMediaTypeExamples(mediaTypeObject, {
                         mode: 'write',
+                        mediaType,
                     }).map((example) => ({
                         example,
                         element: context.renderCodeBlock({
@@ -197,6 +208,7 @@ function generateCodeSamples(props: {
                                 url,
                                 method: data.method,
                                 body: example.value,
+                                isBodySerialized: example.isSerialized,
                                 headers: mediaTypeHeaders,
                             }),
                             syntax: generator.syntax,
@@ -267,11 +279,9 @@ function OpenAPICodeSampleFooter(props: {
     // Check if any server has a host that can be used in an HTTP request
     const hasValidHost = hasValidServerHost(servers);
 
-    if (hideTryItPanel && !hasMultipleMediaTypes) {
-        return null;
-    }
+    const canTryIt = !hideTryItPanel && hasValidHost;
 
-    if (!isHttpMethod(method) || (!hasMultipleMediaTypes && !hasValidHost)) {
+    if (!canTryIt && !hasMultipleMediaTypes) {
         return null;
     }
 
@@ -288,7 +298,7 @@ function OpenAPICodeSampleFooter(props: {
             ) : (
                 <span />
             )}
-            {!hideTryItPanel && hasValidHost && specUrl && (
+            {canTryIt && specUrl && (
                 <ScalarApiButton
                     context={resolveScalarClientContext(context, servers, specUrl)}
                     withProxy={Boolean(data.operation['x-enable-proxy'] ?? data['x-enable-proxy'])}

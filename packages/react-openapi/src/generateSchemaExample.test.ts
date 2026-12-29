@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 
 import type { OpenAPIV3 } from '@gitbook/openapi-parser';
 
-import { generateSchemaExample } from './generateSchemaExample';
+import { generateMediaTypeExamples, generateSchemaExample } from './generateSchemaExample';
 
 describe('generateSchemaExample', () => {
     it('sets example values', () => {
@@ -27,6 +27,20 @@ describe('generateSchemaExample', () => {
                 enum: ['available', 'pending', 'sold'],
             })
         ).toBe('available');
+    });
+
+    it('uses the const value', () => {
+        expect(generateSchemaExample({ type: 'string', const: 'add' })).toBe('add');
+    });
+
+    it('writes the JSON document held by a string', () => {
+        expect(
+            generateSchemaExample({
+                type: 'string',
+                contentMediaType: 'application/json',
+                contentSchema: { type: 'object', properties: { id: { type: 'integer' } } },
+            })
+        ).toBe('{"id":1}');
     });
 
     it('uses "text" as a fallback for strings', () => {
@@ -1123,5 +1137,95 @@ describe('generateSchemaExample', () => {
         expect(result).toHaveProperty('discriminator');
         expect(result).toHaveProperty('bar');
         expect(result).toHaveProperty('baz');
+    });
+});
+
+describe('generateMediaTypeExamples', () => {
+    it('writes an item of a stream', () => {
+        expect(
+            generateMediaTypeExamples(
+                { itemSchema: { type: 'object', properties: { data: { type: 'string' } } } },
+                { mediaType: 'text/event-stream' }
+            )
+        ).toEqual([{ summary: 'default', value: 'data: text', isSerialized: true }]);
+    });
+
+    it('writes the kind of XML node each schema asks for', () => {
+        const [example] = generateMediaTypeExamples(
+            {
+                schema: {
+                    type: 'object',
+                    xml: { name: 'pet' },
+                    properties: {
+                        id: { type: 'integer', xml: { nodeType: 'attribute' } },
+                        legacy: { type: 'integer', xml: { attribute: true } },
+                        tags: {
+                            type: 'array',
+                            xml: { nodeType: 'element' },
+                            items: { type: 'string' },
+                        },
+                        empty: {
+                            type: 'object',
+                            properties: { id: { type: 'integer', xml: { nodeType: 'attribute' } } },
+                        },
+                        group: {
+                            type: 'object',
+                            xml: { nodeType: 'none' },
+                            properties: { inner: { type: 'string' } },
+                        },
+                        note: { type: 'string', example: '<b>', xml: { nodeType: 'cdata' } },
+                    },
+                },
+            },
+            { mediaType: 'application/xml' }
+        );
+        expect(example?.isSerialized).toBe(true);
+        expect(example?.value.replace(/\n\t*/g, '')).toBe(
+            '<?xml version="1.0"?><pet id="1" legacy="1"><tags><tags>text</tags></tags><empty id="1"/><inner>text</inner><![CDATA[<b>]]></pet>'
+        );
+    });
+
+    it.each([
+        ['a string', { type: 'string', example: '<user><id>1</id></user>' }],
+        ['its root', { type: 'object', xml: { name: 'user' }, example: { user: { id: 1 } } }],
+        ['an unnamed root', { type: 'object', example: { user: { id: 1 } } }],
+        ['its content', { type: 'object', xml: { name: 'user' }, example: { id: 1 } }],
+    ] as [string, OpenAPIV3.SchemaObject][])(
+        'writes the root element of an XML example given as %s once',
+        (_name, schema) => {
+            const [example] = generateMediaTypeExamples(
+                { schema },
+                { mediaType: 'application/xml' }
+            );
+            expect(example?.value.replace('<?xml version="1.0"?>', '').replace(/\n\t*/g, '')).toBe(
+                '<user><id>1</id></user>'
+            );
+        }
+    );
+
+    it('keeps the XML element of a property named like the root', () => {
+        const [example] = generateMediaTypeExamples(
+            {
+                schema: {
+                    type: 'object',
+                    xml: { name: 'user' },
+                    properties: { user: { type: 'string' } },
+                    example: { user: 'a' },
+                },
+            },
+            { mediaType: 'application/xml' }
+        );
+        expect(example?.value.replace(/\n\t*/g, '')).toBe(
+            '<?xml version="1.0"?><user><user>a</user></user>'
+        );
+    });
+
+    it('writes the first items of an array from their own schema', () => {
+        expect(
+            generateSchemaExample({
+                type: 'array',
+                prefixItems: [{ type: 'string' }, { type: 'integer' }],
+            })
+        ).toEqual(['text', 1]);
     });
 });
