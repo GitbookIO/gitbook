@@ -15,12 +15,14 @@ const TRAILING_SLASH_REDIRECT_CACHE_CONTROL = 'private, max-age=86400';
 /**
  * Normalize the URL in a request before the lookup. Returns an error response if it is invalid,
  * or a redirect to the normalized URL if it can be built from the request URL.
+ * In `url` mode the redirect stays on the origin of `requestURL`: the host is only known to be a site
+ * after the lookup.
  */
 export function normalizeRequestURL(
     url: URL,
-    mode: 'url' | 'url-host',
-    method: string
+    options: { mode: 'url' | 'url-host'; method: string; requestURL: URL }
 ): Response | { isNormalized: boolean } {
+    const { mode, method, requestURL } = options;
     let normalizedURL: URL;
     try {
         normalizedURL = normalizeURL(url);
@@ -32,6 +34,7 @@ export function normalizeRequestURL(
     const isNormalized = normalizedURL.toString() === url.toString();
     // A proxied site's public URL is only known after the lookup, which redirects to the canonical URL.
     if (!isNormalized && !(mode !== 'url' && isProxyRequest(url))) {
+        const location = mode === 'url' ? getURLModeURL(normalizedURL, requestURL) : normalizedURL;
         const normalizedMethod = method.toUpperCase();
         if (
             (normalizedMethod === 'GET' || normalizedMethod === 'HEAD') &&
@@ -46,16 +49,23 @@ export function normalizeRequestURL(
             return new Response(null, {
                 status: 308,
                 headers: {
-                    location: normalizedURL.toString(),
+                    location: location.toString(),
                     'cache-control': cacheControl,
                 },
             });
         }
 
-        return Response.redirect(normalizedURL.toString(), 302);
+        return Response.redirect(location.toString(), 302);
     }
 
     return { isNormalized };
+}
+
+/**
+ * Get the `/url/:url` version of a site URL, on the origin of the request.
+ */
+export function getURLModeURL(url: URL, requestURL: URL): URL {
+    return new URL(`/url/${url.host}${url.pathname}${url.search}`, requestURL);
 }
 
 function isTrailingSlashOnly(url: URL, normalizedURL: URL): boolean {

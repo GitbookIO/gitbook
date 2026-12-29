@@ -629,6 +629,74 @@ describe('Trailing-slash normalization middleware', () => {
     });
 });
 
+describe('URL normalization on the main host', () => {
+    const ORIGIN = 'https://app.example.com';
+    let hostSpy: ReturnType<typeof spyOn>;
+
+    beforeEach(() => {
+        hostSpy = spyOn(env, 'isGitBookHostURL').mockReturnValue(true);
+    });
+    afterEach(() => hostSpy.mockRestore());
+
+    it.each([
+        ['GET', 308, 'private, max-age=86400'],
+        ['HEAD', 308, 'private, max-age=86400'],
+        ['POST', 302, null],
+    ])('redirects a trailing slash on the current origin for %s', async (method, status, cache) => {
+        const response = await middleware(
+            new NextRequest(`${ORIGIN}/url/docs.example.com/page/`, { method })
+        );
+
+        expect(response.headers.get('location')).toBe(`${ORIGIN}/url/docs.example.com/page`);
+        expect(response.status).toBe(status);
+        expect(response.headers.get('cache-control')).toBe(cache);
+    });
+
+    it('keeps content redirects on the current origin', async () => {
+        fetchSpy.mockResolvedValueOnce(
+            Response.json({ target: 'content', redirect: 'https://docs.example.com/new' })
+        );
+        const response = await middleware(
+            new NextRequest(`${ORIGIN}/url/docs.example.com/old?a=1`)
+        );
+
+        expect(response.headers.get('location')).toBe(`${ORIGIN}/url/docs.example.com/new?a=1`);
+    });
+
+    it.each([
+        ['double encoding', 'docs.example.com/p%2561ge', 'docs.example.com/page'],
+        ['encoded slash', 'docs.example.com/page%2f', 'docs.example.com/page'],
+        ['encoded backslashes', 'docs.example.com/%5c%5ca/b', 'docs.example.com/a/b'],
+        ['duplicate slashes', 'docs.example.com//a//b', 'docs.example.com/a/b'],
+        ['query', 'docs.example.com/p%61ge?a=1&b=%2F', 'docs.example.com/page?a=1&b=%2F'],
+        ['userinfo', 'user:pass@docs.example.com/p%61ge', 'docs.example.com/page'],
+        ['port', 'docs.example.com:8443/p%61ge', 'docs.example.com:8443/page'],
+        ['mixed-case host', 'DOCS.Example.com/P%61ge', 'docs.example.com/Page'],
+        ['IDN host', 'b%C3%BCcher.example/p%61ge', 'xn--bcher-kva.example/page'],
+        [
+            'revision',
+            'docs.example.com/~/revisions/rev_1/p%61ge',
+            'docs.example.com/~/revisions/rev_1/page',
+        ],
+    ])('stays on the current origin: %s', async (_name, input, expected) => {
+        const response = await middleware(new NextRequest(`${ORIGIN}/url/${input}`));
+
+        expect(response.headers.get('location')).toBe(`${ORIGIN}/url/${expected}`);
+        expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('responds 404 after the redirect when the host is not a site', async () => {
+        fetchSpy.mockImplementation(async () =>
+            Response.json({ error: { code: 404, message: 'Not found' } }, { status: 404 })
+        );
+        const redirect = await middleware(new NextRequest(`${ORIGIN}/url/unknown.example/p%61ge`));
+        const response = await middleware(new NextRequest(redirect.headers.get('location') ?? ''));
+
+        expect(response.status).toBe(404);
+        expect(response.headers.get('location')).toBeNull();
+    });
+});
+
 describe('Prototype safety in middleware', () => {
     it('does not crash when a page pathname matches an Object.prototype key', async () => {
         const url = new URL('https://docs.example.com/toString');
