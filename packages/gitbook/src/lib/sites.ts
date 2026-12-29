@@ -501,8 +501,7 @@ export function getLocalizedSuggestions(
     currentLanguage: TranslationLanguage | undefined
 ): string[] | undefined {
     if (currentLanguage) {
-        // @ts-expect-error -- `localizedSuggestions` isn't in the pinned @gitbook/api yet; remove when bumping it.
-        const localized: string[] | undefined = ai.localizedSuggestions?.[currentLanguage];
+        const localized = ai.localizedSuggestions?.[currentLanguage];
         if (localized) {
             return localized;
         }

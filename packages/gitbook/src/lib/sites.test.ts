@@ -315,8 +315,11 @@ describe('getFallbackSiteSpacePath', () => {
 });
 
 describe('getLocalizedSuggestions', () => {
-    function makeAI(suggestions: string[], localizedSuggestions?: object) {
-        return { suggestions, localizedSuggestions } as unknown as SiteCustomizationSettings['ai'];
+    function makeAI(
+        suggestions: string[],
+        localizedSuggestions?: Partial<SiteCustomizationSettings['ai']['localizedSuggestions']>
+    ) {
+        return { suggestions, localizedSuggestions } as SiteCustomizationSettings['ai'];
     }
 
     it('replaces the default list with the one for the language', () => {
