@@ -23,6 +23,7 @@ import { getResizedImageURL } from '@/lib/images';
 import { isMcpPageActionEnabled } from '@/lib/mcp/endpoints';
 import { removeTrailingSlash } from '@/lib/paths';
 import { isSiteIndexable } from '@/lib/seo';
+import { getLocalizedSuggestions } from '@/lib/sites';
 import { getOpenSearchURL } from '@/routes/opensearch';
 
 // Pure trackers with no visitor-facing UI, safe to load after `load` + idle. Anything not
@@ -115,7 +116,7 @@ export async function SiteLayout(props: {
             >
                 <AIContextProvider
                     aiMode={customization.ai?.mode}
-                    suggestions={context.customization.ai?.suggestions}
+                    suggestions={getLocalizedSuggestions(customization.ai, context.locale)}
                     trademark={customization.trademark.enabled}
                     greeting={aiGreeting ? { subtitle: aiGreeting } : undefined}
                     prominentButton={aiButtonStyle === 'prominent'}

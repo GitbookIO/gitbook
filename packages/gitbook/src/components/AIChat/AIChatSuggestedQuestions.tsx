@@ -14,13 +14,7 @@ export default function AIChatSuggestedQuestions(props: {
         tString(language, 'ai_chat_suggested_questions_read_next'),
         tString(language, 'ai_chat_suggested_questions_example'),
     ];
-    const suggestions = Array.from(
-        new Set(
-            configuredSuggestions && configuredSuggestions.length > 0
-                ? configuredSuggestions
-                : defaultSuggestions
-        )
-    );
+    const suggestions = Array.from(new Set(configuredSuggestions ?? defaultSuggestions));
 
     return (
         <div

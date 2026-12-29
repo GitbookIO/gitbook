@@ -161,7 +161,7 @@ export function useSearchResults(props: {
             const questions = new Set<string>();
             let recommendedQuestions: RecommendedQuestionResult[] = [];
 
-            if (suggestions && suggestions.length > 0) {
+            if (suggestions) {
                 suggestions.forEach((question) => {
                     questions.add(question);
                 });
