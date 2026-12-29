@@ -329,13 +329,20 @@ describe('getLocalizedSuggestions', () => {
         expect(getLocalizedSuggestions(ai, TranslationLanguage.Fr)).toEqual(['Un']);
     });
 
+    it('shows no questions for a language with an empty list', () => {
+        const ai = makeAI(['One'], { fr: [] });
+        expect(getLocalizedSuggestions(ai, TranslationLanguage.Fr)).toEqual([]);
+    });
+
     it('falls back to the default list', () => {
-        for (const localized of [undefined, {}, { fr: [] }, { es: ['Uno'] }]) {
+        for (const localized of [undefined, {}, { es: ['Uno'] }, { es: [] }]) {
             const ai = makeAI(['One'], localized);
             expect(getLocalizedSuggestions(ai, TranslationLanguage.Fr)).toEqual(['One']);
         }
-        expect(getLocalizedSuggestions(makeAI(['One'], { fr: ['Un'] }), undefined)).toEqual([
-            'One',
-        ]);
+        expect(getLocalizedSuggestions(makeAI(['One'], { fr: [] }), undefined)).toEqual(['One']);
+    });
+
+    it('returns nothing when no questions are configured', () => {
+        expect(getLocalizedSuggestions(makeAI([]), TranslationLanguage.Fr)).toBeUndefined();
     });
 });

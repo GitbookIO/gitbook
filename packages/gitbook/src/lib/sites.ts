@@ -493,7 +493,8 @@ export function getSiteDescription(context: GitBookSiteContext): string | undefi
 
 /**
  * Get the AI assistant's suggested questions, in the language of the current site space.
- * A language with its own questions replaces the whole default list.
+ * A language with its own list replaces the default one. An empty list means no questions,
+ * while `undefined` means none are configured and built-in ones can be shown.
  */
 export function getLocalizedSuggestions(
     ai: SiteCustomizationSettings['ai'],
@@ -502,11 +503,11 @@ export function getLocalizedSuggestions(
     if (currentLanguage) {
         // @ts-expect-error -- `localizedSuggestions` isn't in the pinned @gitbook/api yet; remove when bumping it.
         const localized: string[] | undefined = ai.localizedSuggestions?.[currentLanguage];
-        if (localized?.length) {
+        if (localized) {
             return localized;
         }
     }
-    return ai.suggestions;
+    return ai.suggestions?.length ? ai.suggestions : undefined;
 }
 
 /**
