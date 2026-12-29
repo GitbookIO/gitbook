@@ -7,6 +7,8 @@ import {
     getEffectiveArrayType,
     getSchemaTitle,
     normalizeNullableUnion,
+    resolveParameterSchema,
+    resolveResponseSummary,
 } from './utils';
 
 describe('getSchemaTitle', () => {
@@ -279,5 +281,24 @@ describe('normalizeNullableUnion', () => {
             anyOf: [{ $ref: '#/components/schemas/Foo' }],
             nullable: true,
         });
+    });
+});
+
+describe('resolveParameterSchema', () => {
+    it('should read the schema and example of a parameter described with a content', () => {
+        expect(
+            resolveParameterSchema({
+                description: 'Filter',
+                content: { 'application/json': { schema: { type: 'object' }, example: { a: 1 } } },
+            })
+        ).toMatchObject({ type: 'object', description: 'Filter', example: '{"a":1}' });
+    });
+});
+
+describe('resolveResponseSummary', () => {
+    it('should ignore an empty summary', () => {
+        expect(resolveResponseSummary({ summary: ' Created ' })).toBe('Created');
+        expect(resolveResponseSummary({ summary: ' ' })).toBeUndefined();
+        expect(resolveResponseSummary({ description: 'OK' })).toBeUndefined();
     });
 });

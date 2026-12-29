@@ -1,5 +1,38 @@
 # @gitbook/react-openapi
 
+## 3.0.0
+
+### Major Changes
+
+- cd71e61: Upgrade the "Test it" client to Scalar's v2, half the size to download, so it opens on every OpenAPI 3.2 operation: `QUERY` and `additionalOperations`, `in: querystring` and `style: cookie` parameters, `dataValue` examples and the device authorization flow.
+
+  Breaking: the module served at `scalarRuntimeURL` now exports `createApiClientModal` from `@scalar/api-client/modal` and `createWorkspaceStore` from `@scalar/workspace-store/client`.
+
+### Minor Changes
+
+- 6ae3b50: Display OpenAPI 3.2: streams described with `itemSchema`, `dataValue` and `serializedValue` examples, `additionalOperations`, `kind: badge` tags, `in: querystring` parameters, response summaries, server names, the default alternative of a discriminator, the device authorization flow, and deprecated or URI-referenced security schemes. References are resolved from `$self`.
+
+  Older specs benefit too: parameters show the value of their examples and the schema of their `content`, generated examples follow `const`, `contentSchema` and `prefixItems`, and XML request samples are valid XML.
+
+### Patch Changes
+
+- dd0abb0: Display OpenAPI 3.2 `QUERY` operations and webhooks. "Test it" is hidden on operations its client can't open: `QUERY`, `in: querystring` and `style: cookie`. Python code samples of `TRACE` operations now use a function that exists.
+- Updated dependencies [6ae3b50]
+- Updated dependencies [dd0abb0]
+  - @gitbook/openapi-parser@3.4.0
+
+## 2.0.5
+
+### Patch Changes
+
+- 9e0f13c: Add informal German (`de-informal`) interface language.
+- bdbf3fb: Display custom badges on OpenAPI operations and webhooks with the `x-badges` extension. Each badge has a `name` and an optional CSS `color`.
+- a33b065: Add PowerShell (`Invoke-RestMethod`) as a default code sample language for OpenAPI operations.
+- Updated dependencies [bdbf3fb]
+- Updated dependencies [4baa192]
+- Updated dependencies [358d264]
+  - @gitbook/openapi-parser@3.3.1
+
 ## 2.0.4
 
 ### Patch Changes

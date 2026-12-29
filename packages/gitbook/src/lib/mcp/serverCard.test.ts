@@ -57,6 +57,7 @@ function makeContext(
             urls: { login: `https://${host}/~gitbook/auth/login` },
         },
         siteSpace: { space: {}, urls: { published: `https://${host}${siteBasePath}` } },
+        visibleSiteSpaces: [],
         structure: { type: 'siteSpaces', structure: [] },
         customization: {
             ai: { mode: aiMode },

@@ -20,8 +20,6 @@ const REQUEST_HEADERS_TO_STRIP = new Set([
     'referer',
     'connection',
     'cookie',
-    'x-scalar-cookie',
-    'x-scalar-user-agent',
     'x-forwarded-for',
     'x-forwarded-host',
     'x-forwarded-proto',
@@ -33,6 +31,18 @@ const REQUEST_HEADERS_TO_STRIP = new Set([
     'x-gitbook-url',
     'x-gitbook-url-signature',
 ]);
+
+/** Headers a browser can't set, sent by Scalar under another name when using the proxy */
+const SCALAR_HEADERS = {
+    'x-scalar-cookie': 'cookie',
+    'x-scalar-user-agent': 'user-agent',
+    'x-scalar-referer': 'referer',
+    'x-scalar-date': 'date',
+    'x-scalar-dnt': 'dnt',
+} as const;
+
+/** Real method of the request, when Next.js can't route it (`QUERY`, `COPY`…) and it comes as a `POST` */
+const METHOD_HEADER = 'x-gitbook-proxy-method';
 
 /** Credential headers stripped when a redirect changes origin */
 const CROSS_ORIGIN_REDIRECT_HEADERS_TO_STRIP = ['authorization', 'proxy-authorization', 'cookie'];
@@ -176,17 +186,16 @@ export async function handleOpenAPIProxyRequest(request: NextRequest): Promise<R
         }
     }
 
-    // Scalar sends cookies via X-Scalar-Cookie when using a proxy
-    const scalarCookie = request.headers.get('x-scalar-cookie');
-    if (scalarCookie) {
-        forwardedHeaders.set('cookie', scalarCookie);
+    for (const [scalarHeader, header] of Object.entries(SCALAR_HEADERS)) {
+        const value = forwardedHeaders.get(scalarHeader);
+        forwardedHeaders.delete(scalarHeader);
+        if (value) {
+            forwardedHeaders.set(header, value);
+        }
     }
 
-    // Scalar sends user-agent via X-Scalar-User-Agent in some environments
-    const scalarUserAgent = request.headers.get('x-scalar-user-agent');
-    if (scalarUserAgent) {
-        forwardedHeaders.set('user-agent', scalarUserAgent);
-    }
+    const method = forwardedHeaders.get(METHOD_HEADER) ?? request.method;
+    forwardedHeaders.delete(METHOD_HEADER);
 
     forwardedHeaders.set('host', parsedUrl.host);
 
@@ -197,7 +206,7 @@ export async function handleOpenAPIProxyRequest(request: NextRequest): Promise<R
         const response = await fetchWithRedirectValidation(
             targetUrl,
             {
-                method: request.method,
+                method,
                 headers: forwardedHeaders,
                 body: request.body,
                 signal: controller.signal,

@@ -1,5 +1,23 @@
 # @gitbook/openapi-parser
 
+## 3.4.0
+
+### Minor Changes
+
+- 6ae3b50: Display OpenAPI 3.2: streams described with `itemSchema`, `dataValue` and `serializedValue` examples, `additionalOperations`, `kind: badge` tags, `in: querystring` parameters, response summaries, server names, the default alternative of a discriminator, the device authorization flow, and deprecated or URI-referenced security schemes. References are resolved from `$self`.
+
+  Older specs benefit too: parameters show the value of their examples and the schema of their `content`, generated examples follow `const`, `contentSchema` and `prefixItems`, and XML request samples are valid XML.
+
+- dd0abb0: Display OpenAPI 3.2 `QUERY` operations and webhooks. "Test it" is hidden on operations its client can't open: `QUERY`, `in: querystring` and `style: cookie`. Python code samples of `TRACE` operations now use a function that exists.
+
+## 3.3.1
+
+### Patch Changes
+
+- bdbf3fb: Display custom badges on OpenAPI operations and webhooks with the `x-badges` extension. Each badge has a `name` and an optional CSS `color`.
+- 4baa192: Use an OpenAPI operation's `x-page-description`, or else its description, as the meta description of its page.
+- 358d264: Skip Ajv schema validation when dynamic code generation is disallowed, such as on Cloudflare Workers.
+
 ## 3.3.0
 
 ### Minor Changes

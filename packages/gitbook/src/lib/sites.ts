@@ -102,6 +102,25 @@ export function filterSiteSpacesByLocale(
 }
 
 /**
+ * Whether the reader is on a variant other than the section's default that shares its language
+ * with another one, such as an older version reached from a search engine.
+ */
+export function isOnNonDefaultVersion(
+    siteSpace: SiteSpace,
+    siteSpaces: readonly SiteSpace[]
+): boolean {
+    return (
+        !siteSpace.default &&
+        siteSpaces.some(
+            (candidate) =>
+                candidate.id !== siteSpace.id &&
+                normalizeLanguage(candidate.space.language) ===
+                    normalizeLanguage(siteSpace.space.language)
+        )
+    );
+}
+
+/**
  * Resolve the custom home page for a site space in the current revision.
  * `pageId` isn't guaranteed to still resolve to a document (e.g. it can go stale once the target
  * page is deleted), so we fall back to `undefined` rather than throwing.

@@ -149,6 +149,10 @@ function DisclosureItem(props: {
                 aria-disabled={isDisabled}
                 onClick={toggle}
                 onKeyDown={(event) => {
+                    // Keys pressed in the media-type select bubble up here, but aren't meant for the group.
+                    if (event.target !== event.currentTarget) {
+                        return;
+                    }
                     if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault();
                         toggle();

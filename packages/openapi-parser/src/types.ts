@@ -115,6 +115,12 @@ export interface OpenAPICustomOperationProperties {
     'x-stability'?: OpenAPIStability;
 
     /**
+     * Custom badges displayed next to the deprecated and stability ones.
+     * https://redocly.com/docs/realm/content/api-docs/openapi-extensions/x-badges
+     */
+    'x-badges'?: OpenAPICustomBadge[];
+
+    /**
      * If `true`, indicates this operation is available as a tool in an MCP server.
      */
     'x-gitbook-mcp'?: boolean;
@@ -143,6 +149,18 @@ export interface OpenAPICustomPrefillProperties {
 }
 
 export type OpenAPIStability = 'experimental' | 'alpha' | 'beta';
+
+/**
+ * Custom badge that can be defined at the operation level.
+ */
+export interface OpenAPICustomBadge {
+    name: string;
+
+    /**
+     * Any CSS color. The badge is gray when it's missing or invalid.
+     */
+    color?: string;
+}
 
 /**
  * Custom code samples that can be defined at the operation level.

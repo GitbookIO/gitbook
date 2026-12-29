@@ -1,13 +1,15 @@
-import type {
-    Filesystem,
-    OpenAPIV3,
-    OpenAPIV3_1,
-    OpenAPIV3xDocument,
+import {
+    type Filesystem,
+    type OpenAPIV3,
+    type OpenAPIV3_1,
+    type OpenAPIV3xDocument,
+    getPathItemOperation,
 } from '@gitbook/openapi-parser';
 
 import { dereferenceFilesystem } from './dereference';
 import type { OpenAPIWebhookData } from './types';
-import { isHttpMethod, readMcpUrl } from './utils';
+import { resolveTagBadges } from './util/tag-badges';
+import { readMcpUrl } from './utils';
 
 export { fromJSON, toJSON } from 'flatted';
 
@@ -51,6 +53,7 @@ export async function resolveOpenAPIWebhook(
         },
         method,
         name,
+        tagBadges: resolveTagBadges({ tags: schema.tags, operation }),
         'x-expandAllResponses':
             typeof schema['x-expandAllResponses'] === 'boolean'
                 ? schema['x-expandAllResponses']
@@ -100,18 +103,6 @@ function getWebhookByNameAndMethod(
     name: string,
     method: string
 ): OpenAPIV3.OperationObject | null {
-    // Types are buffy for OpenAPIV3_1.OperationObject, so we use v3
-    const pathObject = getPathObject(schema, name);
-    if (!pathObject) {
-        return null;
-    }
-    const normalizedMethod = method.toLowerCase();
-    if (!isHttpMethod(normalizedMethod)) {
-        return null;
-    }
-    const operation = pathObject[normalizedMethod];
-    if (!operation || typeof operation !== 'object' || Array.isArray(operation)) {
-        return null;
-    }
-    return operation;
+    const pathItem = getPathObject(schema, name);
+    return pathItem ? getPathItemOperation({ pathItem, method }) : null;
 }
