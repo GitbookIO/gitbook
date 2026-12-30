@@ -119,6 +119,8 @@ export async function trackServerInsightsEvents(args: {
 
 // Browsers cap `keepalive` fetch bodies at 64 KiB, so real event batches always fit.
 const MAX_ANALYTICS_BODY_BYTES = 64 * 1024;
+// Browser events each repeat their session and location, so a full body holds fewer than this.
+const MAX_ANALYTICS_EVENTS = 200;
 
 // Registered JWT claims say nothing about the visitor, and `unsigned` holds the claims visitors set themselves.
 const IGNORED_TOKEN_CLAIMS = new Set(['iat', 'exp', 'nbf', 'iss', 'aud', 'jti', 'ver', 'unsigned']);
@@ -274,6 +276,9 @@ export async function serveProxyAnalyticsEvent(args: { request: Request; visitor
     const events = parseEventsBody(text);
     if (!events) {
         return textResponse('Invalid request body', 400);
+    }
+    if (events.length > MAX_ANALYTICS_EVENTS) {
+        return textResponse('Too many events', 413);
     }
 
     // Here we should filter every event that is older than 5 minutes as the API will reject them anyway, we might as well do it here

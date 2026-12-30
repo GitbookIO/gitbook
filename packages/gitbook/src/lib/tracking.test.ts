@@ -86,6 +86,15 @@ describe('serveProxyAnalyticsEvent', () => {
         expect(await response.text()).toBe('');
     });
 
+    it('rejects a batch with too many events', async () => {
+        const request = (count: number) =>
+            serveProxyAnalyticsEvent({
+                request: eventRequest({ o: 'org', s: 'site' }, freshEvents(count)),
+            });
+        expect((await request(200)).status).toBe(204);
+        expect((await request(201)).status).toBe(413);
+    });
+
     it('rejects a body whose declared length is over the cap', async () => {
         const body = 'x'.repeat(MAX_BODY_BYTES + 1);
         const response = await serveProxyAnalyticsEvent({
