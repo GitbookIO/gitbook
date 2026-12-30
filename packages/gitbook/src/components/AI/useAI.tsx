@@ -31,6 +31,8 @@ export type AIConfig = {
 
 export type Assistant = Omit<GitBookAssistant, 'icon' | 'open'> & {
     open: (query?: string, trigger?: AskAITrigger) => void;
+    /** Open the assistant with the question filled in, for the visitor to send. */
+    prefill?: (query: string) => void;
     /**
      * Unique identifier for the assistant. Generated automatically using Crypto.randomUUID().
      * @example '123e4567-e89b-12d3-a456-426614174000'
@@ -113,6 +115,10 @@ export function useAI(): AIContext {
                     chatController.postMessage({ message: query });
                 }
             },
+            prefill: (query) => {
+                chatController.open();
+                chatController.setDraft(query);
+            },
             pageAction: true,
             ui: true,
             mode: 'sidebar',
@@ -132,6 +138,15 @@ export function useAI(): AIContext {
                         open: true,
                     }));
                 }
+            },
+            prefill: (query) => {
+                setSearchState((prev) => ({
+                    ...prev,
+                    query,
+                    ask: null,
+                    scope: prev?.scope ?? 'default',
+                    open: true,
+                }));
             },
             pageAction: false,
             ui: false,
