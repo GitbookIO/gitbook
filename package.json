@@ -47,7 +47,7 @@
             "@tsconfig/strictest": "^2.0.6",
             "@tsconfig/node20": "^20.1.6",
             "@base-ui/react": "^1.7.0",
-            "@gitbook/api": "0.227.0",
+            "@gitbook/api": "0.229.0",
             "@scalar/api-client": "^3.33.1",
             "@scalar/workspace-store": "^0.81.2",
             "@types/react": "^19.0.0",
