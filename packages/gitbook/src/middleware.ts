@@ -34,6 +34,7 @@ import {
     DataFetcherError,
     type PublishedSiteContent,
     apiClient,
+    getURLModeURL,
     getVisitorAuthBasePath,
     lookupPublishedContentByUrl,
     normalizeRequestURL,
@@ -367,7 +368,11 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
     }
 
     // Normalize URL after extracting the URL from the request to make sure the client is redirected to the proper one
-    const normalization = normalizeRequestURL(siteRequestURL, mode, request.method);
+    const normalization = normalizeRequestURL(siteRequestURL, {
+        mode,
+        method: request.method,
+        requestURL,
+    });
     if (normalization instanceof Response) {
         const location = normalization.headers.get('location');
         if (location && hasRevisionSelector(new URL(location).pathname)) {
@@ -536,16 +541,10 @@ async function serveSiteRequest(requestURL: URL, request: NextRequest, match: UR
             console.log('redirect', siteURLData.redirect);
             if (siteURLData.target === 'content') {
                 const redirectURL = new URL(siteURLData.redirect, request.url);
-                let contentRedirect = new URL(redirectURL);
-
                 // For content redirects, we redirect using the /url/:url format
                 // during development and testing in 'url' mode.
-                if (mode === 'url') {
-                    contentRedirect = new URL(
-                        `/url/${redirectURL.host}${redirectURL.pathname}${redirectURL.search}`,
-                        request.url
-                    );
-                }
+                const contentRedirect =
+                    mode === 'url' ? getURLModeURL(redirectURL, requestURL) : new URL(redirectURL);
 
                 if (!isPreviewRequest(siteRequestURL) && isPreviewRequest(redirectURL)) {
                     getLogger().info('Redirected disabled published preview to the preview domain');

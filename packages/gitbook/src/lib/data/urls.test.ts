@@ -39,19 +39,23 @@ describe('getURLLookup', () => {
 });
 
 describe('normalizeRequestURL', () => {
+    const REQUEST_URL = new URL('https://app.example.com/ignored');
+
     it('does not redirect a normalized URL', () => {
         const url = new URL('https://docs.mycompany.com/hello');
-        expect(normalizeRequestURL(url, 'url-host', 'GET')).toEqual({ isNormalized: true });
+        expect(
+            normalizeRequestURL(url, { mode: 'url-host', method: 'GET', requestURL: REQUEST_URL })
+        ).toStrictEqual({ isNormalized: true });
     });
 
     it.each(['GET', 'HEAD'])(
         'returns a permanent 308 with bounded cache-control for trailing-slash-only %s requests',
         (method) => {
-            const result = normalizeRequestURL(
-                new URL('https://docs.mycompany.com/hello/'),
-                'url-host',
-                method
-            );
+            const result = normalizeRequestURL(new URL('https://docs.mycompany.com/hello/'), {
+                mode: 'url-host',
+                method,
+                requestURL: REQUEST_URL,
+            });
             expect(result).toBeInstanceOf(Response);
             const response = result as Response;
             expect(response.status).toBe(308);
@@ -63,8 +67,7 @@ describe('normalizeRequestURL', () => {
     it('uses private no-store on trailing-slash 308 redirects that carry query params', () => {
         const result = normalizeRequestURL(
             new URL('https://docs.mycompany.com/hello/?jwt_token=secret'),
-            'url-host',
-            'GET'
+            { mode: 'url-host', method: 'GET', requestURL: REQUEST_URL }
         );
         expect(result).toBeInstanceOf(Response);
         const response = result as Response;
@@ -78,11 +81,11 @@ describe('normalizeRequestURL', () => {
     it.each(['POST', 'PUT', 'DELETE'])(
         'keeps 302 for trailing-slash-only %s requests',
         (method) => {
-            const result = normalizeRequestURL(
-                new URL('https://docs.mycompany.com/hello/'),
-                'url-host',
-                method
-            );
+            const result = normalizeRequestURL(new URL('https://docs.mycompany.com/hello/'), {
+                mode: 'url-host',
+                method,
+                requestURL: REQUEST_URL,
+            });
             expect(result).toBeInstanceOf(Response);
             const response = result as Response;
             expect(response.status).toBe(302);
@@ -97,7 +100,11 @@ describe('normalizeRequestURL', () => {
         ['https://docs.mycompany.com/hello//', 'https://docs.mycompany.com/hello'],
         ['https://docs.mycompany.com//hello/', 'https://docs.mycompany.com/hello'],
     ])('keeps 302 for other URL normalizations (%s)', (input, expected) => {
-        const result = normalizeRequestURL(new URL(input), 'url-host', 'GET');
+        const result = normalizeRequestURL(new URL(input), {
+            mode: 'url-host',
+            method: 'GET',
+            requestURL: REQUEST_URL,
+        });
         expect(result).toBeInstanceOf(Response);
         const response = result as Response;
         expect(response.status).toBe(302);
@@ -109,32 +116,32 @@ describe('normalizeRequestURL', () => {
         const url = new URL(
             'https://proxy.gitbook.site/sites/site_abc/getting-started/quickstar%74'
         );
-        expect(normalizeRequestURL(url, 'url-host', 'GET')).toEqual({ isNormalized: false });
+        expect(
+            normalizeRequestURL(url, { mode: 'url-host', method: 'GET', requestURL: REQUEST_URL })
+        ).toStrictEqual({ isNormalized: false });
     });
 
     it('keeps 302 for a trailing-slash proxied URL in url mode', () => {
         const result = normalizeRequestURL(
             new URL('https://proxy.gitbook.site/sites/site_abc/quickstart/'),
-            'url',
-            'GET'
+            { mode: 'url', method: 'GET', requestURL: REQUEST_URL }
         );
         expect(result).toBeInstanceOf(Response);
         const response = result as Response;
         expect(response.status).toBe(302);
         expect(response.headers.get('location')).toBe(
-            'https://proxy.gitbook.site/sites/site_abc/quickstart'
+            'https://app.example.com/url/proxy.gitbook.site/sites/site_abc/quickstart'
         );
     });
 
     it('redirects a non-normalized proxied URL in url mode', () => {
         const result = normalizeRequestURL(
             new URL('https://proxy.gitbook.site/sites/site_abc/quickstar%74'),
-            'url',
-            'GET'
+            { mode: 'url', method: 'GET', requestURL: REQUEST_URL }
         );
         expect(result).toBeInstanceOf(Response);
         expect((result as Response).headers.get('location')).toBe(
-            'https://proxy.gitbook.site/sites/site_abc/quickstart'
+            'https://app.example.com/url/proxy.gitbook.site/sites/site_abc/quickstart'
         );
     });
 
@@ -142,7 +149,11 @@ describe('normalizeRequestURL', () => {
         'https://docs.mycompany.com/hello/%ZZ',
         'https://proxy.gitbook.site/sites/site_abc/%ZZ',
     ])('returns a 400 for an invalid URL %s', (url) => {
-        const result = normalizeRequestURL(new URL(url), 'url-host', 'GET');
+        const result = normalizeRequestURL(new URL(url), {
+            mode: 'url-host',
+            method: 'GET',
+            requestURL: REQUEST_URL,
+        });
         expect(result).toBeInstanceOf(Response);
         expect((result as Response).status).toBe(400);
     });
