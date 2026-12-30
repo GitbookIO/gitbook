@@ -1,4 +1,3 @@
-import { jwtDecode } from 'jwt-decode';
 import type { headers as nextHeaders } from 'next/headers';
 
 import type * as api from '@gitbook/api';
@@ -78,8 +77,10 @@ export async function trackServerInsightsEvents(args: {
     siteId: string;
     events: ServerInsightsEventInput[];
     request: Pick<Request, 'headers' | 'url'>;
+    /** Token of the visitor the events come from. */
+    visitorToken?: string;
 }) {
-    const { organizationId, siteId, events, request } = args;
+    const { organizationId, siteId, events, request, visitorToken } = args;
     const logger = getLogger().subLogger('tracking');
     logger.info(
         `Tracking ${args.events.length} events at ${request.url} for site ${args.siteId} (enabled=${!GITBOOK_DISABLE_TRACKING})`
@@ -103,46 +104,23 @@ export async function trackServerInsightsEvents(args: {
 
     const xForwardedFor = getXForwardedFor(request.headers);
 
-    return await api.orgs.trackEventsInSiteById(
-        organizationId,
-        siteId,
-        { events: fullEvents },
-        {
-            headers: {
-                ...geolocation,
-                // We just forward the x-forwarded-for header as is.
-                ...(xForwardedFor ? { 'x-forwarded-for': xForwardedFor } : {}),
-            },
-        }
-    );
+    // Not in the published API types yet.
+    const body = {
+        events: fullEvents,
+        ...(visitorToken ? { visitor: { jwtToken: visitorToken } } : {}),
+    };
+
+    return await api.orgs.trackEventsInSiteById(organizationId, siteId, body, {
+        headers: {
+            ...geolocation,
+            // We just forward the x-forwarded-for header as is.
+            ...(xForwardedFor ? { 'x-forwarded-for': xForwardedFor } : {}),
+        },
+    });
 }
 
 // Browsers cap `keepalive` fetch bodies at 64 KiB, so real event batches always fit.
 const MAX_ANALYTICS_BODY_BYTES = 64 * 1024;
-
-// Registered JWT claims say nothing about the visitor, and `unsigned` holds the claims visitors set themselves.
-const IGNORED_TOKEN_CLAIMS = new Set(['iat', 'exp', 'nbf', 'iss', 'aud', 'jti', 'ver', 'unsigned']);
-
-// Standard OpenID Connect claims that identify a person: insights never store them.
-const PERSONAL_CLAIMS = new Set([
-    'sub',
-    'name',
-    'given_name',
-    'family_name',
-    'middle_name',
-    'nickname',
-    'preferred_username',
-    'profile',
-    'picture',
-    'website',
-    'email',
-    'gender',
-    'birthdate',
-    'phone_number',
-    'address',
-]);
-
-const EMAIL_VALUE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function textResponse(body: string, status: number) {
     return new Response(body, { status, headers: { 'content-type': 'text/plain' } });
@@ -202,55 +180,6 @@ function parseEventsBody(text: string): api.SiteInsightsEvent[] | null {
 }
 
 /**
- * Claims of the visitor's token that insights can store, or null when there are none to add.
- */
-function getVisitorTokenClaims(token: string | undefined): Record<string, unknown> | null {
-    if (!token) {
-        return null;
-    }
-    try {
-        const payload: unknown = jwtDecode(token);
-        if (
-            !isPlainObject(payload) ||
-            (typeof payload.exp === 'number' && payload.exp * 1000 < Date.now())
-        ) {
-            return null;
-        }
-        const claims = withoutPersonalClaims({ claims: payload, isRoot: true });
-        return Object.keys(claims).length > 0 ? claims : null;
-    } catch {
-        return null;
-    }
-}
-
-function withoutPersonalClaims(args: {
-    claims: Record<string, unknown>;
-    isRoot: boolean;
-}): Record<string, unknown> {
-    const { claims, isRoot } = args;
-    // Insights store neither arrays nor email values.
-    return Object.fromEntries(
-        Object.entries(claims)
-            .filter(
-                ([key, value]) =>
-                    !(isRoot && (IGNORED_TOKEN_CLAIMS.has(key) || PERSONAL_CLAIMS.has(key))) &&
-                    !Array.isArray(value) &&
-                    !(typeof value === 'string' && EMAIL_VALUE.test(value))
-            )
-            .map(([key, value]) => [
-                key,
-                isPlainObject(value)
-                    ? withoutPersonalClaims({ claims: value, isRoot: false })
-                    : value,
-            ])
-    );
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/**
  * Serve as a proxy to the analytics endpoint, forwarding the request body and required parameters.
  */
 export async function serveProxyAnalyticsEvent(args: { request: Request; visitorToken?: string }) {
@@ -289,30 +218,17 @@ export async function serveProxyAnalyticsEvent(args: { request: Request; visitor
     }
 
     // Visitor cookies are SameSite=None: a cross-site page could post here with another site's o and s.
-    const tokenClaims =
-        request.headers.get('sec-fetch-site') === 'same-origin'
-            ? getVisitorTokenClaims(visitorToken)
-            : null;
+    const sameOriginToken =
+        request.headers.get('sec-fetch-site') === 'same-origin' ? visitorToken : undefined;
 
     // Never reflect the upstream response: it would serve API headers and errors on the site origin.
     try {
         const upstream = await trackServerInsightsEvents({
             organizationId: org,
             siteId: site,
-            events: tokenClaims
-                ? filteredEvents.map((event) => ({
-                      ...event,
-                      session: {
-                          ...event.session,
-                          // The page only carries the claims its adaptive conditions read.
-                          visitorAuthClaims: {
-                              ...event.session?.visitorAuthClaims,
-                              ...tokenClaims,
-                          },
-                      },
-                  }))
-                : filteredEvents,
+            events: filteredEvents,
             request,
+            visitorToken: sameOriginToken,
         });
         await upstream?.body?.cancel();
     } catch (error) {

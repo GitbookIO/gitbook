@@ -7,6 +7,7 @@ afterAll(() => mock.restore());
 const MAX_BODY_BYTES = 64 * 1024;
 
 const trackedEvents: api.SiteInsightsEvent[] = [];
+let trackedVisitor: unknown;
 const originalFetch = globalThis.fetch;
 
 const realGlobals = await import('@/lib/env/globals');
@@ -16,8 +17,12 @@ const { serveProxyAnalyticsEvent } = await import('./tracking');
 
 beforeEach(() => {
     globalThis.fetch = (async (_input: unknown, init?: RequestInit) => {
-        const body = JSON.parse(String(init?.body)) as { events: api.SiteInsightsEvent[] };
+        const body = JSON.parse(String(init?.body)) as {
+            events: api.SiteInsightsEvent[];
+            visitor?: unknown;
+        };
         trackedEvents.push(...body.events);
+        trackedVisitor = body.visitor;
         return new Response(null, { status: 204 });
     }) as typeof fetch;
 });
@@ -40,11 +45,6 @@ function eventRequest(
         headers: { 'content-type': 'application/json', ...headers },
         body,
     });
-}
-
-function unsignedJWT(payload: unknown) {
-    const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
-    return `${encode({ alg: 'HS256' })}.${encode(payload)}.signature`;
 }
 
 function freshEvents(count = 1) {
@@ -139,11 +139,11 @@ describe('serveProxyAnalyticsEvent', () => {
 
 describe('serveProxyAnalyticsEvent with a visitor token', () => {
     const PAGE_CLAIMS = { unsigned: { language: 'fr' } };
-    const IN_AN_HOUR = Math.floor(Date.now() / 1000) + 3600;
 
-    async function trackedClaims(args: { token: string; headers?: Record<string, string> }) {
+    async function track(headers: Record<string, string>) {
         trackedEvents.length = 0;
         const body = JSON.stringify({
+            visitor: { jwtToken: 'from-the-body' },
             events: [
                 {
                     type: 'page_view',
@@ -153,46 +153,25 @@ describe('serveProxyAnalyticsEvent with a visitor token', () => {
             ],
         });
         const response = await serveProxyAnalyticsEvent({
-            request: eventRequest({ o: 'org', s: 'site' }, body, {
-                'sec-fetch-site': 'same-origin',
-                ...args.headers,
-            }),
-            visitorToken: args.token,
+            request: eventRequest({ o: 'org', s: 'site' }, body, headers),
+            visitorToken: 'from-the-cookie',
         });
         expect(response.status).toBe(204);
-        return trackedEvents.map((event) => event.session.visitorAuthClaims);
+        expect(trackedEvents.map((event) => event.session.visitorAuthClaims)).toEqual([
+            PAGE_CLAIMS,
+        ]);
     }
 
-    it("adds the token's claims to the page's claims, without those that identify a person", async () => {
-        const token = unsignedJWT({
-            organization: 'Adyen',
-            team: { name: 'Payments', contact: 'ops@adyen.com' },
-            groups: ['admins'],
-            sub: 'user_1',
-            email: 'jane@adyen.com',
-            name: 'Jane Doe',
-            unsigned: { language: 'en' },
-            iat: 1,
-            exp: IN_AN_HOUR,
-        });
-
-        expect(await trackedClaims({ token })).toEqual([
-            { ...PAGE_CLAIMS, organization: 'Adyen', team: { name: 'Payments' } },
-        ]);
+    it("sends the visitor's token with the claims of the page, never a token from the body", async () => {
+        await track({ 'sec-fetch-site': 'same-origin' });
+        expect(trackedVisitor).toEqual({ jwtToken: 'from-the-cookie' });
     });
 
     it.each([{ 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': '' }])(
-        'leaves the claims out of a request that is not same-origin (%p)',
+        'leaves the token out of a request that is not same-origin (%p)',
         async (headers) => {
-            const token = unsignedJWT({ organization: 'Adyen', exp: IN_AN_HOUR });
-            expect(await trackedClaims({ token, headers })).toEqual([PAGE_CLAIMS]);
+            await track(headers);
+            expect(trackedVisitor).toBeUndefined();
         }
     );
-
-    it.each([
-        ['an expired token', unsignedJWT({ organization: 'Adyen', exp: 2 })],
-        ['a payload that is not an object', unsignedJWT('Adyen')],
-    ])('leaves the claims out of %s', async (_, token) => {
-        expect(await trackedClaims({ token })).toEqual([PAGE_CLAIMS]);
-    });
 });
