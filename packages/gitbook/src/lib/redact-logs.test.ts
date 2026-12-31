@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
+import Server from 'next/dist/server/base-server';
 import { format as nodeFormat } from 'node:util';
 
-import { redactConsole, redactJWTs } from './redact-logs';
+import { redactConsole, redactErrorPage, redactJWTs } from './redact-logs';
 
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const TOKEN = [encode({ alg: 'HS256' }), encode({ site: 'site_1' }), 'c2lnbmF0dXJl'].join('.');
@@ -111,5 +112,29 @@ describe('redactConsole', () => {
         for (const log of logs) {
             expect(log.mock.calls).toEqual([[`Failed to render ${REDACTED_PATH} 500`]]);
         }
+    });
+});
+
+describe('redactErrorPage', () => {
+    afterEach(() => {
+        Reflect.deleteProperty(Error.prototype, 'page');
+    });
+
+    it('redacts the path that Next.js adds to a failed render', async () => {
+        redactErrorPage();
+        const failure = new Error('failed');
+        const server = {
+            minimalMode: true,
+            hasPage: async () => false,
+            getRouteMatch: () => {
+                throw failure;
+            },
+        };
+        const context = { req: {}, res: {}, query: {}, pathname: PATH };
+
+        const render = Reflect.get(Server.prototype, 'renderToResponseImpl').call(server, context);
+
+        await expect(render).rejects.toBe(failure);
+        expect(failure).toHaveProperty('page', REDACTED_PATH);
     });
 });

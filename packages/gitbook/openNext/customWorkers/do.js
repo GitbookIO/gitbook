@@ -2,7 +2,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { format } from 'node:util';
 
-import { redactConsole } from '../../src/lib/redact-logs';
+import { redactConsole } from '@/lib/redact-logs';
 
 redactConsole(format);
 

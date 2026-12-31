@@ -3,7 +3,7 @@ import { format } from 'node:util';
 
 import { runWithCloudflareRequestContext } from '../../.open-next/cloudflare/init.js';
 import { handler as middlewareHandler } from '../../.open-next/middleware/handler.mjs';
-import { redactConsole } from '../../src/lib/redact-logs';
+import { redactConsole } from '@/lib/redact-logs';
 
 redactConsole(format);
 

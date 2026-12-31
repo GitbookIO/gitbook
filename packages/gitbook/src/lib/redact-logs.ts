@@ -7,13 +7,32 @@ type Format = (...data: unknown[]) => string;
 /**
  * Replace the JWTs in everything logged with the console. Pass `format` of `node:util` where it is
  * available, to also check what Node.js prints.
- * The path that Next.js attaches to errors is redacted in our patch of Next.js, as the host logs those.
  */
 export function redactConsole(format?: Format): void {
     for (const method of CONSOLE_METHODS) {
         const log = console[method];
         console[method] = (...data: unknown[]) => log.apply(console, redactJWTs(data, format));
     }
+}
+
+/**
+ * Replace the JWTs in the path that Next.js sets as `page` on render errors. The host logs those
+ * errors without our console.
+ */
+export function redactErrorPage(): void {
+    // oxlint-disable-next-line no-extend-native -- Next.js sets it on any error, right before rethrowing it.
+    Object.defineProperty(Error.prototype, 'page', {
+        configurable: true,
+        get: () => undefined,
+        set(value: unknown) {
+            Object.defineProperty(this, 'page', {
+                value: typeof value === 'string' ? value.replace(JWT_PATTERN, '[redacted]') : value,
+                writable: true,
+                enumerable: true,
+                configurable: true,
+            });
+        },
+    });
 }
 
 /**

@@ -2,9 +2,10 @@ import { DurableObject } from 'cloudflare:workers';
 import { format } from 'node:util';
 
 import { runWithCloudflareRequestContext } from '../../.open-next/cloudflare/init.js';
-import { redactConsole } from '../../src/lib/redact-logs';
+import { redactConsole, redactErrorPage } from '@/lib/redact-logs';
 
 redactConsole(format);
+redactErrorPage();
 
 //Only needed to run locally, in prod we'll use the one from do.js
 export { DOShardedTagCache } from '../../.open-next/.build/durable-objects/sharded-tag-cache.js';
