@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
+import { format as nodeFormat } from 'node:util';
 
 import { redactConsole, redactJWTs } from './redact-logs';
 
@@ -7,20 +8,25 @@ const TOKEN = [encode({ alg: 'HS256' }), encode({ site: 'site_1' }), 'c2lnbmF0dX
 const PATH = `/sites/static/url/docs.example.com/${encodeURIComponent(`(apiToken:${TOKEN},site:site_1)`)}/page`;
 const REDACTED_PATH = PATH.replace(TOKEN, '[redacted]');
 
-describe('redactJWTs', () => {
+describe.each([
+    ['with the format of Node.js', nodeFormat],
+    ['without it', undefined],
+])('redactJWTs %s', (_format, format) => {
     it('keeps the rest of a path', () => {
-        expect(redactJWTs(`Failed to render ${PATH}`)).toBe(`Failed to render ${REDACTED_PATH}`);
+        expect(redactJWTs([`Failed to render ${PATH}`], format)).toEqual([
+            `Failed to render ${REDACTED_PATH}`,
+        ]);
     });
 
     it('redacts every token of a text', () => {
-        expect(redactJWTs(`${TOKEN} ${TOKEN}`)).toBe('[redacted] [redacted]');
+        expect(redactJWTs([TOKEN, TOKEN], format)).toEqual(['[redacted] [redacted]']);
     });
 
     it.each([
         ['the message of an error', () => new Error(PATH)],
         ['a property of an error', () => Object.assign(new Error('failed'), { page: PATH })],
         ['the cause of an error', () => new Error('failed', { cause: new Error(PATH) })],
-        ['a nested object', () => ({ request: { paths: [PATH] } })],
+        ['a deeply nested object', () => ({ a: { b: { c: { d: { paths: [PATH] } } } } })],
         ['a URL', () => new URL(PATH, 'https://example.com')],
         ['headers', () => new Headers({ 'x-path': PATH })],
         ['a map', () => new Map([['path', PATH]])],
@@ -41,24 +47,21 @@ describe('redactJWTs', () => {
             },
         ],
     ])('redacts %s', (_name, getValue) => {
-        const redacted = redactJWTs(getValue());
+        const [text, ...rest] = redactJWTs(['failed', getValue()], format);
 
-        expect(redacted).toContain('[redacted]');
-        expect(redacted).not.toContain(TOKEN);
+        expect(text).toContain('[redacted]');
+        expect(text).not.toContain(TOKEN);
+        expect(rest).toEqual([]);
     });
 
     it('hides an object it can not read', () => {
-        const value = Object.create(null, {
-            path: { enumerable: true, value: PATH },
-            broken: {
-                enumerable: true,
-                get() {
-                    throw new Error('failed');
-                },
+        const value = {
+            get broken() {
+                throw new Error('failed');
             },
-        });
+        };
 
-        expect(redactJWTs(value)).toBe('[unserializable]');
+        expect(redactJWTs([TOKEN, value], format)).toEqual(['[redacted]', '[unserializable]']);
     });
 
     it.each([
@@ -67,9 +70,24 @@ describe('redactJWTs', () => {
         ['a number', 42],
         ['nothing', undefined],
         ['null', null],
+        ['a function', () => {}],
+        ['an object without JSON', { toJSON: () => undefined }],
         ['a text with dots', 'docs.example.com/eyJ/page.html'],
     ])('returns %s without a token as is', (_name, value) => {
-        expect(redactJWTs(value)).toBe(value);
+        const data = ['failed', value];
+        expect(redactJWTs(data, format)).toBe(data);
+    });
+});
+
+describe('redactJWTs with the format of Node.js', () => {
+    it.each([
+        ['toJSON', { path: PATH, toJSON: () => ({}) }],
+        ['a symbol', { [Symbol('path')]: PATH }],
+    ])('redacts what %s hides from JSON', (_name, value) => {
+        const [text] = redactJWTs([value], nodeFormat);
+
+        expect(text).toContain('[redacted]');
+        expect(text).not.toContain(TOKEN);
     });
 });
 
@@ -91,7 +109,7 @@ describe('redactConsole', () => {
         }
 
         for (const log of logs) {
-            expect(log.mock.calls).toEqual([['Failed to render', REDACTED_PATH, 500]]);
+            expect(log.mock.calls).toEqual([[`Failed to render ${REDACTED_PATH} 500`]]);
         }
     });
 });

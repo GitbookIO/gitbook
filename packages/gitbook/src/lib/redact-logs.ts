@@ -2,71 +2,79 @@ const JWT_PATTERN = /eyJ[\w-]+\.[\w-]+\.[\w-]+/g;
 
 const CONSOLE_METHODS = ['debug', 'error', 'info', 'log', 'trace', 'warn'] as const;
 
+type Format = (...data: unknown[]) => string;
+
 /**
- * Replace the JWTs in everything logged with the console.
+ * Replace the JWTs in everything logged with the console. Pass `format` of `node:util` where it is
+ * available, to also check what Node.js prints.
  * The path that Next.js attaches to errors is redacted in our patch of Next.js, as the host logs those.
  */
-export function redactConsole(): void {
+export function redactConsole(format?: Format): void {
     for (const method of CONSOLE_METHODS) {
         const log = console[method];
-        console[method] = (...data: unknown[]) => log.apply(console, data.map(redactJWTs));
+        console[method] = (...data: unknown[]) => log.apply(console, redactJWTs(data, format));
     }
 }
 
 /**
- * Replace the JWTs in a logged value. Objects are returned as is, unless they contain one:
+ * Replace the JWTs in the arguments of a log. They are returned as is, unless they contain one:
  * they are then returned as text, to never change an object that is still in use.
  */
-export function redactJWTs(value: unknown): unknown {
-    if (typeof value === 'string') {
-        return value.replace(JWT_PATTERN, '[redacted]');
+export function redactJWTs(data: unknown[], format?: Format): unknown[] {
+    try {
+        // Node.js leaves out deeply nested values, and JSON what an object hides from it.
+        for (const text of [format?.(...data) ?? '', data.map(stringify).join(' ')]) {
+            const redacted = text.replace(JWT_PATTERN, '[redacted]');
+            if (redacted !== text) {
+                return [redacted];
+            }
+        }
+        return data;
+    } catch {
+        return data.map((value) =>
+            typeof value === 'string'
+                ? value.replace(JWT_PATTERN, '[redacted]')
+                : '[unserializable]'
+        );
     }
-    if (typeof value !== 'object' || value === null) {
-        return value;
-    }
-    const text = stringify(value);
-    if (text === null) {
-        return '[unserializable]';
-    }
-    const redacted = text.replace(JWT_PATTERN, '[redacted]');
-    return redacted === text ? value : redacted;
 }
 
-function stringify(value: object): string | null {
-    const seen = new Set<unknown>();
-    try {
-        return JSON.stringify(value, (_key, entry: unknown) => {
-            if (typeof entry === 'bigint') {
-                return entry.toString();
-            }
-            if (typeof entry !== 'object' || entry === null) {
-                return entry;
-            }
-            if (seen.has(entry)) {
-                return '[seen]';
-            }
-            seen.add(entry);
-            // These print content that is not in their enumerable properties.
-            if (entry instanceof AggregateError) {
-                return { ...entry, stack: entry.stack, cause: entry.cause, errors: entry.errors };
-            }
-            if (entry instanceof Error) {
-                return { ...entry, stack: entry.stack ?? String(entry), cause: entry.cause };
-            }
-            if (entry instanceof Request || entry instanceof Response) {
-                return { url: entry.url, headers: entry.headers };
-            }
-            if (
-                entry instanceof Map ||
-                entry instanceof Set ||
-                entry instanceof Headers ||
-                entry instanceof URLSearchParams
-            ) {
-                return [...entry];
-            }
-            return entry;
-        });
-    } catch {
-        return null;
+function stringify(value: unknown): string {
+    if (typeof value === 'string') {
+        return value;
     }
+    const seen = new Set<unknown>();
+    const text: string | undefined = JSON.stringify(value, (_key, entry: unknown) => {
+        if (typeof entry === 'bigint') {
+            return entry.toString();
+        }
+        if (typeof entry !== 'object' || entry === null) {
+            return entry;
+        }
+        if (seen.has(entry)) {
+            return '[seen]';
+        }
+        seen.add(entry);
+        // These print content that is not in their enumerable properties.
+        if (entry instanceof AggregateError) {
+            return { ...entry, stack: entry.stack, cause: entry.cause, errors: entry.errors };
+        }
+        if (entry instanceof Error) {
+            return { ...entry, stack: entry.stack ?? String(entry), cause: entry.cause };
+        }
+        if (entry instanceof Request || entry instanceof Response) {
+            return { url: entry.url, headers: entry.headers };
+        }
+        if (
+            entry instanceof Map ||
+            entry instanceof Set ||
+            entry instanceof Headers ||
+            entry instanceof URLSearchParams
+        ) {
+            return [...entry];
+        }
+        return entry;
+    });
+    // Undefined for a function, for example.
+    return text ?? '';
 }

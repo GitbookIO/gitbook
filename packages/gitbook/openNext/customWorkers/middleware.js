@@ -1,10 +1,11 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
+import { format } from 'node:util';
 
 import { runWithCloudflareRequestContext } from '../../.open-next/cloudflare/init.js';
 import { handler as middlewareHandler } from '../../.open-next/middleware/handler.mjs';
 import { redactConsole } from '../../src/lib/redact-logs';
 
-redactConsole();
+redactConsole(format);
 
 export { DOQueueHandler } from '../../.open-next/.build/durable-objects/queue.js';
 

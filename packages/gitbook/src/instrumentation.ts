@@ -1,5 +1,10 @@
 import { redactConsole } from '@/lib/redact-logs';
 
-export function register(): void {
-    redactConsole();
+export async function register(): Promise<void> {
+    if (process.env.NEXT_RUNTIME === 'nodejs') {
+        const { format } = await import('node:util');
+        redactConsole(format);
+    } else {
+        redactConsole();
+    }
 }
