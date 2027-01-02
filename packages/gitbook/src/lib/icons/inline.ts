@@ -11,7 +11,7 @@ import {
 } from '@gitbook/api';
 import { getIconStyle } from '@gitbook/icons/getIconStyle';
 import { type InlineIconSource, getInlineIconSourceKey } from '@gitbook/icons/IconSources';
-import { ORGANIZATION_ICON_STYLE } from '@gitbook/icons/organizationIcons';
+import { ORGANIZATION_ICON_STYLE, isOrganizationIconName } from '@gitbook/icons/organizationIcons';
 import { type IconName, IconStyle } from '@gitbook/icons/types';
 import { validateIconName } from '@gitbook/icons/validateIconName';
 import { GITBOOK_ICONS_ASSET_VERSION } from '@gitbook/icons/version';
@@ -230,6 +230,27 @@ export async function getInlineIconSources(
         ),
         ...organizationSources,
     };
+}
+
+/**
+ * Resolve the organization icons of an AI answer. The layout only provides those of the current page
+ * and space and, unlike the library icons, they have no file that the browser can load.
+ */
+export async function getAIAnswerIconSources(
+    context: Pick<GitBookSpaceContext, 'organizationId' | 'dataFetcher'>,
+    answer: { documents: (JSONDocument | undefined)[]; icons?: (string | undefined)[] }
+): Promise<Record<string, InlineIconSource>> {
+    const requests: IconSourceRequest[] = [];
+    for (const document of answer.documents) {
+        collectDocumentIconSourceRequests(document, IconStyle.Regular, requests);
+    }
+    for (const icon of answer.icons ?? []) {
+        addIconSourceRequest(requests, icon, IconStyle.Regular);
+    }
+    return getInlineIconSources(
+        context,
+        requests.filter((request) => isOrganizationIconName(request.icon))
+    );
 }
 
 async function getOrganizationIconSources(

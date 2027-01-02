@@ -3,7 +3,7 @@
 import { readStreamableValue } from 'ai/rsc';
 import React from 'react';
 
-import { Icon } from '@gitbook/icons';
+import { Icon, IconsProvider } from '@gitbook/icons';
 
 import { AIResponseFeedback, AISearchIcon } from '../AIChat';
 import { HoldMessage } from '../AIChat/AIChatMessages';
@@ -165,11 +165,13 @@ function TransitionAnswerBody(props: {
                     {t(language, 'ai_answer')}
                 </span>
             </div>
-            {fullScreen ? (
-                <FullScreenAnswerBody query={query} answer={display} />
-            ) : (
-                <AnswerBody query={query} answer={display} />
-            )}
+            <IconsProvider iconSources={display.iconSources}>
+                {fullScreen ? (
+                    <FullScreenAnswerBody query={query} answer={display} />
+                ) : (
+                    <AnswerBody query={query} answer={display} />
+                )}
+            </IconsProvider>
         </div>
     ) : (
         <>{placeholder}</>
