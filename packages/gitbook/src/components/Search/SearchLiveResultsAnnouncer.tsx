@@ -7,7 +7,7 @@ export function SearchLiveResultsAnnouncer(props: { count: number; showing: bool
     const language = useLanguage();
 
     return (
-        <div className="sr-only" aria-live="assertive" role="alert" aria-relevant="all">
+        <div className="sr-only" role="status">
             {showing
                 ? count > 0
                     ? t(language, 'search_results_count', count)

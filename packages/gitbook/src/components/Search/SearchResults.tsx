@@ -15,7 +15,7 @@ import { SearchRecordResultItem } from './SearchRecordResultItem';
 import type { ResultType } from './useSearchResults';
 import { useAI } from '@/components/AI';
 import { useCurrentContent } from '@/components/hooks';
-import { t, useLanguage } from '@/intl/client';
+import { t, tString, useLanguage } from '@/intl/client';
 import { tcls } from '@/lib/tailwind';
 
 /**
@@ -218,7 +218,7 @@ export const SearchResults = React.forwardRef(function SearchResults(
                         className="flex flex-col gap-1"
                         id={id}
                         role="listbox"
-                        aria-live="polite"
+                        aria-label={tString(language, 'search')}
                     >
                         {results.map((item, index) => {
                             const itemKey = getResultKey(item);

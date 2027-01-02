@@ -208,7 +208,6 @@ export const Button = React.forwardRef<
                 classNames={['ButtonStyles']}
                 insights={insights}
                 aria-label={typeof label === 'string' ? label : undefined}
-                aria-pressed={active}
                 target={target}
                 data-active={active}
                 {...rest}

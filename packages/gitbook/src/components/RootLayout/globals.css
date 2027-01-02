@@ -260,7 +260,8 @@
   button,
   input,
   textarea {
-    @apply focus-visible:outline-2 focus-visible:outline-primary;
+    /* A text-strength shade: the border shade is too faint on light brand colours (WCAG 1.4.11). */
+    @apply focus-visible:outline-2 focus-visible:outline-primary-11;
   }
 
   button:not(:disabled),

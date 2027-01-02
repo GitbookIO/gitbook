@@ -133,7 +133,7 @@ const TabPanel = memo(function TabPanel(props: {
             className={tcls(
                 'scroll-mt-[calc(var(--content-scroll-margin)+var(--spacing)*20)]',
                 'rounded-b-lg straight-corners:rounded-b-xs',
-                'focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2'
+                'focus-visible:outline-2 focus-visible:outline-primary-11 focus-visible:-outline-offset-2'
             )}
         >
             <div className="px-4 py-3">{tab.body}</div>

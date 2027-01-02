@@ -138,6 +138,7 @@ export const SearchInput = React.forwardRef<HTMLDivElement, SearchInputProps>(
                     value={value}
                     maxLength={512}
                     autoComplete="off"
+                    role="combobox"
                     aria-autocomplete="list"
                     aria-haspopup="listbox"
                     aria-expanded={value && isOpen ? 'true' : 'false'}

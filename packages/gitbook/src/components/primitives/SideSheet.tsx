@@ -231,8 +231,6 @@ export function SideSheet(
                         : '',
                     className
                 )}
-                aria-expanded={isOpen}
-                aria-modal={isModal}
                 {...rest}
                 style={{
                     ...rest.style,
