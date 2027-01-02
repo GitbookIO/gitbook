@@ -7,7 +7,7 @@
             "default": "./dist/index.js"
         }
     },
-    "version": "3.0.0",
+    "version": "3.0.1",
     "sideEffects": false,
     "dependencies": {
         "@base-ui/react": "catalog:",
