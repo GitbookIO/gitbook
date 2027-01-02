@@ -11,6 +11,7 @@ import type {
     SearchAIRecommendedQuestionStream,
     SiteInsightsSession,
 } from '@gitbook/api';
+import type { InlineIconSource } from '@gitbook/icons/IconSources';
 
 import { DocumentView } from '../DocumentView';
 import { isAIEnabled, isAISearchEnabled } from '@/components/utils/isAIChatEnabled';
@@ -18,6 +19,7 @@ import { getAskForwardedHeaders, getAskVisitorAgent } from '@/lib/ask-visitor';
 import type { GitBookSiteContext } from '@/lib/context';
 import { throwIfDataError } from '@/lib/data';
 import { toEmbeddableLinkForPublishedContent } from '@/lib/embeddable-linker';
+import { getAIAnswerIconSources } from '@/lib/icons/inline';
 import { getSiteURLDataFromMiddleware } from '@/lib/middleware';
 import { resolvePageId } from '@/lib/pages';
 import { joinPathWithBaseURL } from '@/lib/paths';
@@ -42,6 +44,8 @@ export interface AskAnswerResult {
     body?: React.ReactNode;
     followupQuestions: string[];
     sources: AskAnswerSource[];
+    /** Organization icons used by the body and the sources. */
+    iconSources: Record<string, InlineIconSource>;
 }
 
 /**
@@ -266,22 +270,28 @@ async function transformAnswer(
         )
     ).filter(filterOutNullable);
 
+    const document =
+        answer.answer && 'document' in answer.answer ? answer.answer.document : undefined;
+
     return {
-        body:
-            answer.answer && 'document' in answer.answer ? (
-                <DocumentView
-                    document={answer.answer.document}
-                    context={{
-                        mode: 'default',
-                        // Image URLs in answers can be invented by the model, so never sign them for resizing.
-                        contentContext: { ...context, imageResizer: undefined },
-                        wrapBlocksInSuspense: false,
-                        withLinkPreviews: false, // We don't want to render link previews in the AI answer.
-                    }}
-                    style="*:animate-blur-in-slow space-y-5 *:origin-top-left"
-                />
-            ) : null,
+        body: document ? (
+            <DocumentView
+                document={document}
+                context={{
+                    mode: 'default',
+                    // Image URLs in answers can be invented by the model, so never sign them for resizing.
+                    contentContext: { ...context, imageResizer: undefined },
+                    wrapBlocksInSuspense: false,
+                    withLinkPreviews: false, // We don't want to render link previews in the AI answer.
+                }}
+                style="*:animate-blur-in-slow space-y-5 *:origin-top-left"
+            />
+        ) : null,
         followupQuestions: answer.followupQuestions,
         sources,
+        iconSources: await getAIAnswerIconSources(context, {
+            documents: [document],
+            icons: sources.map((source) => source.icon),
+        }),
     };
 }

@@ -7,10 +7,12 @@ import {
     type AIMessageStep,
     type AIStreamResponse,
 } from '@gitbook/api';
+import { IconsProvider } from '@gitbook/icons';
 
 import { AIMessageView } from './AIMessageView';
 import type { RenderAIMessageOptions } from './types';
 import type { GitBookBaseContext } from '@/lib/context';
+import { getAIAnswerIconSources } from '@/lib/icons/inline';
 import { fetchServerActionSiteContext } from '@/lib/server-actions';
 import { traceErrorOnly } from '@/lib/tracing';
 
@@ -120,10 +122,17 @@ export async function streamRenderAIMessage(
                 }
             }
 
+            const context = await promiseContext;
+            const iconSources = await getAIAnswerIconSources(context, {
+                documents: message.steps.map((step) => step.content),
+            });
+
             return {
                 event,
                 content: (
-                    <AIMessageView message={message} context={await promiseContext} {...options} />
+                    <IconsProvider iconSources={iconSources}>
+                        <AIMessageView message={message} context={context} {...options} />
+                    </IconsProvider>
                 ),
             };
         });

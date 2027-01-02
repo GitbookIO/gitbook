@@ -6,7 +6,12 @@ import { IconStyle } from '@gitbook/icons/types';
 
 import type { SiteStructureNode } from '../context';
 import type { DataFetcherResponse, GitBookDataFetcher } from '../data';
-import { getContentInlineIconSourceRequests, getInlineIconSources, parseRawSVG } from './inline';
+import {
+    getAIAnswerIconSources,
+    getContentInlineIconSourceRequests,
+    getInlineIconSources,
+    parseRawSVG,
+} from './inline';
 
 describe('parseRawSVG', () => {
     it('extracts the viewBox and inner SVG markup', () => {
@@ -79,16 +84,16 @@ describe('parseRawSVG', () => {
     });
 });
 
-describe('getInlineIconSources', () => {
-    function createContext(response: DataFetcherResponse<Record<string, InlineIconSource>>) {
-        return {
-            organizationId: 'org',
-            dataFetcher: {
-                getOrganizationIconSources: async () => response,
-            } as unknown as GitBookDataFetcher,
-        };
-    }
+function createContext(response: DataFetcherResponse<Record<string, InlineIconSource>>) {
+    return {
+        organizationId: 'org',
+        dataFetcher: {
+            getOrganizationIconSources: async () => response,
+        } as unknown as GitBookDataFetcher,
+    };
+}
 
+describe('getInlineIconSources', () => {
     it('only provides the requested icons of the organization', async () => {
         const acme = { viewBox: '0 0 24 24', markup: '<path d="M1 2h3"/>' };
         const context = createContext({ data: { 'custom-acme': acme, 'custom-other': acme } });
@@ -104,6 +109,29 @@ describe('getInlineIconSources', () => {
     it('leaves organization icons out when they fail to load', async () => {
         const context = createContext({ error: { code: 500, message: 'Failed' } });
         expect(await getInlineIconSources(context, [{ icon: 'custom-acme' }])).toEqual({});
+    });
+});
+
+describe('getAIAnswerIconSources', () => {
+    it('only provides the organization icons of the answer and its sources', async () => {
+        const acme = { viewBox: '0 0 24 24', markup: '<path d="M1 2h3"/>' };
+        const context = createContext({
+            data: { 'custom-acme': acme, 'custom-page': acme, 'custom-other': acme },
+        });
+        const document = {
+            object: 'document',
+            nodes: [
+                { type: 'hint', data: { icon: 'rocket' } },
+                { type: 'paragraph', nodes: [{ type: 'icon', data: { icon: 'custom-acme' } }] },
+            ],
+        } as unknown as JSONDocument;
+
+        expect(
+            await getAIAnswerIconSources(context, {
+                documents: [document, undefined],
+                icons: ['custom-page', 'book', undefined],
+            })
+        ).toEqual({ 'organization/custom-acme': acme, 'organization/custom-page': acme });
     });
 });
 
