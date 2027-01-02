@@ -15,10 +15,10 @@ import { Markdown } from './Markdown';
 import { OpenAPICopyButton } from './OpenAPICopyButton';
 import { OpenAPIDisclosure } from './OpenAPIDisclosure';
 import { OpenAPISchemaName } from './OpenAPISchemaName';
-import { stringifyOpenAPI } from './stringifyOpenAPI';
 import { tString } from './translate';
 import {
     checkIsReference,
+    formatSchemaValue,
     getEffectiveArrayType,
     getSchemaTitle,
     normalizeNullableUnion,
@@ -342,7 +342,7 @@ function getDiscriminatorValue(
         return undefined;
     }
 
-    if (property.const) {
+    if (property.const !== undefined) {
         return String(property.const);
     }
 
@@ -546,7 +546,7 @@ function OpenAPISchemaEnum(props: {
             {enumValues.map((item, index) => (
                 <span key={index} className="openapi-schema-enum-value">
                     <OpenAPICopyButton
-                        value={item.value}
+                        value={String(item.value)}
                         label={item.description}
                         withTooltip={!!item.description}
                         context={context}
@@ -606,12 +606,7 @@ export function OpenAPISchemaPresentation(props: {
                     ) : null}
                     {schema.default !== undefined ? (
                         <span className="openapi-schema-default">
-                            Default:{' '}
-                            <code>
-                                {typeof schema.default === 'string' && schema.default
-                                    ? schema.default
-                                    : stringifyOpenAPI(schema.default)}
-                            </code>
+                            Default: <code>{formatSchemaValue(schema.default)}</code>
                         </span>
                     ) : null}
                     {typeof example === 'string' ? (

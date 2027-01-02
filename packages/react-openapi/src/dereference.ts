@@ -5,6 +5,8 @@ import {
     dereference,
 } from '@gitbook/openapi-parser';
 
+import { normalizeBooleanSchemas } from './normalizeBooleanSchemas';
+
 const dereferenceCache = new WeakMap<Filesystem, Promise<OpenAPIV3xDocument>>();
 
 /**
@@ -34,6 +36,8 @@ async function baseDereferenceFilesystem(filesystem: Filesystem): Promise<OpenAP
         throw new Error('Failed to dereference OpenAPI document');
     }
 
+    normalizeBooleanSchemas(result.schema);
+
     return result.schema as OpenAPIV3xDocument;
 }
 
@@ -45,7 +49,7 @@ function setDefaultSchemaTitles(filesystem: Filesystem): void {
     const entrypoint = filesystem.find((f) => f.isEntrypoint);
     const schemas = entrypoint?.specification?.components?.schemas as Record<
         string,
-        OpenAPIV3.SchemaObject
+        OpenAPIV3.SchemaObject | boolean
     >;
 
     if (!schemas || typeof schemas !== 'object') {
@@ -55,7 +59,10 @@ function setDefaultSchemaTitles(filesystem: Filesystem): void {
     const entries = Object.entries(schemas);
 
     for (const [name, schema] of entries) {
-        if (schema && typeof schema === 'object' && !schema.$ref && !schema.title) {
+        if (schema === true) {
+            // Dereferencing leaves a `$ref` to a boolean unresolved.
+            schemas[name] = { title: name };
+        } else if (schema && typeof schema === 'object' && !schema.$ref && !schema.title) {
             schema.title = name;
         }
     }

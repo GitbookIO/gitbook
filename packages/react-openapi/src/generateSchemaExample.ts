@@ -324,6 +324,10 @@ const getExampleFromSchema = (
         return cache(schema, schema.default);
     }
 
+    if (schema.const !== undefined) {
+        return cache(schema, schema.const);
+    }
+
     // enum: [ 'available', 'pending', 'sold' ]
     if (Array.isArray(schema.enum) && schema.enum.length > 0) {
         return cache(schema, schema.enum[0]);
@@ -515,7 +519,7 @@ const getExampleFromSchema = (
             // First handle allOf separately since it needs special handling
             if (schema.items.allOf) {
                 // If the first item is an object type, merge all schemas
-                if (schema.items.allOf[0].type === 'object') {
+                if (schema.items.allOf[0]?.type === 'object') {
                     const mergedExample = getExampleFromSchema(
                         { type: 'object', allOf: schema.items.allOf },
                         options,
@@ -580,7 +584,7 @@ const getExampleFromSchema = (
             }
         }
 
-        if (schema.items?.type) {
+        if (schema.items?.type || schema.items?.enum || schema.items?.const !== undefined) {
             const exampleFromSchema = getExampleFromSchema(
                 schema.items,
                 options,
