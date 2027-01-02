@@ -1,5 +1,24 @@
 # gitbook
 
+## 0.34.0
+
+### Minor Changes
+
+- 63563c3: Render the custom icons that an organization adds to its own set.
+
+### Patch Changes
+
+- 424b3c7: Show the custom icons of an organization in AI answers and their sources, even when the current page doesn't use them.
+- 58abb0b: Show the AI assistant's suggested questions set for the reader's language, including none when that list is empty. Other languages keep the default ones.
+- f50d29c: Keep the OpenAPI response example readable on short screens, and open the format selector of a response with Enter and Space.
+- d213ce8: Keep URL normalization redirects on the current origin when a site is opened through `/url/`.
+- 8af69e9: Send the visitor token with insights events, instead of the claims decoded from it.
+- Updated dependencies [f50d29c]
+- Updated dependencies [63563c3]
+  - @gitbook/react-openapi@3.0.1
+  - @gitbook/icons@0.7.0
+  - @gitbook/react-contentkit@0.7.21
+
 ## 0.33.0
 
 ### Minor Changes

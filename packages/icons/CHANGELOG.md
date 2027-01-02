@@ -1,5 +1,11 @@
 # @gitbook/icons
 
+## 0.7.0
+
+### Minor Changes
+
+- 63563c3: Render the custom icons that an organization adds to its own set.
+
 ## 0.6.0
 
 ### Minor Changes

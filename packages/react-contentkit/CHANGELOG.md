@@ -1,5 +1,12 @@
 # @gitbook/react-contentkit
 
+## 0.7.21
+
+### Patch Changes
+
+- Updated dependencies [63563c3]
+  - @gitbook/icons@0.7.0
+
 ## 0.7.20
 
 ### Patch Changes

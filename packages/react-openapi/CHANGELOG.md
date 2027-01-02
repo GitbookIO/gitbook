@@ -1,5 +1,11 @@
 # @gitbook/react-openapi
 
+## 3.0.1
+
+### Patch Changes
+
+- f50d29c: Keep the OpenAPI response example readable on short screens, and open the format selector of a response with Enter and Space.
+
 ## 3.0.0
 
 ### Major Changes
