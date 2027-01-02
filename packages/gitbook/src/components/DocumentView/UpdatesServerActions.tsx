@@ -76,6 +76,7 @@ export async function getFilteredUpdatesPage(
         const [sections, iconSources] = await Promise.all([
             getDocumentSections(context, result.document),
             getInlineIconSources(
+                context,
                 getContentInlineIconSourceRequests({
                     iconStyle: getCustomizationIconStyle(context.customization),
                     document: result.document,

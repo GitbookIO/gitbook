@@ -288,7 +288,7 @@ async function getStaticTableLinks(props: ViewGridProps): Promise<StaticTableLin
                     ] as const
             )
         ),
-        getInlineIconSources([
+        getInlineIconSources(contentContext, [
             { icon: 'arrow-up-right', iconStyle },
             { icon: 'envelope', iconStyle },
         ]),

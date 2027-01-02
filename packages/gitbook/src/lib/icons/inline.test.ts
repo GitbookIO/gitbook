@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 
 import type { JSONDocument, RevisionPage, RevisionTag } from '@gitbook/api';
+import type { InlineIconSource } from '@gitbook/icons/IconSources';
 import { IconStyle } from '@gitbook/icons/types';
 
 import type { SiteStructureNode } from '../context';
-import { getContentInlineIconSourceRequests, parseRawSVG } from './inline';
+import type { DataFetcherResponse, GitBookDataFetcher } from '../data';
+import { getContentInlineIconSourceRequests, getInlineIconSources, parseRawSVG } from './inline';
 
 describe('parseRawSVG', () => {
     it('extracts the viewBox and inner SVG markup', () => {
@@ -77,6 +79,34 @@ describe('parseRawSVG', () => {
     });
 });
 
+describe('getInlineIconSources', () => {
+    function createContext(response: DataFetcherResponse<Record<string, InlineIconSource>>) {
+        return {
+            organizationId: 'org',
+            dataFetcher: {
+                getOrganizationIconSources: async () => response,
+            } as unknown as GitBookDataFetcher,
+        };
+    }
+
+    it('only provides the requested icons of the organization', async () => {
+        const acme = { viewBox: '0 0 24 24', markup: '<path d="M1 2h3"/>' };
+        const context = createContext({ data: { 'custom-acme': acme, 'custom-other': acme } });
+
+        expect(
+            await getInlineIconSources(context, [
+                { icon: 'custom-acme' },
+                { icon: 'custom-deleted' },
+            ])
+        ).toEqual({ 'organization/custom-acme': acme });
+    });
+
+    it('leaves organization icons out when they fail to load', async () => {
+        const context = createContext({ error: { code: 500, message: 'Failed' } });
+        expect(await getInlineIconSources(context, [{ icon: 'custom-acme' }])).toEqual({});
+    });
+});
+
 describe('getContentInlineIconSourceRequests', () => {
     it('collects icon requests from pages, tags, sections, and document nodes', () => {
         const pages = [
@@ -108,6 +138,10 @@ describe('getContentInlineIconSourceRequests', () => {
                     type: 'button',
                     data: { icon: 'download' },
                 },
+                {
+                    type: 'hint',
+                    data: { icon: 'custom-acme' },
+                },
             ],
         } as unknown as JSONDocument;
 
@@ -129,6 +163,7 @@ describe('getContentInlineIconSourceRequests', () => {
             { icon: 'link', iconStyle: IconStyle.Solid },
             { icon: 'copy', iconStyle: IconStyle.Solid },
             { icon: 'download', iconStyle: IconStyle.Solid },
+            { icon: 'custom-acme', iconStyle: IconStyle.Solid },
         ]);
     });
 

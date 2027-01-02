@@ -11,12 +11,14 @@ import {
 } from '@gitbook/api';
 import { getIconStyle } from '@gitbook/icons/getIconStyle';
 import { type InlineIconSource, getInlineIconSourceKey } from '@gitbook/icons/IconSources';
+import { ORGANIZATION_ICON_STYLE } from '@gitbook/icons/organizationIcons';
 import { type IconName, IconStyle } from '@gitbook/icons/types';
 import { validateIconName } from '@gitbook/icons/validateIconName';
 import { GITBOOK_ICONS_ASSET_VERSION } from '@gitbook/icons/version';
 
 import { getAssetURL } from '@/lib/assets';
-import type { SiteStructureNode } from '@/lib/context';
+import type { GitBookSpaceContext, SiteStructureNode } from '@/lib/context';
+import { ignoreDataThrownError, throwIfDataError } from '@/lib/data';
 import { GITBOOK_ICONS_TOKEN, GITBOOK_ICONS_URL, GITBOOK_URL } from '@/lib/env';
 import { joinPath, joinPathWithBaseURL } from '@/lib/paths';
 
@@ -195,27 +197,63 @@ export function getContentInlineIconSourceRequests(input: {
  * Resolve SVG markup for icons that should be available to client components at first paint.
  */
 export async function getInlineIconSources(
+    context: Pick<GitBookSpaceContext, 'organizationId' | 'dataFetcher'>,
     requests: IconSourceRequest[]
 ): Promise<Record<string, InlineIconSource>> {
     const resolved = new Map<string, { style: string; icon: IconName }>();
+    const organizationIcons = new Set<IconName>();
 
     for (const request of requests) {
         const [style, icon] = getIconStyle(request.iconStyle ?? IconStyle.Regular, request.icon);
-        resolved.set(getInlineIconSourceKey(style, icon), { style, icon });
+        if (style === ORGANIZATION_ICON_STYLE) {
+            organizationIcons.add(icon);
+        } else {
+            resolved.set(getInlineIconSourceKey(style, icon), { style, icon });
+        }
     }
 
-    const sources = await Promise.all(
-        [...resolved.entries()].map(async ([key, request]) => {
-            const source = await getInlineIconSource(request.style, request.icon);
-            return source ? ([key, source] as const) : null;
-        })
+    const [sources, organizationSources] = await Promise.all([
+        Promise.all(
+            [...resolved.entries()].map(async ([key, request]) => {
+                const source = await getInlineIconSource(request.style, request.icon);
+                return source ? ([key, source] as const) : null;
+            })
+        ),
+        getOrganizationIconSources(context, organizationIcons),
+    ]);
+
+    return {
+        ...Object.fromEntries(
+            sources.filter((source): source is [string, InlineIconSource] => {
+                return source !== null;
+            })
+        ),
+        ...organizationSources,
+    };
+}
+
+async function getOrganizationIconSources(
+    context: Pick<GitBookSpaceContext, 'organizationId' | 'dataFetcher'>,
+    icons: Set<IconName>
+): Promise<Record<string, InlineIconSource>> {
+    if (icons.size === 0) {
+        return {};
+    }
+
+    const { organizationId, dataFetcher } = context;
+    // Like a library icon that fails to load, a missing icon must not crash the page.
+    const available = await ignoreDataThrownError(
+        throwIfDataError(dataFetcher.getOrganizationIconSources({ organizationId }))
     );
 
-    return Object.fromEntries(
-        sources.filter((source): source is [string, InlineIconSource] => {
-            return source !== null;
-        })
-    );
+    const sources: Record<string, InlineIconSource> = {};
+    for (const icon of icons) {
+        const source = available?.[icon];
+        if (source) {
+            sources[getInlineIconSourceKey(ORGANIZATION_ICON_STYLE, icon)] = source;
+        }
+    }
+    return sources;
 }
 
 async function getInlineIconSource(
@@ -373,11 +411,9 @@ function collectDocumentIconSourceRequests(
 
     const record = node as Record<string, unknown>;
 
-    if (record.type === 'icon' || record.type === 'button' || record.type === 'tabs-item') {
-        const data = record.data;
-        if (data && typeof data === 'object') {
-            addIconSourceRequest(requests, (data as Record<string, unknown>).icon, iconStyle);
-        }
+    const { data } = record;
+    if (record.type && data && typeof data === 'object' && 'icon' in data) {
+        addIconSourceRequest(requests, data.icon, iconStyle);
     }
 
     for (const value of Object.values(record)) {

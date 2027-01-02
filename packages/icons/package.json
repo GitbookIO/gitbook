@@ -32,6 +32,11 @@
             "development": "./src/IconSources.ts",
             "default": "./dist/IconSources.js"
         },
+        "./organizationIcons": {
+            "types": "./dist/organizationIcons.d.ts",
+            "development": "./src/organizationIcons.ts",
+            "default": "./dist/organizationIcons.js"
+        },
         "./version": {
             "types": "./dist/version.d.ts",
             "development": "./src/version.ts",

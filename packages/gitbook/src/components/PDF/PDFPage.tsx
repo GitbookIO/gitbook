@@ -10,7 +10,9 @@ import {
     SiteInsightsTrademarkPlacement,
     type Space,
 } from '@gitbook/api';
-import { Icon } from '@gitbook/icons';
+import { Icon, IconsProvider } from '@gitbook/icons';
+import { isOrganizationIconName } from '@gitbook/icons/organizationIcons';
+import { IconStyle } from '@gitbook/icons/types';
 
 import { ImagesLoadingStatus } from './ImagesLoadingStatus';
 import { createPDFLinker, getPagePDFContainerId } from './linker';
@@ -25,6 +27,7 @@ import { tString } from '@/intl/translate';
 import { sanitizeGitBookAppURL } from '@/lib/app';
 import type { GitBookSiteContext, GitBookSpaceContext } from '@/lib/context';
 import { getPageDocument } from '@/lib/data';
+import { getContentInlineIconSourceRequests, getInlineIconSources } from '@/lib/icons/inline';
 import { type GitBookLinker, createLinker, linkerWithAbsoluteURLs } from '@/lib/links';
 import { type LogLabels, getLogger } from '@/lib/logger';
 import './pdf.css';
@@ -223,6 +226,13 @@ async function PDFPageDocument(props: {
 }) {
     const { page, context } = props;
     const document = await getPageDocument(context, page);
+    // The browser loads the other icons, so a slow one doesn't delay the document.
+    const iconSources = await getInlineIconSources(
+        context,
+        getContentInlineIconSourceRequests({ iconStyle: IconStyle.Regular, document }).filter(
+            ({ icon }) => isOrganizationIconName(icon)
+        )
+    );
 
     return (
         <PrintPage id={getPagePDFContainerId(page)}>
@@ -232,23 +242,25 @@ async function PDFPageDocument(props: {
             ) : null}
 
             {document ? (
-                <DocumentView
-                    document={document}
-                    style="mt-6 space-y-6"
-                    blockStyle="max-w-full"
-                    context={{
-                        mode: 'print',
-                        contentContext: {
-                            ...context,
-                            page,
-                        },
-                        getId: (id) => getPagePDFContainerId(page, id),
-                        withLinkPreviews: false, // We don't want to render link previews in the PDF.
-                    }}
-                    // We consider all pages as offscreen in PDF mode
-                    // to ensure we can efficiently render as many pages as possible
-                    isOffscreen={true}
-                />
+                <IconsProvider iconSources={iconSources}>
+                    <DocumentView
+                        document={document}
+                        style="mt-6 space-y-6"
+                        blockStyle="max-w-full"
+                        context={{
+                            mode: 'print',
+                            contentContext: {
+                                ...context,
+                                page,
+                            },
+                            getId: (id) => getPagePDFContainerId(page, id),
+                            withLinkPreviews: false, // We don't want to render link previews in the PDF.
+                        }}
+                        // We consider all pages as offscreen in PDF mode
+                        // to ensure we can efficiently render as many pages as possible
+                        isOffscreen={true}
+                    />
+                </IconsProvider>
             ) : null}
         </PrintPage>
     );

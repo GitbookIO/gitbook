@@ -1,5 +1,7 @@
 import type { IconName as BasicIconName } from '@fortawesome/fontawesome-svg-core';
 
+import type { OrganizationIconName } from './organizationIcons';
+
 export enum IconStyle {
     // Regular
     Regular = 'regular',
@@ -32,4 +34,4 @@ type CustomIconName =
     | 'deepseek'
     | 'mistral';
 
-export type IconName = BasicIconName | CustomIconName;
+export type IconName = BasicIconName | CustomIconName | OrganizationIconName;
