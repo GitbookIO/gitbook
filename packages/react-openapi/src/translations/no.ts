@@ -47,5 +47,7 @@ export const no = {
     or: 'eller',
     and: 'og',
     possible_values: 'Mulige verdier',
+    show_all_values: 'Vis alle ${1} verdier',
+    show_fewer_values: 'Vis færre verdier',
     direct_link_to_model: 'Direktelenke til ${1}',
 };

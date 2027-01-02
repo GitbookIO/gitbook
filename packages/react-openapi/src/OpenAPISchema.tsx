@@ -3,11 +3,12 @@
 // render it server-side because it has recursion.
 
 import clsx from 'classnames';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import type { ComponentPropsWithoutRef } from 'react';
 
 import type { OpenAPICustomOperationProperties, OpenAPIV3 } from '@gitbook/openapi-parser';
 
+import { isPlainObject } from './contentTypeChecks';
 import type { OpenAPIClientContext } from './context';
 import { retrocycle } from './decycle';
 import { getDisclosureLabel } from './getDisclosureLabel';
@@ -510,22 +511,20 @@ function OpenAPISchemaEnum(props: {
 
     const enumValues = (() => {
         // Render x-gitbook-enum first, as it has a different format
-        if (schema['x-gitbook-enum']) {
-            return Object.entries(schema['x-gitbook-enum']).map(([name, { description }]) => {
-                return {
-                    value: name,
-                    description,
-                };
-            });
+        const gitbookEnum = schema['x-gitbook-enum'];
+        if (isPlainObject(gitbookEnum)) {
+            return Object.entries(gitbookEnum).map(([value, entry]) => ({
+                value,
+                description: getEnumDescription(entry?.description),
+            }));
         }
 
-        if (schema['x-enumDescriptions']) {
-            return Object.entries(schema['x-enumDescriptions']).map(([value, description]) => {
-                return {
-                    value,
-                    description,
-                };
-            });
+        const enumDescriptions = schema['x-enumDescriptions'];
+        if (isPlainObject(enumDescriptions)) {
+            return Object.entries(enumDescriptions).map(([value, description]) => ({
+                value,
+                description: getEnumDescription(description),
+            }));
         }
 
         return schema.enum?.map((value) => {
@@ -540,22 +539,86 @@ function OpenAPISchemaEnum(props: {
         return null;
     }
 
+    if (enumValues.some((item) => item.description)) {
+        return <OpenAPISchemaEnumList items={enumValues} context={context} />;
+    }
+
     return (
         <span className="openapi-schema-enum">
             {tString(context.translation, 'possible_values')}:{' '}
             {enumValues.map((item, index) => (
                 <span key={index} className="openapi-schema-enum-value">
-                    <OpenAPICopyButton
-                        value={item.value}
-                        label={item.description}
-                        withTooltip={!!item.description}
-                        context={context}
-                    >
+                    <OpenAPICopyButton value={item.value} withTooltip={false} context={context}>
                         <code>{`${item.value}`}</code>
                     </OpenAPICopyButton>
                 </span>
             ))}
         </span>
+    );
+}
+
+function getEnumDescription(description: unknown): string | undefined {
+    return typeof description === 'string' ? description.trim() : undefined;
+}
+
+// Longer lists collapse; the gap between the two avoids a toggle that only reveals a row or two.
+const ENUM_COLLAPSE_ABOVE = 10;
+const ENUM_COLLAPSED_COUNT = 8;
+
+/**
+ * Render enum values with their descriptions, one per row.
+ */
+function OpenAPISchemaEnumList(props: {
+    items: { value: string; description: string | undefined }[];
+    context: OpenAPIClientContext;
+}) {
+    const { items, context } = props;
+    const [isExpanded, setIsExpanded] = useState(false);
+    const listId = useId();
+    const isCollapsible = items.length > ENUM_COLLAPSE_ABOVE;
+
+    return (
+        <div className="openapi-schema-enum">
+            {tString(context.translation, 'possible_values')}:
+            <ul id={listId} className="openapi-schema-enum-list">
+                {items.map((item, index) => (
+                    <li
+                        key={index}
+                        className="openapi-schema-enum-item"
+                        // Hidden with CSS rather than unmounted, so printing keeps every value.
+                        data-collapsed={
+                            isCollapsible && !isExpanded && index >= ENUM_COLLAPSED_COUNT
+                                ? true
+                                : undefined
+                        }
+                    >
+                        <span className="openapi-schema-enum-value">
+                            <OpenAPICopyButton value={item.value} context={context}>
+                                <code>{`${item.value}`}</code>
+                            </OpenAPICopyButton>
+                        </span>
+                        {item.description ? (
+                            <span className="openapi-schema-enum-description">
+                                {item.description}
+                            </span>
+                        ) : null}
+                    </li>
+                ))}
+            </ul>
+            {isCollapsible ? (
+                <button
+                    type="button"
+                    className="openapi-schema-enum-toggle"
+                    aria-expanded={isExpanded}
+                    aria-controls={listId}
+                    onClick={() => setIsExpanded(!isExpanded)}
+                >
+                    {isExpanded
+                        ? tString(context.translation, 'show_fewer_values')
+                        : tString(context.translation, 'show_all_values', String(items.length))}
+                </button>
+            ) : null}
+        </div>
     );
 }
 

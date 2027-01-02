@@ -44,6 +44,8 @@ export const en = {
     required_scopes_description: 'This endpoint requires the following scopes:',
 
     possible_values: 'Possible values',
+    show_all_values: 'Show all ${1} values',
+    show_fewer_values: 'Show fewer values',
     properties: 'Properties',
     or: 'or',
     and: 'and',
